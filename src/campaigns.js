@@ -1,5 +1,5 @@
 import {UNITS} from './data.js';
-import {CAMPAIGN_BOSSES,CAMPAIGN_SIDE_QUESTS,applyCampaignRelic} from './campaign-relics.js';
+import {CAMPAIGN_BOSSES,CAMPAIGN_SIDE_QUESTS,applyCampaignRelic,campaignSideQuestBaseline,campaignSideQuestDone,ironVanguardUnit} from './campaign-relics.js';
 import {applyCampaignScenario,triggerWesternReliefArrival,triggerOakholdLiberation} from './campaign-scenarios.js';
 import {clearStartingDeposits,clearStartingUnitPositions,ensureStartingSupplies,openStartingGateLanes} from './battlefield-start.js';
 import {finishStartingWoodlines} from './terrain-barriers.js';
@@ -292,15 +292,7 @@ export const CAMPAIGN_SCRIPTS={
 function initializeStory(sim){
   const script=CAMPAIGN_SCRIPTS[sim.options.mode];if(!script)return;
   if(!sim.options.replay)sim.options.campaignSimulation=1;
-  const q=sim.campaignState={stage:0,stageAt:0,elapsed:0,fish:0,clock:0,finished:false,route:'objectives',history:[{time:0,speaker:script.speaker,text:script.intro}],defenses:sim.owned(1,'building').filter(e=>['wall','gate'].includes(e.type)).map(e=>e.id),optional:false,fired:[],resolved:[],sideQuestDone:false,relic:sim.options.relic||null,sideQuestBaseline:{
-    tower:completed(sim,'tower').length,
-    blacksmith:completed(sim,'blacksmith').length,
-    range:completed(sim,'range').length,
-    workshop:completed(sim,'workshop').length,
-    keep:completed(sim,'keep').length,
-    bombard:completed(sim,'bombard').length,
-    siege:sim.owned(0,'unit').filter(e=>['trebuchet','ram','catapult'].includes(e.type)).length,
-  }};
+  const q=sim.campaignState={stage:0,stageAt:0,elapsed:0,fish:0,clock:0,finished:false,route:'objectives',history:[{time:0,speaker:script.speaker,text:script.intro}],defenses:sim.owned(1,'building').filter(e=>['wall','gate'].includes(e.type)).map(e=>e.id),optional:false,fired:[],resolved:[],sideQuestDone:false,relic:sim.options.relic||null,sideQuestBaseline:campaignSideQuestBaseline(sim.entities)};
   if(!legacyCampaignReplay(sim))rememberObjectiveBuildings(sim,q,sim.entities);
   if(script.cart){const cart=sim.addUnit('cart',0,script.cart.x,script.cart.z);cart.displayName=script.cart.name;q.cartId=cart.id;}
   if(sim.options.relic)applyCampaignRelic(sim,sim.options.relic);
@@ -381,6 +373,26 @@ function captureCheckpoint(sim,campaignState){
   }
 }
 
+function migrateCampaignOpening(sim,data,checkpoint){
+  const state=sim.campaignState;
+  if(state.sideQuestBaseline)return;
+
+  // Use an opening snapshot when possible. Later checkpoints already include player construction.
+  const opening=data.time===0?data.entities:checkpoint?.time===0?checkpoint.entities:
+    new sim.constructor({...data.options,replay:true,simulationRules:0}).entities;
+  state.sideQuestBaseline=campaignSideQuestBaseline(opening);
+  if((state.relic??sim.options.relic)!=='iron-vanguard')return;
+
+  const startingUnits=new Map(opening.filter(ironVanguardUnit).map(e=>[e.id,e.type]));
+  for(const unit of sim.owned(0,'unit')){
+    if(!ironVanguardUnit(unit)||startingUnits.get(unit.id)!==unit.type||unit.relicHpMult)continue;
+    unit.relicHpMult=1.12;
+    const maxHp=Math.round(sim.maxHP(unit));
+    unit.hp=Math.min(maxHp,unit.hp+Math.max(0,maxHp-unit.maxHp));
+    unit.maxHp=maxHp;
+  }
+}
+
 export function installCampaigns(Simulation){
   const p=Simulation.prototype,initialize=p.initialize,tick=p.tick,end=p.end,emit=p.emit,serialize=p.serialize,restore=Simulation.restore;
   p.initialize=function(){
@@ -421,7 +433,7 @@ export function installCampaigns(Simulation){
     // how the mission is actually going, not only on the final medal.
     q.optionalMet=!!script.optional?.done(this,q);
     const sideQuest=CAMPAIGN_SIDE_QUESTS[this.options.mode];
-    if(sideQuest&&!q.sideQuestDone&&sideQuest.done(this,q)){
+    if(sideQuest&&!q.sideQuestDone&&campaignSideQuestDone(this,sideQuest)){
       q.sideQuestDone=true;
       sideQuest.reward(this,spawnReinforcements);
       q.history.push({time:this.time,speaker:script.speaker,text:`Side objective completed (${sideQuest.title}): ${sideQuest.rewardText}.`});
@@ -523,6 +535,7 @@ export function installCampaigns(Simulation){
     if(sim.campaignState&&!sim.campaignState.legacy&&!sim.options.replay){
       sim.options.campaignSimulation=1;
       const startingCheckpoint=sim.campaignCheckpoint;
+      migrateCampaignOpening(sim,data,startingCheckpoint);
       if(startingCheckpoint?.campaignState?.stage===0)rememberObjectiveBuildings(sim,sim.campaignState,startingCheckpoint.entities);
     }
     return sim;

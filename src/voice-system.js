@@ -263,7 +263,7 @@ export function installVoiceSystem(AudioEngine) {
     this.speechDirector = director || null;
   };
 
-  p.warHorn = function(fundamental = 174.61) {
+  p.warHorn = function(fundamental = 174.61, faction = null) {
     if (!this.context || this.context.state !== 'running' || this.settings.volume <= 0) return false;
     if (this.settings.warHorns === false) return false;
 
@@ -276,7 +276,7 @@ export function installVoiceSystem(AudioEngine) {
     if (channel === 'royal') this.lastHornAt = now;
     this.lastHornByChannel[channel] = now;
 
-    const horn = synthesizeWarHorn(this.context, fundamental);
+    const horn = synthesizeWarHorn(this.context, fundamental, faction);
     const hornGain = this.context.createGain();
     hornGain.gain.value = 0.24;
     const outBus = this.voiceBus || this.master;

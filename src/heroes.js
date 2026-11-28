@@ -169,6 +169,42 @@ export function awardHeroExperience(sim,killer,victim){
 }
 
 /** Triggers a Hero's skill (called either automatically by smart AI or manually by player tap). */
+function strongestHeroBuff(expirations,time,neutral){
+  let strongest=neutral;
+  for(const strength in expirations){
+    if(expirations[strength]>time)strongest=Math.max(strongest,Number(strength));
+  }
+  return strongest;
+}
+
+export function heroAttackMultiplier(unit,time){
+  if(unit.heroAttackBuffs)return strongestHeroBuff(unit.heroAttackBuffs,time,1);
+  return unit.buffAttackUntil>time?(unit.buffAttackMult||1.3):1;
+}
+
+export function heroArmorBonus(unit,time){
+  if(unit.heroArmorBuffs)return strongestHeroBuff(unit.heroArmorBuffs,time,0);
+  return unit.buffArmorUntil>time?(unit.buffArmorBonus||4):0;
+}
+
+function applyHeroBuff(sim,unit,buffs,value,expires,magnitude,until,previousValue){
+  if(sim.simulationRules===0){
+    unit[expires]=Math.max(unit[expires]||0,until);
+    return;
+  }
+  if(sim.simulationRules===1){
+    unit[value]=unit[expires]>sim.time?Math.max(unit[value]||previousValue,magnitude):magnitude;
+    unit[expires]=Math.max(unit[expires]||0,until);
+    return;
+  }
+  const expirations=unit[buffs]??={};
+  // Existing saves can have a single active buff from the earlier rules.
+  if(unit[expires]>sim.time)expirations[unit[value]||((buffs==='heroArmorBuffs')?4:1.3)]=unit[expires];
+  delete unit[value];
+  delete unit[expires];
+  expirations[magnitude]=Math.max(expirations[magnitude]||0,until);
+}
+
 export function triggerHeroSkill(sim,hero,slot=0){
   if(!hero||hero.hp<=0)return false;
   const def=HERO_DEFS[hero.type];
@@ -184,16 +220,8 @@ export function triggerHeroSkill(sim,hero,slot=0){
   let affected=0;
 
   if(['rally','solarblessing','bloodlust','dragonbanner','shieldwall','anvilfortify'].includes(skill.id)){
-    const applyAtkBuff=(u,mult,endAt)=>{
-      const active=(u.buffAttackUntil||0)>sim.time;
-      u.buffAttackMult=active?Math.max(u.buffAttackMult||1.3,mult):mult;
-      u.buffAttackUntil=Math.max(u.buffAttackUntil||0,endAt);
-    };
-    const applyArmorBuff=(u,bonus,endAt)=>{
-      const active=(u.buffArmorUntil||0)>sim.time;
-      u.buffArmorBonus=active?Math.max(u.buffArmorBonus||3,bonus):bonus;
-      u.buffArmorUntil=Math.max(u.buffArmorUntil||0,endAt);
-    };
+    const applyAtkBuff=(u,mult,endAt)=>applyHeroBuff(sim,u,'heroAttackBuffs','buffAttackMult','buffAttackUntil',mult,endAt,1.3);
+    const applyArmorBuff=(u,bonus,endAt)=>applyHeroBuff(sim,u,'heroArmorBuffs','buffArmorBonus','buffArmorUntil',bonus,endAt,3);
     for(const u of sim.entities){
       if(u.hp<=0||u.embarked)continue;
       if(u.kind==='unit'&&sim.allied(hero.owner,u.owner)&&Math.hypot(u.x-hero.x,u.z-hero.z)<=radius){
@@ -206,7 +234,7 @@ export function triggerHeroSkill(sim,hero,slot=0){
           u.buffHasteUntil=Math.max(u.buffHasteUntil||0,until);
           u.hp=Math.min(u.maxHp,u.hp+Math.round(95*power));
         }else if(skill.id==='bloodlust'){
-          const bloodUntil=sim.time+9;
+          const bloodUntil=sim.simulationRules===0?until:sim.time+9;
           applyAtkBuff(u,1.35,bloodUntil);
           u.buffSpeedUntil=Math.max(u.buffSpeedUntil||0,bloodUntil);
         }else if(skill.id==='dragonbanner'){
@@ -297,7 +325,8 @@ export function tickHeroesAndWonders(sim,dt){
     for(let owner=0;owner<sim.players.length;owner++){
       const pl=sim.players[owner];
       if(!pl||pl.defeated)continue;
-      const wonders=sim.owned(owner,'building','wonder').filter(b=>b.hp>0);
+      const ownedWonders=sim.owned(owner,'building','wonder').filter(b=>b.hp>0);
+      const wonders=sim.simulationRules===0?ownedWonders.slice(0,1):ownedWonders;
       if(!wonders.length)continue;
       const wp=WONDER_POWERS[pl.faction]||WONDER_POWERS.alder;
       for(const wonder of wonders){

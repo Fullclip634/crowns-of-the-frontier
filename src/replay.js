@@ -5,6 +5,18 @@ const REPLAY_KEY='crowns-replays';
 const MAX_REPLAYS=5;
 const MAX_COMMANDS=4000;
 export const REPLAY_VERSION=1;
+export const SIMULATION_RULES_VERSION=2;
+
+// Recordings from the first campaign upgrade carried no rules version.
+const CAMPAIGN_UPGRADE_LIVE_AT=Date.parse('2026-11-28T19:50:23.744Z');
+
+export function replaySimulationOptions(record){
+  const options=record.options;
+  const elapsed=(record.endTick??0)*SIMULATION_STEP||record.duration||0;
+  const startedAt=record.recordedAt-elapsed*1000;
+  const simulationRules=options.simulationRules??(startedAt>=CAMPAIGN_UPGRADE_LIVE_AT?1:0);
+  return {...options,replay:true,simulationRules};
+}
 
 const RECORDED_OPS=[
   'smartCommand','build','buildWallDraft','train','research','cancelQueue',

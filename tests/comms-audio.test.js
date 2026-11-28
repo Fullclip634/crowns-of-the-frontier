@@ -112,18 +112,23 @@ test('unitVoiceArchetype distinguishes heroes, healers, workers, cavalry, archer
 });
 
 test('AudioEngine supports distinct enemy/ally horn channels, throttled notice-warn, and voiceVolume mute',()=>{
-  const tones=[];
+  const tones=[], pitches=[];
   const eng=new AudioEngine({volume:.8,musicVolume:1,voiceVolume:1,uiVolume:1,unitVoices:true,warHorns:true});
   const fakeNode=()=>({connect(){},disconnect(){},start(){},stop(){},gain:{value:1,setValueAtTime(){},exponentialRampToValueAtTime(){},setTargetAtTime(v){this.value=v;}},frequency:{value:440,setValueAtTime(){},exponentialRampToValueAtTime(){}},Q:{value:1},pan:{value:0}});
-  eng.context={currentTime:20,state:'running',createOscillator:fakeNode,createBiquadFilter:fakeNode,createGain:fakeNode,createStereoPanner:fakeNode};
+  eng.context={currentTime:20,state:'running',createOscillator:()=>{const node=fakeNode();node.frequency.setValueAtTime=v=>pitches.push(v);return node;},createBiquadFilter:fakeNode,createGain:fakeNode,createStereoPanner:fakeNode};
   eng.master=fakeNode();
   eng.tone=(...args)=>tones.push(args);
 
   // Separate horn channels: blowing 'enemy' horn does NOT block 'ally' horn 1s later!
-  assert.equal(eng.warHorn('enemy'),true);
+  // Exercise the synth fallback even if a sample is listed but its buffer is absent.
+  eng.sampleBank={has:name=>name.startsWith('horn-'),get:()=>null};
+  assert.equal(eng.warHorn('enemy','iron'),true);
+  assert.ok(Math.abs(pitches[1]-110*.86)<1e-6);
   assert.equal(eng.warHorn('enemy'),false,'same enemy horn respects channel cooldown');
   eng.context.currentTime+=1;
-  assert.equal(eng.warHorn('ally'),true,'ally horn sounds independently of enemy horn');
+  pitches.length=0;
+  assert.equal(eng.warHorn('ally','jade'),true,'ally horn sounds independently of enemy horn');
+  assert.ok(Math.abs(pitches[1]-196*1.18)<1e-6);
 
   // Notice warn throttles rapid spam
   assert.equal(eng.playNoticeWarn(),true);

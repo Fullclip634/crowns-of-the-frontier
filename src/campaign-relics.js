@@ -7,6 +7,21 @@
 import {UNITS} from './data.js';
 const completed=(s,type)=>s.owned(0,'building',type).filter(e=>e.progress>=1);
 const baseline=(s,key)=>s.campaignState?.sideQuestBaseline?.[key]||0;
+const siegeUnit=e=>['trebuchet','ram','catapult'].includes(e.type);
+
+export function campaignSideQuestBaseline(entities){
+  const counts={tower:0,blacksmith:0,range:0,workshop:0,keep:0,bombard:0,siege:0};
+  for(const e of entities){
+    if(e.owner!==0||e.hp<=0)continue;
+    if(e.kind==='building'&&e.progress>=1&&Object.hasOwn(counts,e.type))counts[e.type]++;
+    if(e.kind==='unit'&&siegeUnit(e))counts.siege++;
+  }
+  return counts;
+}
+
+export function ironVanguardUnit(e){
+  return e.owner===0&&e.kind==='unit'&&!['villager','cart','fishingboat'].includes(e.type);
+}
 
 function spawnRelicUnit(sim,type,dx,dz){
   const anchor=sim.owned(0,'building','towncenter')[0]
@@ -49,9 +64,9 @@ export const CAMPAIGN_RELICS=Object.freeze([
     desc:'Battle-hardened starting soldiers deploy with +12% maximum health.',
     apply(sim){
       for(const u of sim.owned(0,'unit')){
-        if(u.type!=='villager'&&u.type!=='cart'&&u.type!=='fishingboat'){
-          u.relicHpMult=1.12;
-          u.maxHp=typeof sim.maxHP==='function'?Math.round(sim.maxHP(u)):Math.round(u.maxHp*1.12);
+        if(ironVanguardUnit(u)){
+          if(sim.simulationRules!==0)u.relicHpMult=1.12;
+          u.maxHp=sim.simulationRules!==0&&typeof sim.maxHP==='function'?Math.round(sim.maxHP(u)):Math.round(u.maxHp*1.12);
           u.hp=u.maxHp;
         }
       }
@@ -67,6 +82,10 @@ export const CAMPAIGN_RELICS=Object.freeze([
     apply(sim){
       const res=sim.players?.[0]?.resources;if(res)res.stone=(res.stone||0)+150;
       const tc=sim.owned(0,'building','towncenter')[0];
+      if(sim.simulationRules===0){
+        if(tc)sim.addUnit('villager',0,tc.x+tc.r+3.5,tc.z+2);
+        return;
+      }
       spawnRelicUnit(sim,'villager',(tc?.r||2)+3.5,2);
     },
   },
@@ -104,6 +123,13 @@ export const CAMPAIGN_RELICS=Object.freeze([
     desc:'A veteran royal escort joins your banner at the start of each chapter.',
     apply(sim){
       const tc=sim.owned(0,'building','towncenter')[0];
+      if(sim.simulationRules===0){
+        if(!tc)return;
+        sim.addUnit('swordsman',0,tc.x+tc.r+4,tc.z-3);
+        sim.addUnit('swordsman',0,tc.x+tc.r+4,tc.z+3);
+        sim.addUnit('archer',0,tc.x+tc.r+6,tc.z);
+        return;
+      }
       const reach=(tc?.r||2)+4;
       spawnRelicUnit(sim,'swordsman',reach,-3);
       spawnRelicUnit(sim,'swordsman',reach,3);
@@ -258,7 +284,7 @@ export const CAMPAIGN_SIDE_QUESTS=Object.freeze({
     id:'sq-c15-citadel',title:'Ironfall Artillery',
     text:'Build an additional Siege Workshop or field two more siege engines to crack the four war-camps.',
     rewardText:'+350 Gold · +250 Stone',
-    done:s=>completed(s,'workshop').length>baseline(s,'workshop')||s.owned(0,'unit').filter(e=>['trebuchet','ram','catapult'].includes(e.type)).length>=baseline(s,'siege')+2,
+    done:s=>completed(s,'workshop').length>baseline(s,'workshop')||s.owned(0,'unit').filter(siegeUnit).length>=baseline(s,'siege')+2,
     reward(s){s.players[0].resources.gold+=350;s.players[0].resources.stone+=250;},
   },
   campaign16:{
@@ -286,7 +312,23 @@ export const CAMPAIGN_SIDE_QUESTS=Object.freeze({
     id:'sq-c19-imperial',title:'Grand Siege Train',
     text:'Field two Trebuchets (or two additional siege engines) to shatter the rival Imperial coalition.',
     rewardText:'+500 Gold · +400 Stone',
-    done:s=>s.owned(0,'unit','trebuchet').length>=2||s.owned(0,'unit').filter(e=>['trebuchet','ram','catapult'].includes(e.type)).length>=baseline(s,'siege')+2,
+    done:s=>s.owned(0,'unit','trebuchet').length>=2||s.owned(0,'unit').filter(siegeUnit).length>=baseline(s,'siege')+2,
     reward(s){s.players[0].resources.gold+=500;s.players[0].resources.stone+=400;},
   },
 });
+
+// Old recordings must award rewards on the original ticks to preserve unit IDs.
+const originalSideQuestRules={
+  campaign2:s=>completed(s,'tower').length>0,
+  campaign3:s=>completed(s,'blacksmith').length>0,
+  campaign8:s=>completed(s,'range').length>0,
+  campaign15:s=>completed(s,'workshop').length>0,
+  campaign16:s=>completed(s,'tower').length>0,
+  campaign18:s=>completed(s,'keep').length>0||completed(s,'bombard').length>0,
+  campaign19:s=>s.owned(0,'unit').filter(siegeUnit).length>=2,
+};
+
+export function campaignSideQuestDone(sim,quest){
+  const done=sim.simulationRules===0?originalSideQuestRules[sim.options.mode]||quest.done:quest.done;
+  return done(sim);
+}

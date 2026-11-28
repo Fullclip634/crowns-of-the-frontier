@@ -29,6 +29,10 @@ function placeBuilding(sim,type,owner,x,z,complete=true,layout){
 /** Safely places a handcrafted scenario unit on dry navigable ground clear of cliff barriers. */
 function placeUnit(sim,type,owner,x,z){
   const limit=sim.halfWorld-3;
+  if(sim.simulationRules===0){
+    const cx=clamp(x,-limit,limit),cz=clamp(z,-limit,limit);
+    return sim.isWater(cx,cz)?null:sim.addUnit(type,owner,cx,cz);
+  }
   const unitR=type==='ram'||type==='trebuchet'?1.35:type==='catapult'?1.1:.65;
   const clearSpot=(px,pz)=>{
     if(Math.abs(px)>limit||Math.abs(pz)>limit||sim.isWater(px,pz))return false;
@@ -64,7 +68,7 @@ const SCENARIO_HERO_TITLES={
 };
 
 function nameScenarioHero(sim,owner,hero){
-  if(!hero||owner===0)return hero;
+  if(!hero||owner===0||sim.simulationRules===0)return hero;
   const custom=SCENARIO_HERO_TITLES[sim.options.mode]?.[owner];
   if(custom){hero.displayName=custom;return hero;}
   const rawName=sim.players?.[owner]?.name;
@@ -208,7 +212,8 @@ function applyClassicChapterArchitecture(sim){
     placeBuilding(sim,'tower',0,p0.x+22,p0.z-18,true);
     placeBuilding(sim,'tower',1,p1.x-22,p1.z+18,true);
     placeBuilding(sim,'keep',1,p1.x+12,p1.z-14,true);
-    connectCliffPassWall(sim,1,{x:p1.x-16,z:p1.z+28},{x:p1.x+14,z:p1.z+28},p1,{complete:true,withGate:true,withTower:false});
+    const wallZ=p1.z+(sim.simulationRules===0?22:28);
+    connectCliffPassWall(sim,1,{x:p1.x-16,z:wallZ},{x:p1.x+14,z:wallZ},p1,{complete:true,withGate:true,withTower:false});
   }else if(mode==='campaign8'){
     // The Deepwood Oath (320x320, ~274m apart): Sprawling sunlit woodland glade & Blackwood forest tracts
     const woodKeep=[...testKeep,{x:p0.x+22,z:p0.z+10,r:12},{x:0,z:0,r:14},{x:p1.x-12,z:p1.z+10,r:14}];
@@ -239,7 +244,7 @@ function applyClassicChapterArchitecture(sim){
     placeBuilding(sim,'keep',1,p1.x-6,p1.z-16,true);
     buildNaturalFortifiedBase(sim,1,{x:p1.x,z:p1.z},{radius:38,gates:['south','west'],towers:true,complete:true,includeResources:true,keepClear:[{x:p0.x,z:p0.z,r:46},{x:0,z:0,r:20}],seedOffset:1004,backToBorder:true});
   }
-  if(SCENARIO_HERO_TITLES[mode]?.[1]&&sim.players[1]?.age>=2){
+  if(sim.simulationRules!==0&&SCENARIO_HERO_TITLES[mode]?.[1]&&sim.players[1]?.age>=2){
     nameScenarioHero(sim,1,spawnHeroGeneral(sim,1));
   }
 }

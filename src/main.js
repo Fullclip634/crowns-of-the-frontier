@@ -60,7 +60,7 @@ import {createStartupSplash} from './startup-loading.js';
 import {MatchTimeline,matchSummaryMarkup} from './match-timeline.js';
 import {landingMarkup,skirmishHubMarkup,settingsModalMarkup,saveManagerMarkup} from './menus-ui.js';
 import {AI_PERSONALITIES} from './ai-personalities.js';
-import {MatchReplayRecorder,ReplayDriver,listReplays,saveReplay,readReplay,deleteReplay} from './replay.js';
+import {MatchReplayRecorder,ReplayDriver,replaySimulationOptions,listReplays,saveReplay,readReplay,deleteReplay} from './replay.js';
 import {technologyTreeMarkup} from './technology-tree.js';
 import {readBindings,bindingErrors,controlForKey,heldControl,keyLabel} from './controls.js';
 import {appendKeyboardSettings,settingsBindings,activeControlsMarkup} from './keyboard-settings.js';
@@ -510,7 +510,7 @@ let pendingLocalLaunch=null;
 function startGame(options,save=null){
   if(!view){audio.unlock();return withBattlefield(()=>startGame(options,save));}
   const replayRec=options?.replayRecord||null;
-  const game=replayRec?new Simulation({...replayRec.options,replay:true}):save?Simulation.restore(save):new Simulation(options);
+  const game=replayRec?new Simulation(replaySimulationOptions(replayRec)):save?Simulation.restore(save):new Simulation(options);
   if(net.active){pendingLocalLaunch=null;return activateGame(options,save,replayRec,game);}
   const request={};
   pendingLocalLaunch=request;

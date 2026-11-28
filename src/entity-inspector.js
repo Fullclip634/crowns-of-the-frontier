@@ -1,7 +1,7 @@
 import {AGES,BUILDINGS,FACTIONS,RESOURCE,UNITS} from './data.js';
 import {GARRISONS,garrisonArrows,garrisonCount} from './garrison.js';
 import {wallArmorBonus,wallDisplayName,wallTier} from './fortified-walls.js';
-import {wonderPowerFor} from './heroes.js';
+import {heroAttackMultiplier,wonderPowerFor} from './heroes.js';
 import {uiVectorIcon} from './ui-icons.js';
 
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -125,7 +125,7 @@ export function unitAttackValue(sim,e){
   const rangedLand=d.role==='ranged'&&!d.naval;
   const meleeLand=!d.naval&&d.role!=='ranged'&&d.role!=='siege';
   const now=sim?.time||0;
-  const buffAtk=(e.buffAttackUntil||0)>now?(e.buffAttackMult||1.3):1;
+  const buffAtk=heroAttackMultiplier(e,now);
   const wonder=typeof sim?.owned==='function'?wonderPowerFor(sim,e.owner):null;
   const ravenAtk=wonder?.faction==='raven'?1.22:1;
   const ironSiege=wonder?.faction==='iron'&&d.role==='siege'?1.35:1;

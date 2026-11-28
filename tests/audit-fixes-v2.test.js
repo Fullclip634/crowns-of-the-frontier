@@ -4,9 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {Simulation} from '../src/simulation.js';
+import {MatchReplayRecorder,ReplayDriver,replaySimulationOptions} from '../src/replay.js';
 import {BUILDINGS,FACTIONS,UNITS} from '../src/data.js';
 import {CAMPAIGN_BOSSES,CAMPAIGN_SIDE_QUESTS} from '../src/campaign-relics.js';
-import {HERO_DEFS,WONDER_POWERS,spawnHeroGeneral,tickHeroesAndWonders,triggerHeroSkill} from '../src/heroes.js';
+import {HERO_DEFS,WONDER_POWERS,heroAttackMultiplier,spawnHeroGeneral,tickHeroesAndWonders,triggerHeroSkill} from '../src/heroes.js';
 import {inspectorStatsMarkup,unitSpeedValue} from '../src/entity-inspector.js';
 import {categorizedBuildMarkup} from '../src/hud-macro.js';
 import {createRoomCore} from '../src/room-core.js';
@@ -132,8 +133,8 @@ test('#6 Hero skills match tooltips, Entity Inspector shows live buffs, and comp
 
   // Trigger Raven bloodlust (+35% ATK, +25% SPD for 9s)
   assert.equal(triggerHeroSkill(sim,hero,0),true);
-  assert.equal(ally.buffAttackMult,1.35);
-  assert.ok(Math.abs(ally.buffAttackUntil-(sim.time+9))<0.01);
+  assert.equal(heroAttackMultiplier(ally,sim.time),1.35);
+  assert.equal(heroAttackMultiplier(ally,sim.time+9),1);
   assert.ok(sim.attackDamage(ally,foe)>baseAtk*1.3);
   const buffedSpd=unitSpeedValue(sim,ally);
   assert.ok(Number(buffedSpd)>baseSpd*1.2);
@@ -345,4 +346,91 @@ test('#21 Faction voice signatures, faction-tuned war horns, and 5-civilization 
   assert.match(res.reply,/fire-lances|repeating crossbows/i,'Jade enemy delivers civilization-flavored taunt reply');
   assert.ok(comms.history.some(h=>h.role==='enemy'),'enemy replied to taunt');
   assert.ok(hornCalls.some(c=>c.faction==='jade'),'warHorn received enemy jade faction');
+});
+
+test('legacy Chapter VII replays still resolve the recorded wall target',()=>{
+  const options={mode:'campaign7',faction:'alder',difficulty:'normal',seed:4402,battlefieldLayout:4,campaignSimulation:1};
+  const record={options,recordedAt:Date.parse('2026-11-28T18:00:00Z'),version:1,endTick:0,commands:[
+    {tick:0,op:'smartCommand',a:[[19],{__eid:744},90,-68]},
+  ]};
+  const opening=new Simulation({mode:options.mode,seed:options.seed});
+  const sim=new Simulation(replaySimulationOptions(record));
+  const driver=new ReplayDriver(record);
+  assert.equal(driver.step(sim),1);
+  assert.equal(driver.failed,false);
+  const target=sim.get(sim.get(19).order.target);
+  assert.deepEqual([target.type,target.x,target.z],['wall',90,-68]);
+
+  const upgraded=new Simulation(replaySimulationOptions({...record,recordedAt:Date.parse('2026-11-28T20:00:00Z')}));
+  assert.equal(upgraded.get(744).type,'gate');
+  const recorder=new MatchReplayRecorder();
+  assert.equal(recorder.attach(opening,opening.options),true);
+  const newRecord=recorder.buildRecord();
+  assert.equal(replaySimulationOptions({...newRecord,recordedAt:0}).simulationRules,opening.simulationRules);
+  recorder.detach();
+});
+
+test('older campaign saves and advanced checkpoints recover the original quest baseline',()=>{
+  const sim=new Simulation({mode:'campaign2',faction:'alder',seed:4402});
+  const save=structuredClone(sim.serialize());
+  for(const data of [save,save.campaignCheckpoint]){
+    delete data.campaignState.sideQuestBaseline;
+    data.time=30;
+  }
+  const base=save.entities.find(e=>e.owner===0&&e.type==='tower');
+  save.entities.push({...base,id:save.nextId++});
+  const loaded=Simulation.restore(save);
+  assert.equal(loaded.campaignState.sideQuestBaseline.tower,1);
+  assert.equal(CAMPAIGN_SIDE_QUESTS.campaign2.done(loaded),true,'an extra tower already built before saving counts');
+  const checkpoint=Simulation.restore(loaded.campaignCheckpoint);
+  checkpoint.tickAI=()=>{};
+  for(let i=0;i<10;i++)checkpoint.tick(.1);
+  assert.equal(checkpoint.campaignState.sideQuestBaseline.tower,1);
+  assert.equal(checkpoint.campaignState.sideQuestDone,false,'the original tower does not grant the reward again');
+});
+
+test('older Iron Vanguard saves recover the bonus for starting troops only',()=>{
+  const sim=new Simulation({mode:'campaign1',faction:'alder',seed:4402,relic:'iron-vanguard'});
+  const save=structuredClone(sim.serialize());
+  delete save.campaignState.sideQuestBaseline;
+  delete save.campaignCheckpoint.campaignState.sideQuestBaseline;
+  const scout=save.entities.find(e=>e.owner===0&&e.type==='scout');
+  delete scout.relicHpMult;
+  scout.maxHp=85;
+  scout.hp=52;
+  save.time=60;
+  const newScout={...scout,id:save.nextId++};
+  save.entities.push(newScout);
+
+  const loaded=Simulation.restore(save);
+  const veteran=loaded.get(scout.id);
+  assert.equal(veteran.relicHpMult,1.12);
+  assert.equal(veteran.maxHp,95);
+  assert.equal(veteran.maxHp-veteran.hp,33,'migration preserves existing damage');
+  assert.equal(loaded.get(newScout.id).relicHpMult,undefined);
+  loaded.players[0].age++;
+  assert.ok(Math.abs(loaded.maxHP(veteran)/loaded.maxHP(loaded.get(newScout.id))-1.12)<1e-8);
+});
+
+test('overlapping hero buffs fall back to weaker effects at their own expirations after save/load',()=>{
+  const sim=new Simulation({mode:'skirmish',seed:4420});
+  const alder=sim.addUnit('hero_alder',0,0,0);
+  const raven=sim.addUnit('hero_raven',0,0,0);
+  const ally=sim.addUnit('swordsman',0,1,0);
+  const armor=sim.unitArmor(ally);
+  assert.equal(triggerHeroSkill(sim,alder,1),true);
+  assert.equal(triggerHeroSkill(sim,raven,0),true);
+  sim.time=8;
+  assert.equal(triggerHeroSkill(sim,alder,0),true);
+  const loaded=Simulation.restore(structuredClone(sim.serialize()));
+  const unit=loaded.get(ally.id);
+  assert.equal(heroAttackMultiplier(unit,loaded.time),1.35);
+  assert.equal(loaded.unitArmor(unit),armor+4);
+  loaded.time=9;
+  assert.equal(heroAttackMultiplier(unit,loaded.time),1.3);
+  loaded.time=10;
+  assert.equal(loaded.unitArmor(unit),armor+3);
+  loaded.time=18;
+  assert.equal(heroAttackMultiplier(unit,loaded.time),1);
+  assert.equal(loaded.unitArmor(unit),armor);
 });

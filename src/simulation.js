@@ -1,3 +1,4 @@
+import {SIMULATION_RULES_VERSION} from './replay.js';
 import {retireDeadUnits} from './dead-unit-cleanup.js';
 import {revealVisionCircle} from './vision-circle.js';
 import {takeFromResource,revealResourceChanges,serializeResourceMemory,restoreResourceMemory} from './resource-vision.js';
@@ -33,7 +34,7 @@ import {deployCampaignTroops,legacyCampaignReplay,tickCampaignAttacks} from './c
 import {deploySurvivalWave,placeSkirmishShrines,recoverSurvivalAttacker,usesSkirmishRules} from './skirmish-modes.js';
 import {biomeProfile,EPIC_FRONTIER_MAPS} from './terrain-biomes.js';
 import {seedDeerHerds,tickWildlife} from './wildlife.js';
-import {tickHeroesAndWonders,awardHeroExperience,wonderPowerFor,HERO_DEFS,isHeroUnit,triggerHeroSkill} from './heroes.js';
+import {tickHeroesAndWonders,awardHeroExperience,wonderPowerFor,HERO_DEFS,isHeroUnit,triggerHeroSkill,heroAttackMultiplier,heroArmorBonus} from './heroes.js';
 import {closestCandidates} from './closest-candidates.js';
 import {navalPairClearance,separationUnitVector,resolveNavalSpacing,navalDestinationOccupied} from './naval-spacing.js';
 import {BATTLEFIELD_LAYOUT_VERSION,spaceStartingBuildings} from './battlefield-start.js';
@@ -87,6 +88,8 @@ export class Simulation {
     if(this.options.mode==='siege')this.options.map='ironpass';
     if(this.options.mode==='custom')this.options=normalizeBattle(this.options);
     if(!restoring&&this.options.mode!=='custom'&&usesSkirmishRules(this))this.options.skirmishSimulation=1;
+    this.simulationRules=this.options.replay?(this.options.simulationRules??0):SIMULATION_RULES_VERSION;
+    this.options.simulationRules=this.simulationRules;
     this.battlefieldLayout=restoring||this.options.replay?(this.options.battlefieldLayout??0):BATTLEFIELD_LAYOUT_VERSION;
     if(this.battlefieldLayout>0)this.options.battlefieldLayout=this.battlefieldLayout;
     const defaultMapSize=['timbervale','bastion','ironpass','blackwood','ironring','sunderedpass','oakhold','threecrowns','emberroad','frostvale',...EPIC_FRONTIER_MAPS].includes(this.options.map)?240:WORLD;
@@ -591,7 +594,7 @@ export class Simulation {
   }
   attackDamage(e,target){const d=e.kind==='unit'?UNITS[e.type]:BUILDINGS[e.type],p=this.players[e.owner],role=d.role,rangedLand=role==='ranged'&&!d.naval,meleeLand=!d.naval&&role!=='ranged'&&role!=='siege';let n=d.damage||0;if(d.naval)n*=1+(p.tech.seamanship||0)*.2;
     if(e.kind==='building')n*=1+p.tech.fortification*.15;
-    else{n*=1+p.age*.12;if(rangedLand)n*=1+(p.tech.ranged||0)*.2;else if(meleeLand)n*=1+(p.tech.attack||0)*.2;if(role==='cavalry')n*=this.faction(e.owner).cavalry;if(role==='siege')n*=1+(p.tech.siegecraft||0)*.15;if(e.heroLevel>1)n*=1+(e.heroLevel-1)*.16;if(!d.hero&&e.vetRank)n*=1+e.vetRank*.10;if((e.buffAttackUntil||0)>this.time)n*=e.buffAttackMult||1.3;}
+    else{n*=1+p.age*.12;if(rangedLand)n*=1+(p.tech.ranged||0)*.2;else if(meleeLand)n*=1+(p.tech.attack||0)*.2;if(role==='cavalry')n*=this.faction(e.owner).cavalry;if(role==='siege')n*=1+(p.tech.siegecraft||0)*.15;if(e.heroLevel>1)n*=1+(e.heroLevel-1)*.16;if(!d.hero&&e.vetRank)n*=1+e.vetRank*.10;n*=heroAttackMultiplier(e,this.time);}
     const ownerWonder=wonderPowerFor(this,e.owner);
     if(ownerWonder?.faction==='raven'&&e.kind==='unit')n*=1.22;
     if(ownerWonder?.faction==='iron'&&(role==='siege'||target.kind==='building'))n*=1.35;
@@ -604,7 +607,7 @@ export class Simulation {
     const alderWallBonus=target.kind==='building'&&['wall','gate','tower','bombard','keep'].includes(target.type)&&wonderPowerFor(this,target.owner)?.faction==='alder'?4:0;
     const armor=target.kind==='unit'?this.unitArmor(target):(role==='ranged'?5:1)+wallArmorBonus(this,target)+alderWallBonus;return Math.max(1,n-Math.max(0,armor-(d.penetration||0)));
   }
-  unitArmor(e){const d=UNITS[e.type],p=this.players[e.owner];return (d.armor||0)+p.tech.armor*2+(['infantry','spear'].includes(d.role)?(p.tech.shieldDrill||0)*2:0)+((e.buffArmorUntil||0)>this.time?(e.buffArmorBonus||4):0);}
+  unitArmor(e){const d=UNITS[e.type],p=this.players[e.owner];return (d.armor||0)+p.tech.armor*2+(['infantry','spear'].includes(d.role)?(p.tech.shieldDrill||0)*2:0)+heroArmorBonus(e,this.time);}
   isKingdomThreat(target){
     if(!target||target.owner!==0)return false;
     if(target.kind==='building')return true;

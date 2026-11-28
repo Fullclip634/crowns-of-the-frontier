@@ -350,12 +350,12 @@ export function installSampledAudio(AudioEngine,options={}){
       const last=channel==='royal'?(this.lastHornAt??-Infinity):(this.lastHornByChannel[channel]??-Infinity);
       const cd=channel==='royal'?HORN_COOLDOWN:6.0;
       if(now-last>=cd){
-        if(channel==='royal')this.lastHornAt=now;
-        this.lastHornByChannel[channel]=now;
         const facRate=faction&&FACTION_VOICE_SIGNATURE[faction]?.hornRate?FACTION_VOICE_SIGNATURE[faction].hornRate:1.0;
         const rate=typeof fundamental==='number'?fundamental/HORN_FUNDAMENTAL:facRate;
         const gain=cueName==='horn-enemy'?.36:cueName==='horn-ally'?.34:.28;
         if(playCue(this,cueName,{gain,rate,bus:this.voiceBus||this.master,reverb:true})){
+          if(channel==='royal')this.lastHornAt=now;
+          this.lastHornByChannel[channel]=now;
           this.duckMusic?.(1.8,.58);
           return true;
         }
