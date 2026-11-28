@@ -40,7 +40,13 @@ export function installFrontiers(Simulation){
     this.players.forEach(player=>{player.tech.seamanship??=0;});
     if(this.options.map==='archipelago')seedArchipelagoFish(this);
     if(this.options.map==='coast'){
-      this.players.forEach(player=>{player.age=Math.max(1,player.age);player.resources.wood+=350;player.resources.gold+=180;});
+      // Recordings made before rules version 3 still start the Coast tutorial in Feudal.
+      const teachAgeUp=this.options.mode==='tutorial'&&this.simulationRules>=3;
+      for(const player of this.players){
+        if(!teachAgeUp)player.age=Math.max(1,player.age);
+        player.resources.wood+=350;
+        player.resources.gold+=180;
+      }
       for(const owner of [0,1]){
         if(owner===1&&(['sandbox','tutorial','survival'].includes(this.options.mode)||this.mission?.survival))continue;
         const sign=owner===0?-1:1,tc=this.owned(owner,'building','towncenter')[0],dockZ=this.mission?(this.worldSize>=300?(owner===0?58:-58):(owner===0?25:-25)):(tc?tc.z+(owner===0?-5:9):(owner===0?25:-25));

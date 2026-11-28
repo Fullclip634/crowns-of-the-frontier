@@ -119,12 +119,14 @@ export function skirmishHubMarkup({mode='skirmish',faction='alder',difficulty='n
     </button>`;
   }).join('');
 
-  const mapCards=Object.entries(MAPS).map(([id,m])=>{
+  const mapChoices=mapLocked?[[activeMap,MAPS[activeMap]]]:Object.entries(MAPS);
+  const mapCards=mapChoices.map(([id,m])=>{
     const biome=terrainBiome(id);
-    return `<button type="button" class="biome-card ${id===activeMap?'active':''}" data-hub-map="${id}" ${mapLocked&&id!==activeMap?'disabled':''} aria-pressed="${id===activeMap}" title="${esc(m.desc)}">
-      <span class="biome-swatch" style="background:${biome.map}">${mapPreviewSvg(id)}</span>
-      <div><strong>${esc(m.name)}</strong><small>${esc(m.desc)}</small></div>
-    </button>`;
+    const preview=`<span class="biome-swatch" style="background:${biome.map}">${mapPreviewSvg(id)}</span>
+      <div><strong>${esc(m.name)}</strong><small>${esc(m.desc)}</small></div>`;
+    if(mapLocked)return `<div class="biome-card active">${preview}</div>`;
+    const selected=id===activeMap;
+    return `<button type="button" class="biome-card ${selected?'active':''}" data-hub-map="${id}" aria-pressed="${selected}" title="${esc(m.desc)}">${preview}</button>`;
   }).join('');
 
   return `<div class="eyebrow">SKIRMISH & CLASSIC MODES</div>

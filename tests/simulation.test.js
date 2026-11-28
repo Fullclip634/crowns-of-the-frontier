@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Simulation,distance} from '../src/simulation.js';
+import {BATTLE_SIZES} from '../src/custom-battle.js';
 import {BUILDINGS,UNITS,TECHS,MODES,MAPS,MISSIONS} from '../src/data.js';
 
 const advance=(s,seconds)=>{for(let i=0;i<seconds*10;i++)s.tick(.1);};
@@ -109,6 +110,24 @@ test('the tutorial is winnable using the starting economy and regular commands',
   const s=new Simulation({mode:'tutorial'}),v=s.owned(0,'unit','villager')[0],b=s.owned(0,'building','barracks')[0],tc=s.owned(0,'building','towncenter')[0];
   s.build('house',-36,49,[v.id]);for(let i=0;i<3;i++)assert.ok(s.train(b.id,'spearman'));advance(s,65);
   s.command(s.owned(0,'unit','spearman').map(e=>e.id),{type:'move',x:-20,z:42});assert.ok(s.research(tc.id,'age'));advance(s,65);assert.equal(s.ended.won,true);
+});
+test('Coast tutorials teach the Feudal age-up at every size and preserve older recordings',()=>{
+  for(const mapSize of Object.keys(BATTLE_SIZES)){
+    const sim=new Simulation({mode:'tutorial',map:'coast',mapSize,seed:4402});
+    const tc=sim.owned(0,'building','towncenter')[0];
+    assert.equal(sim.players[0].age,0,mapSize);
+    assert.equal(sim.tutorialObjectives(true).at(-1).done,false);
+    assert.ok(sim.research(tc.id,'age'),mapSize);
+    advance(sim,65);
+    assert.equal(sim.players[0].age,1,mapSize);
+    assert.equal(sim.tutorialObjectives(true).at(-1).done,true);
+  }
+  const original=new Simulation({mode:'tutorial',map:'coast',battlefieldLayout:4,replay:true,simulationRules:2});
+  assert.equal(original.players[0].age,1);
+  assert.equal(original.tutorialObjectives().at(-1).done,true);
+  const resumed=Simulation.restore(structuredClone({...original.serialize(),options:{...original.options,replay:false}}));
+  assert.equal(resumed.players[0].age,1);
+  assert.equal(resumed.tutorialObjectives().at(-1).done,true);
 });
 test('holding ground attacks nearby enemies without pursuing distant ones',()=>{
   const s=new Simulation({mode:'sandbox'}),archer=s.addUnit('archer',0,0,0),enemy=s.addUnit('spearman',1,8,0);enemy.stance='hold';s.stop([archer.id]);advance(s,2);assert.ok(enemy.hp<enemy.maxHp);assert.equal(archer.x,0);

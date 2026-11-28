@@ -5,7 +5,7 @@ const REPLAY_KEY='crowns-replays';
 const MAX_REPLAYS=5;
 const MAX_COMMANDS=4000;
 export const REPLAY_VERSION=1;
-export const SIMULATION_RULES_VERSION=2;
+export const SIMULATION_RULES_VERSION=3;
 
 // Recordings from the first campaign upgrade carried no rules version.
 const CAMPAIGN_UPGRADE_LIVE_AT=Date.parse('2026-11-28T19:50:23.744Z');

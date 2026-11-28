@@ -185,9 +185,14 @@ describe('Phase 5: Upgraded Tech Tree, Hero Menu, Skirmish Hub & 5-Tab Settings'
     const tidesHtml=skirmishHubMarkup({mode:'tides',faction:'alder',map:'highlands'});
     assert.match(tidesHtml,/id="map" value="coast"/);
     assert.match(tidesHtml,/fixed by mode/);
+    assert.equal([...tidesHtml.matchAll(/class="biome-card active"/g)].length,1);
+    assert.doesNotMatch(tidesHtml,/data-hub-map=/);
     const siegeHtml=skirmishHubMarkup({mode:'siege',faction:'iron',map:'highlands'});
     assert.match(siegeHtml,/id="map" value="ironpass"/);
     assert.match(siegeHtml,/fixed by mode/);
+    assert.equal([...siegeHtml.matchAll(/class="biome-card active"/g)].length,1);
+    assert.doesNotMatch(siegeHtml,/data-hub-map=/);
+    assert.match(siegeHtml,/Protect your castle and town center/);
   });
 
   it('renders 5-Tab Settings Modal with all tab inputs simultaneously mounted',()=>{
