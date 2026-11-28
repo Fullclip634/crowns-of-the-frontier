@@ -60,7 +60,7 @@ export class WorldInteractions {
         for(let i=0;i<wood.length;i++){
           const entity=wood[i],e=remembered?.get(entity.id)??entity;
           if(e.hp>0)continue;
-          if(!this.fell.has(e.id)){this.fell.add(e.id);v.forestRefresh=undefined;if(!wasFelledOutOfSight(e)&&sim.isVisible(e.x,e.z))v.treeFalls.set(e.id,{at:v.clock});}
+          if(!this.fell.has(e.id)){this.fell.add(e.id);v.forestRefresh=undefined;if(!wasFelledOutOfSight(e)&&sim.isVisible(e.x,e.z)){v.treeFalls.set(e.id,{at:v.clock});v.treeFallBurst?.(e.x,e.z);v.onTreeFall?.(e);}}
           if(stumpCount<4096&&(menu||sim.isExplored(e.x,e.z))){
             let pose=this.stumpPoses.get(e.id),changed=!pose||pose.x!==e.x||pose.z!==e.z;
             if(changed){this.dummy.position.set(e.x,v.groundHeight(e.x,e.z)+.15,e.z);this.dummy.rotation.set(0,e.id*.7,0);this.dummy.scale.setScalar(1);this.dummy.updateMatrix();pose={x:e.x,z:e.z,matrix:this.dummy.matrix.clone()};this.stumpPoses.set(e.id,pose);if(this.stumpPoses.size>4096)this.stumpPoses.delete(this.stumpPoses.keys().next().value);}
@@ -91,7 +91,7 @@ export class WorldInteractions {
       for(const entity of sim.entities){
         const e=remembered?.get(entity.id)??entity;
         if(e.type==='wood'&&e.hp<=0){
-          if(!this.fell.has(e.id)){this.fell.add(e.id);v.forestRefresh=undefined;if(!wasFelledOutOfSight(e)&&sim.isVisible(e.x,e.z))v.treeFalls.set(e.id,{at:v.clock});}
+          if(!this.fell.has(e.id)){this.fell.add(e.id);v.forestRefresh=undefined;if(!wasFelledOutOfSight(e)&&sim.isVisible(e.x,e.z)){v.treeFalls.set(e.id,{at:v.clock});v.treeFallBurst?.(e.x,e.z);v.onTreeFall?.(e);}}
           if(stumpCount<4096&&(menu||sim.isExplored(e.x,e.z))){
             let pose=this.stumpPoses.get(e.id),changed=!pose||pose.x!==e.x||pose.z!==e.z;
             if(changed){this.dummy.position.set(e.x,v.groundHeight(e.x,e.z)+.15,e.z);this.dummy.rotation.set(0,e.id*.7,0);this.dummy.scale.setScalar(1);this.dummy.updateMatrix();pose={x:e.x,z:e.z,matrix:this.dummy.matrix.clone()};this.stumpPoses.set(e.id,pose);if(this.stumpPoses.size>4096)this.stumpPoses.delete(this.stumpPoses.keys().next().value);}

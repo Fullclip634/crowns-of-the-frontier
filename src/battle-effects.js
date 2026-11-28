@@ -823,6 +823,31 @@ export function wakeFoamTexture(size=64){
   tex.flipY=false;tex.colorSpace=THREE.SRGBColorSpace;tex.magFilter=THREE.LinearFilter;tex.minFilter=THREE.LinearMipmapLinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true;
   return tex;
 }
+export function shockwaveRingTexture(size=96){
+  const data=new Uint8Array(size*size*4);
+  for(let y=0;y<size;y++){
+    const v=(y/(size-1))*2-1;
+    for(let x=0;x<size;x++){
+      const u=(x/(size-1))*2-1,r=Math.hypot(u,v);
+      const warp=(fbm2(u*3.6+4.2,v*3.6-2.9,3)-.5)*.11;
+      const rw=r+warp;
+      // Soft turbulent shockwave dust/water-ripple ring: sharp feathered leading crest + soft inner dissipation trail
+      const lead=Math.exp(-Math.pow((rw-.69)/.095,2));
+      const trail=Math.exp(-Math.pow((rw-.54)/.16,2))*.44;
+      const wisps=.74+.26*fbm2(u*6.8-1.4,v*6.8+3.1,3);
+      const edgeMask=smoothstep(.98,.84,r)*smoothstep(.16,.34,r);
+      const alpha=clamp((lead+trail)*wisps*edgeMask,0,1);
+      const highlight=clamp(lead*.35,0,1);
+      const shade=Math.round(226+highlight*29);
+      const i=(y*size+x)*4;
+      data[i]=shade;data[i+1]=Math.round(220+highlight*32);data[i+2]=Math.round(212+highlight*38);
+      data[i+3]=Math.round(alpha*235);
+    }
+  }
+  const tex=new THREE.DataTexture(data,size,size,THREE.RGBAFormat);
+  tex.colorSpace=THREE.SRGBColorSpace;tex.magFilter=THREE.LinearFilter;tex.minFilter=THREE.LinearMipmapLinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true;
+  return tex;
+}
 function wakeGeometry(){
   // Horizontal plane extending aft (-Z) from the stern with feathered seafoam UVs.
   const g=new THREE.PlaneGeometry(2.8,3.2);
@@ -919,6 +944,23 @@ export class ImpactEffects{
         const material=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9,depthWrite:false});
         mesh=new THREE.InstancedMesh(this.geometry.sparks,material,12);
         mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.frustumCulled=false;mesh.userData.velocities=Array.from({length:12},()=>({x:0,y:0,z:0}));
+      }else if(kind==='splash'){
+        this.geometry.splash??=new THREE.IcosahedronGeometry(.16,0);
+        const material=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.92,depthWrite:false});
+        mesh=new THREE.InstancedMesh(this.geometry.splash,material,10);
+        mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.frustumCulled=false;mesh.userData.velocities=Array.from({length:10},()=>({x:0,y:0,z:0}));
+      }else if(kind==='stuckArrow'){
+        this.geometry.stuckArrow??=(()=>{
+          const shaft=new THREE.CylinderGeometry(.016,.016,.78,4).rotateX(Math.PI/2);
+          return shaft;
+        })();
+        const material=standardMaterial({color:0x6b5034,roughness:.85,transparent:true,opacity:.92});
+        mesh=new THREE.Mesh(this.geometry.stuckArrow,material);
+      }else if(kind==='shockRing'){
+        this.geometry.shockRing??=new THREE.PlaneGeometry(2.2,2.2);
+        this.textures.shockRing??=shockwaveRingTexture();
+        const material=new THREE.MeshBasicMaterial({map:this.textures.shockRing,color,transparent:true,opacity:.64,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+        mesh=new THREE.Mesh(this.geometry.shockRing,material);
       }else if(kind==='crater'){
         this.geometry.crater??=craterGeometry();
         this.textures.crater??=craterScorchTexture();
@@ -942,6 +984,9 @@ export class ImpactEffects{
       mesh.userData.impactKind=kind;this.retained.add(mesh);
     }
     if(kind==='sparks'){mesh.material.color.setHex(color);mesh.material.opacity=.9;}
+    else if(kind==='splash'){mesh.material.color.setHex(color);mesh.material.opacity=.92;}
+    else if(kind==='stuckArrow'){mesh.material.opacity=.92;}
+    else if(kind==='shockRing'){mesh.material.color.setHex(color);mesh.material.opacity=.64;}
     else if(kind==='crater'){mesh.material.opacity=.7;}
     else if(kind==='dust'){mesh.material.color.setHex(color);mesh.material.opacity=.34;}
     else if(kind==='wake'){mesh.material.opacity=.06;}

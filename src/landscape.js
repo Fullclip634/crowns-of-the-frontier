@@ -156,7 +156,7 @@ export class Landscape {
   }
 }
 
-function groundMap(landscape,quality='high'){
+function groundMap(landscape,quality='high',barriers=null){
   const mapSize=quality==='low'?768:1536,pxScale=mapSize/1536;
   const canvas=document.createElement('canvas');canvas.width=canvas.height=mapSize;
   const ctx=canvas.getContext('2d'),rng=seededRandom(landscape.seed+818),size=landscape.renderSize,half=size/2;
@@ -250,6 +250,17 @@ function groundMap(landscape,quality='high'){
     ],gravelColor:a=>`rgba(${roadTrack[0]},${roadTrack[1]},${roadTrack[2]},${a.toFixed(3)})`});
   }
   paintSettlementPaving(ctx,landscape,half,scale);
+  // Subtle cliff-foot ambient occlusion & rocky scree grounding beneath mountain/cliff barrier chains (0 extra draw calls!)
+  if(barriers?.length&&typeof ctx.createRadialGradient==='function'){
+    const aoInner=winter?'rgba(96,120,144,0.34)':volcanic?'rgba(12,12,16,0.44)':arid?'rgba(116,82,46,0.34)':'rgba(44,50,38,0.38)';
+    const aoMid=winter?'rgba(124,146,168,0.16)':volcanic?'rgba(24,24,28,0.20)':arid?'rgba(146,106,62,0.16)':'rgba(66,70,54,0.16)';
+    for(const b of barriers){
+      const bx=(b.x+half)*scale,bz=(b.z+half)*scale,rad=Math.max(3.6,(b.r||3.2)*(b.kind==='mountain'?1.65:1.50))*scale;
+      const g=ctx.createRadialGradient(bx,bz,rad*.22,bx,bz,rad);
+      g.addColorStop(0,aoInner);g.addColorStop(.60,aoMid);g.addColorStop(1,'rgba(0,0,0,0)');
+      ctx.fillStyle=g;ctx.beginPath();ctx.arc(bx,bz,rad,0,Math.PI*2);ctx.fill();
+    }
+  }
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=quality==='low'?1:8;texture.userData.clarity=clarity.diagnostics;return texture;
 }
 
@@ -261,7 +272,7 @@ function groundRelief(seed){
 }
 
 function buildGroundMaterial(view){
-  const land=view.landscape,material=standardMaterial({map:groundMap(land,view.settings.quality),bumpMap:groundRelief(land.seed),bumpScale:.09,roughness:1});
+  const land=view.landscape,material=standardMaterial({map:groundMap(land,view.settings.quality,view.sim?.barriers),bumpMap:groundRelief(land.seed),bumpScale:.09,roughness:1});
   applyGroundSurface(material,land,view.settings.quality,view.atmosphereUniforms);
   view.battleFog.scale.value=1/land.worldSize;
   shadeBattlefieldFog(material,view);

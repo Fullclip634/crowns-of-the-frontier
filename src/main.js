@@ -265,6 +265,7 @@ async function initializeBattlefield(){
     watchRendererDevice(view);
     bindBattlefieldInput();
     audio.setCombatListener(createCombatListener(view,()=>playing&&!paused&&!modal&&!document.hidden&&!sim.ended));
+    view.onTreeFall=e=>audio.triggerSiegeStinger?.('tree-fall',e);
   }catch(error){
     failStartupGraphics(error,'scene-startup');
     return false;

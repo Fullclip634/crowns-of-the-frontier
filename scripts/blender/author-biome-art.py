@@ -261,19 +261,44 @@ def add_stratified_rock_block(bm, center, rx, ry, height, rings, sides, seed, fl
         bm.faces.new((top_ring[s], top_ring[sn], top_center))
 
 
-def build_cliffwall_mesh(name, style, seed, mat):
-    """Builds an asymmetric interlocking AoE2:DE stratified rock escarpment with jagged crag spurs (no stamped circular pancakes!)."""
+def build_cliffwall_mesh(name, style, seed, mat, variant=0):
+    """Builds multi-variant interlocking AoE2:DE stratified rock escarpments & tapered pass-mouth spurs."""
     bm = bmesh.new()
-    # Asymmetric multi-tiered escarpment massing: tall jagged spine + offset stepped flank bastions + sloping scree spurs
-    add_stratified_rock_block(bm, Vector((0.08, -0.06, 0.0)), rx=1.78, ry=1.10, height=3.24, rings=10, sides=22, seed=seed, flat_top=True, taper_top=0.84)
-    add_stratified_rock_block(bm, Vector((-1.32, 0.28, 0.0)), rx=1.14, ry=0.88, height=2.48, rings=9, sides=16, seed=seed + 19, flat_top=True, taper_top=0.80)
-    add_stratified_rock_block(bm, Vector((1.28, -0.32, 0.0)), rx=1.18, ry=0.84, height=2.84, rings=9, sides=16, seed=seed + 37, flat_top=True, taper_top=0.82)
-    add_stratified_rock_block(bm, Vector((-0.55, 0.72, 0.0)), rx=0.84, ry=0.66, height=1.82, rings=7, sides=12, seed=seed + 53, flat_top=True, taper_top=0.74)
-    # Irregular fractured foreground talus shelves & sloping scree buttresses that feather cliff feet cleanly into hills
-    add_stratified_rock_block(bm, Vector((-0.82, -0.94, 0.0)), rx=0.78, ry=0.56, height=0.92, rings=5, sides=10, seed=seed + 67, flat_top=True, taper_top=0.62)
-    add_stratified_rock_block(bm, Vector((0.88, 0.84, 0.0)), rx=0.76, ry=0.52, height=0.84, rings=5, sides=10, seed=seed + 83, flat_top=True, taper_top=0.62)
-    add_stratified_rock_block(bm, Vector((0.36, -1.06, 0.0)), rx=0.58, ry=0.44, height=0.60, rings=4, sides=8, seed=seed + 97, flat_top=True, taper_top=0.58)
-    add_stratified_rock_block(bm, Vector((-1.88, -0.18, 0.0)), rx=0.62, ry=0.52, height=1.18, rings=5, sides=9, seed=seed + 113, flat_top=True, taper_top=0.64)
+    if variant == "spur":
+        # Pass-mouth & ridge-end spur: full cliff height on -X (connected side) tapering smoothly into ground on +X!
+        add_stratified_rock_block(bm, Vector((-0.78, 0.04, 0.0)), rx=1.42, ry=1.08, height=3.02, rings=10, sides=18, seed=seed, flat_top=True, taper_top=0.82)
+        add_stratified_rock_block(bm, Vector((0.36, -0.14, 0.0)), rx=1.22, ry=0.92, height=2.14, rings=8, sides=15, seed=seed + 19, flat_top=True, taper_top=0.76)
+        add_stratified_rock_block(bm, Vector((1.28, 0.12, 0.0)), rx=1.02, ry=0.76, height=1.26, rings=6, sides=12, seed=seed + 37, flat_top=False, taper_top=0.45)
+        add_stratified_rock_block(bm, Vector((1.98, -0.08, 0.0)), rx=0.78, ry=0.62, height=0.62, rings=5, sides=10, seed=seed + 53, flat_top=False, taper_top=0.40)
+        add_stratified_rock_block(bm, Vector((-0.30, -0.96, 0.0)), rx=0.74, ry=0.52, height=0.88, rings=5, sides=9, seed=seed + 71, flat_top=True, taper_top=0.62)
+        add_stratified_rock_block(bm, Vector((-0.18, 0.94, 0.0)), rx=0.72, ry=0.50, height=0.82, rings=5, sides=9, seed=seed + 89, flat_top=True, taper_top=0.62)
+    elif variant == 1:
+        # Variant 1: Jagged stepped bastion crag with diagonal shear & bold vertical rock buttresses
+        add_stratified_rock_block(bm, Vector((-0.16, 0.12, 0.0)), rx=1.68, ry=1.24, height=3.32, rings=10, sides=20, seed=seed + 7, flat_top=True, taper_top=0.82)
+        add_stratified_rock_block(bm, Vector((1.16, 0.34, 0.0)), rx=1.18, ry=0.94, height=2.92, rings=9, sides=16, seed=seed + 29, flat_top=True, taper_top=0.80)
+        add_stratified_rock_block(bm, Vector((-1.38, -0.26, 0.0)), rx=1.12, ry=0.86, height=2.36, rings=9, sides=16, seed=seed + 43, flat_top=True, taper_top=0.78)
+        add_stratified_rock_block(bm, Vector((0.46, -0.82, 0.0)), rx=0.96, ry=0.72, height=1.94, rings=7, sides=12, seed=seed + 61, flat_top=True, taper_top=0.74)
+        add_stratified_rock_block(bm, Vector((-0.94, 0.88, 0.0)), rx=0.82, ry=0.60, height=1.16, rings=5, sides=10, seed=seed + 79, flat_top=True, taper_top=0.64)
+        add_stratified_rock_block(bm, Vector((1.44, -0.62, 0.0)), rx=0.72, ry=0.56, height=0.88, rings=5, sides=9, seed=seed + 97, flat_top=True, taper_top=0.60)
+    elif variant == 2:
+        # Variant 2: Broad overhanging double-crest escarpment with wide flanking scree shoulders
+        add_stratified_rock_block(bm, Vector((0.26, -0.14, 0.0)), rx=1.84, ry=1.12, height=3.18, rings=10, sides=22, seed=seed + 13, flat_top=True, taper_top=0.86)
+        add_stratified_rock_block(bm, Vector((-1.18, -0.06, 0.0)), rx=1.34, ry=1.02, height=3.02, rings=9, sides=18, seed=seed + 31, flat_top=True, taper_top=0.84)
+        add_stratified_rock_block(bm, Vector((1.42, 0.24, 0.0)), rx=1.02, ry=0.82, height=2.24, rings=8, sides=14, seed=seed + 47, flat_top=True, taper_top=0.78)
+        add_stratified_rock_block(bm, Vector((-0.24, 0.90, 0.0)), rx=0.98, ry=0.68, height=1.52, rings=6, sides=12, seed=seed + 67, flat_top=True, taper_top=0.70)
+        add_stratified_rock_block(bm, Vector((0.86, -0.96, 0.0)), rx=0.84, ry=0.56, height=0.98, rings=5, sides=10, seed=seed + 83, flat_top=True, taper_top=0.62)
+        add_stratified_rock_block(bm, Vector((-1.62, 0.56, 0.0)), rx=0.68, ry=0.54, height=1.04, rings=5, sides=9, seed=seed + 101, flat_top=True, taper_top=0.62)
+    else:
+        # Variant 0: Asymmetric multi-tiered escarpment massing: tall jagged spine + offset stepped flank bastions + sloping scree spurs
+        add_stratified_rock_block(bm, Vector((0.08, -0.06, 0.0)), rx=1.78, ry=1.10, height=3.24, rings=10, sides=22, seed=seed, flat_top=True, taper_top=0.84)
+        add_stratified_rock_block(bm, Vector((-1.32, 0.28, 0.0)), rx=1.14, ry=0.88, height=2.48, rings=9, sides=16, seed=seed + 19, flat_top=True, taper_top=0.80)
+        add_stratified_rock_block(bm, Vector((1.28, -0.32, 0.0)), rx=1.18, ry=0.84, height=2.84, rings=9, sides=16, seed=seed + 37, flat_top=True, taper_top=0.82)
+        add_stratified_rock_block(bm, Vector((-0.55, 0.72, 0.0)), rx=0.84, ry=0.66, height=1.82, rings=7, sides=12, seed=seed + 53, flat_top=True, taper_top=0.74)
+        # Irregular fractured foreground talus shelves & sloping scree buttresses that feather cliff feet cleanly into hills
+        add_stratified_rock_block(bm, Vector((-0.82, -0.94, 0.0)), rx=0.78, ry=0.56, height=0.92, rings=5, sides=10, seed=seed + 67, flat_top=True, taper_top=0.62)
+        add_stratified_rock_block(bm, Vector((0.88, 0.84, 0.0)), rx=0.76, ry=0.52, height=0.84, rings=5, sides=10, seed=seed + 83, flat_top=True, taper_top=0.62)
+        add_stratified_rock_block(bm, Vector((0.36, -1.06, 0.0)), rx=0.58, ry=0.44, height=0.60, rings=4, sides=8, seed=seed + 97, flat_top=True, taper_top=0.58)
+        add_stratified_rock_block(bm, Vector((-1.88, -0.18, 0.0)), rx=0.62, ry=0.52, height=1.18, rings=5, sides=9, seed=seed + 113, flat_top=True, taper_top=0.64)
 
     def wall_vc(co, n):
         h = max(0.0, min(1.0, co.z / 3.28))
@@ -373,15 +398,30 @@ def build_cliffcap_mesh(name, style, seed, mat):
     return obj
 
 
-def build_mountain_mesh(name, style, seed, mat):
-    """Builds a rugged asymmetric alpine/volcanic granite massif with natural ridge-lines and zero vertical polygon striping."""
+def build_mountain_mesh(name, style, seed, mat, variant=0):
+    """Builds multi-variant rugged asymmetric alpine/volcanic granite massifs with zero vertical polygon striping."""
     bm = bmesh.new()
-    # Asymmetric multi-peak ridge massif with varied heights & broad buttress aprons
-    add_stratified_rock_block(bm, Vector((0.12, -0.08, 0.0)), rx=2.24, ry=1.74, height=5.85, rings=11, sides=18, seed=seed, flat_top=False, taper_top=0.12)
-    add_stratified_rock_block(bm, Vector((-1.42, 0.62, 0.0)), rx=1.52, ry=1.22, height=4.10, rings=9, sides=15, seed=seed + 23, flat_top=False, taper_top=0.16)
-    add_stratified_rock_block(bm, Vector((1.38, -0.58, 0.0)), rx=1.46, ry=1.18, height=3.35, rings=9, sides=15, seed=seed + 41, flat_top=False, taper_top=0.18)
-    add_stratified_rock_block(bm, Vector((0.28, 1.32, 0.0)), rx=1.34, ry=1.02, height=2.28, rings=7, sides=13, seed=seed + 59, flat_top=True, taper_top=0.72)
-    add_stratified_rock_block(bm, Vector((-0.44, -1.30, 0.0)), rx=1.28, ry=0.98, height=1.75, rings=7, sides=13, seed=seed + 71, flat_top=True, taper_top=0.70)
+    if variant == 1:
+        # Variant 1: Dramatic twin-spire alpine razor ridge with steep narrow crest
+        add_stratified_rock_block(bm, Vector((-0.62, 0.24, 0.0)), rx=1.88, ry=1.42, height=6.35, rings=11, sides=18, seed=seed + 11, flat_top=False, taper_top=0.09)
+        add_stratified_rock_block(bm, Vector((0.96, -0.34, 0.0)), rx=1.68, ry=1.34, height=4.95, rings=10, sides=16, seed=seed + 33, flat_top=False, taper_top=0.11)
+        add_stratified_rock_block(bm, Vector((-1.74, -0.44, 0.0)), rx=1.32, ry=1.10, height=3.10, rings=8, sides=14, seed=seed + 51, flat_top=False, taper_top=0.20)
+        add_stratified_rock_block(bm, Vector((0.18, 1.28, 0.0)), rx=1.28, ry=0.96, height=2.40, rings=7, sides=12, seed=seed + 67, flat_top=True, taper_top=0.68)
+        add_stratified_rock_block(bm, Vector((1.62, 0.68, 0.0)), rx=1.12, ry=0.92, height=1.95, rings=6, sides=12, seed=seed + 83, flat_top=True, taper_top=0.66)
+    elif variant == 2:
+        # Variant 2: Broad weathered stepped high-plateau bastion peak
+        add_stratified_rock_block(bm, Vector((0.04, 0.08, 0.0)), rx=2.36, ry=1.84, height=5.10, rings=11, sides=18, seed=seed + 17, flat_top=False, taper_top=0.22)
+        add_stratified_rock_block(bm, Vector((-1.46, -0.52, 0.0)), rx=1.58, ry=1.28, height=3.75, rings=9, sides=15, seed=seed + 39, flat_top=True, taper_top=0.68)
+        add_stratified_rock_block(bm, Vector((1.48, 0.46, 0.0)), rx=1.50, ry=1.24, height=3.20, rings=9, sides=15, seed=seed + 57, flat_top=True, taper_top=0.66)
+        add_stratified_rock_block(bm, Vector((-0.24, 1.40, 0.0)), rx=1.30, ry=1.02, height=2.15, rings=7, sides=12, seed=seed + 73, flat_top=True, taper_top=0.70)
+        add_stratified_rock_block(bm, Vector((0.46, -1.36, 0.0)), rx=1.22, ry=0.96, height=1.80, rings=6, sides=12, seed=seed + 89, flat_top=True, taper_top=0.68)
+    else:
+        # Variant 0: Asymmetric multi-peak ridge massif with varied heights & broad buttress aprons
+        add_stratified_rock_block(bm, Vector((0.12, -0.08, 0.0)), rx=2.24, ry=1.74, height=5.85, rings=11, sides=18, seed=seed, flat_top=False, taper_top=0.12)
+        add_stratified_rock_block(bm, Vector((-1.42, 0.62, 0.0)), rx=1.52, ry=1.22, height=4.10, rings=9, sides=15, seed=seed + 23, flat_top=False, taper_top=0.16)
+        add_stratified_rock_block(bm, Vector((1.38, -0.58, 0.0)), rx=1.46, ry=1.18, height=3.35, rings=9, sides=15, seed=seed + 41, flat_top=False, taper_top=0.18)
+        add_stratified_rock_block(bm, Vector((0.28, 1.32, 0.0)), rx=1.34, ry=1.02, height=2.28, rings=7, sides=13, seed=seed + 59, flat_top=True, taper_top=0.72)
+        add_stratified_rock_block(bm, Vector((-0.44, -1.30, 0.0)), rx=1.28, ry=0.98, height=1.75, rings=7, sides=13, seed=seed + 71, flat_top=True, taper_top=0.70)
 
     def mtn_vc(co, n):
         h = max(0.0, min(1.0, co.z / 5.85))
@@ -896,10 +936,11 @@ def main():
         summary[key] = {"tris": sum(len(p.vertices) - 2 for p in obj.data.polygons)}
 
     for style, seed in [("meadow", 411), ("arid", 422), ("volcanic", 433), ("snow", 444)]:
-        key = f"cliffwall:{style}"
-        obj = build_cliffwall_mesh(key, style, seed, rock_mat)
-        col.objects.link(obj)
-        summary[key] = {"tris": sum(len(p.vertices) - 2 for p in obj.data.polygons)}
+        for variant, suffix, vseed in [(0, "", seed), (1, ":1", seed + 1000), (2, ":2", seed + 2000), ("spur", ":spur", seed + 3000)]:
+            key = f"cliffwall:{style}{suffix}"
+            obj = build_cliffwall_mesh(key, style, vseed, rock_mat, variant=variant)
+            col.objects.link(obj)
+            summary[key] = {"tris": sum(len(p.vertices) - 2 for p in obj.data.polygons)}
 
     for style, seed in [("meadow", 411), ("arid", 422), ("snow", 444)]:
         key = f"cliffcap:{style}"
@@ -908,10 +949,11 @@ def main():
         summary[key] = {"tris": sum(len(p.vertices) - 2 for p in obj.data.polygons)}
 
     for style, seed in [("meadow", 511), ("volcanic", 522), ("snow", 533)]:
-        key = f"mountain:{style}"
-        obj = build_mountain_mesh(key, style, seed, rock_mat)
-        col.objects.link(obj)
-        summary[key] = {"tris": sum(len(p.vertices) - 2 for p in obj.data.polygons)}
+        for variant, suffix, vseed in [(0, "", seed), (1, ":1", seed + 1000), (2, ":2", seed + 2000)]:
+            key = f"mountain:{style}{suffix}"
+            obj = build_mountain_mesh(key, style, vseed, rock_mat, variant=variant)
+            col.objects.link(obj)
+            summary[key] = {"tris": sum(len(p.vertices) - 2 for p in obj.data.polygons)}
 
     for style, seed in [("meadow", 611), ("arid", 622), ("snow", 633)]:
         key = f"bush:{style}"

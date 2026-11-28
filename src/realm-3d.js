@@ -415,6 +415,12 @@ export function installRealm3D(WorldView){
       }
       if(this.fx.length>(this.settings.quality==='low'?32:90))return;
       const flight=attackFlight(this,event.entity,event.target,event.garrisonArrow||0,event),pool=this.flightEffects??=new FlightEffects(),object=pool.acquire(flight.kind);
+      // Crisp cannon muzzle flash & gunpowder smoke plume for Bombard Towers and Warships!
+      if((event.entity?.type==='bombard'||event.entity?.type==='warship')&&witnessedEffect(this,event.entity)){
+        this.sparks?.(flight.from.x,flight.from.y,flight.from.z,0xffb84c,1.35);
+        this.smoke?.(flight.from.x,flight.from.y+.15,flight.from.z,1.05);
+        this.addCameraShake?.(.14,.16,event.entity.x,event.entity.z);
+      }
       const shot={...flight,object,time:event.flightAge||0,recycle:mesh=>pool.release(mesh)};updateFlight(shot,Math.min(1,shot.time/shot.duration));if(flight.kind==='slash')this.scene.add(object);this.fx.push(shot);return;
     }
     const count=this.fx.length;effect.call(this,event);

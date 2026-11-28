@@ -94,7 +94,22 @@ export function installSoundscape(AudioEngine){
     this.battleBedGain=ctx.createGain();this.battleBedGain.gain.value=0;
     murmur.connect(murmurFilter);murmurFilter.connect(this.battleBedGain);this.battleBedGain.connect(this.sfxBus);murmur.start();
 
-    this.voices=0;this.birdTimer=10;this.drumTimer=0;this.snareTimer=0;this.brassTimer=0;this.combatIntensity=0;this.musicDuckUntil=0;
+    // Dynamic spatial water bed: swells into rushing stereo waterfall roar near cascades or river/surf current near shores.
+    const waterSrc=ctx.createBufferSource();waterSrc.buffer=this.noise;waterSrc.loop=true;
+    const waterFilter=ctx.createBiquadFilter();waterFilter.type='bandpass';waterFilter.frequency.value=620;
+    if(waterFilter.Q)waterFilter.Q.value=.55;
+    this.waterBedFilter=waterFilter;
+    this.waterBedGain=ctx.createGain();this.waterBedGain.gain.value=0;
+    waterSrc.connect(waterFilter);waterFilter.connect(this.waterBedGain);
+    if(ctx.createStereoPanner){
+      this.waterBedPan=ctx.createStereoPanner();this.waterBedPan.pan.value=0;
+      this.waterBedGain.connect(this.waterBedPan);this.waterBedPan.connect(this.ambienceBus);
+    }else{
+      this.waterBedGain.connect(this.ambienceBus);
+    }
+    waterSrc.start();
+
+    this.voices=0;this.birdTimer=10;this.drumTimer=0;this.snareTimer=0;this.brassTimer=0;this.biomeAmbTimer=6;this.combatIntensity=0;this.musicDuckUntil=0;
     this.currentMap='highlands';this.currentFaction='alder';this.cameraZoom=48;this.sceneScanTimer=0;this.modalStep=0;this.modalTimer=.8;
   };
 
@@ -138,11 +153,17 @@ export function installSoundscape(AudioEngine){
     return level>=.72?'climax':level>=.42?'battle':level>=.18?'tension':'peace';
   };
 
-  /** Dynamic Siege Music stinger for Hero Skills, Boiling Oil, Siege impacts & World Wonders! */
-  p.triggerSiegeStinger=function(kind='hero'){
+  /** Dynamic Siege Music & Spatial Heavy Weapon Stingers for Heroes, Cannons, Trebuchets, Collapses & Tree Falls! */
+  p.triggerSiegeStinger=function(kind='hero',entity=null){
     if(!this.context||this.context.state!=='running'||this.settings.volume<=0)return;
     const scale=FACTION_SCALES[this.currentFaction]||FACTION_SCALES.alder;
     const root=scale[0];
+    let pan=0,spatialGain=1;
+    if(entity&&typeof this.combatListener==='function'){
+      const sp=this.combatListener(entity);
+      if(!sp||sp.gain<=.005)return;
+      pan=sp.pan||0;spatialGain=.35+sp.gain*.65;
+    }
     if(kind==='hero'){
       this.noteCombatActivity(.32);
       this.busTone(this.musicBus,root,.55,'sawtooth',.045,0,true);
@@ -157,12 +178,38 @@ export function installSoundscape(AudioEngine){
       this.busTone(this.musicBus,root*.5,2.2,'sine',.065,0,true);
     }else if(kind==='oil'){
       this.noteCombatActivity(.24);
-      this.impact(920,.32,.09);
-      this.busTone(this.sfxBus,108,.28,'sawtooth',.045,.04,false);
+      this.impact(920,.32,.09*spatialGain,pan);
+      this.busTone(this.sfxBus,108,.28,'sawtooth',.045*spatialGain,.04,false);
+    }else if(kind==='cannon'){
+      this.noteCombatActivity(.30);
+      // Sharp gunpowder crack + booming sub-bass shockwave + bronze barrel ring!
+      this.impact(1550,.11,.13*spatialGain,pan);
+      this.impact(115,.36,.15*spatialGain,pan);
+      this.busTone(this.sfxBus,64,.42,'sine',.14*spatialGain,0,true);
+      this.busTone(this.sfxBus,132,.18,'triangle',.075*spatialGain,.015,true);
+    }else if(kind==='trebuchet'){
+      this.noteCombatActivity(.22);
+      // Heavy timber counterweight creak + sling whip + counterweight thud!
+      this.busTone(this.sfxBus,168,.16,'triangle',.065*spatialGain,0,false);
+      this.busTone(this.sfxBus,248,.20,'triangle',.055*spatialGain,.08,false);
+      this.impact(640,.16,.085*spatialGain,pan);
+      this.impact(135,.22,.09*spatialGain,pan);
+    }else if(kind==='collapse'){
+      this.noteCombatActivity(.30);
+      // Multi-stage falling masonry + timber splinter + deep rubble rumble!
+      this.impact(105,.52,.16*spatialGain,pan);
+      this.impact(480,.28,.11*spatialGain,pan);
+      this.busTone(this.sfxBus,54,.58,'sine',.14*spatialGain,0,true);
+      this.busTone(this.sfxBus,86,.34,'triangle',.08*spatialGain,.12,true);
+    }else if(kind==='tree-fall'){
+      // Crisp trunk snap + cascading leafy timber crash!
+      this.impact(460,.08,.075*spatialGain,pan);
+      this.impact(210,.26,.09*spatialGain,pan);
+      this.busTone(this.sfxBus,96,.18,'triangle',.05*spatialGain,.06,false);
     }else if(kind==='siege'){
       this.noteCombatActivity(.28);
-      this.busTone(this.musicBus,root*.5,.36,'sine',.075,0,false);
-      this.impact(105,.28,.085);
+      this.busTone(this.musicBus,root*.5,.36,'sine',.075*spatialGain,0,false);
+      this.impact(105,.28,.085*spatialGain,pan);
     }
   };
 
@@ -242,14 +289,53 @@ export function installSoundscape(AudioEngine){
     }
     if(!active||this.context.state!=='running'||this.settings.volume<=0){
       setParamSmooth(this.battleBedGain?.gain,0,this.context.currentTime||0,.35);
+      setParamSmooth(this.waterBedGain?.gain,0,this.context.currentTime||0,.35);
       return;
     }
     this.sceneScanTimer=(this.sceneScanTimer||0)+dt;
     if(this.sceneScanTimer<.45)return;
     this.sceneScanTimer=0;
+
+    // Spatial camera-proximity waterfall roar, flowing river/surf bed & cozy campfire crackle!
+    const nowTime=this.context.currentTime||0;
+    if(this.waterBedGain&&this.settings.weatherSounds!==false&&view?.target){
+      const camX=view.target.x,camZ=view.target.z;
+      const rightX=Math.cos(view.angle||0),rightZ=-Math.sin(view.angle||0);
+      let waterGain=0,waterFreq=520,waterPan=0;
+      const wfs=view.frontierFeatures?.waterfalls||[];
+      for(const wf of wfs){
+        const dx=wf.position.x-camX,dz=wf.position.z-camZ,dist=Math.hypot(dx,dz);
+        if(dist<56){
+          const g=Math.pow(1-dist/56,1.65)*.068;
+          if(g>waterGain){
+            waterGain=g;waterFreq=920;
+            waterPan=clamp((dx*rightX+dz*rightZ)/Math.max(12,dist),-.8,.8);
+          }
+        }
+      }
+      if(waterGain<.022&&view.landscape?.channels){
+        for(const ch of view.landscape.channels()){
+          const mid=ch.center+Math.sin(camZ*ch.frequency)*ch.bend;
+          const bankDist=Math.max(0,Math.abs(camX-mid)-ch.width);
+          if(bankDist<28){
+            const g=Math.pow(1-bankDist/28,1.5)*(map==='coast'||map==='archipelago'||map==='templelagoon'?.026:.020);
+            if(g>waterGain){
+              waterGain=g;waterFreq=map==='coast'||map==='archipelago'?410:560;
+              waterPan=clamp(((mid-camX)*rightX)/Math.max(10,bankDist+ch.width),-.75,.75);
+            }
+          }
+        }
+      }
+      setParamSmooth(this.waterBedGain.gain,waterGain,nowTime,.45);
+      setParamSmooth(this.waterBedFilter?.frequency,waterFreq,nowTime,.45);
+      if(this.waterBedPan)setParamSmooth(this.waterBedPan.pan,waterPan,nowTime,.35);
+    }else if(this.waterBedGain){
+      setParamSmooth(this.waterBedGain.gain,0,nowTime,.35);
+    }
+
     const listen=this.combatListener;
     if(!listen||!sim?.entities)return;
-    let fighters=0,foleyCandidate=null,bestGain=0;
+    let fighters=0,movingCavalry=0,cavPanSum=0,foleyCandidate=null,bestGain=0;
     const buckets=typeof sim.candidatesFor==='function'?[sim.candidatesFor('unit'),sim.candidatesFor('building')]:[sim.entities];
     for(const list of buckets)for(const e of list){
       if(e.hp<=0||e.embarked)continue;
@@ -264,6 +350,7 @@ export function installSoundscape(AudioEngine){
           else if(target?.type==='gold'||target?.type==='stone')kind='mine';
         }else if(e.order?.type==='build'||e.order?.type==='repair')kind='hammer';
       }else if(e.kind==='unit'&&['knight','scout','outrider','firelancer','hero_raven','hero_sun'].includes(e.type)&&e.moving){
+        movingCavalry++;cavPanSum+=spatial.pan;
         kind='hoof';weight=.18;
       }else if(e.kind==='unit'&&['spearman','swordsman','archer','skirmisher','sentinel','marksman','ironbreaker','chukonu','king','hero_alder','hero_iron','hero_jade'].includes(e.type)&&e.moving){
         kind='march';weight=.13;
@@ -274,10 +361,27 @@ export function installSoundscape(AudioEngine){
       }
       if(kind&&spatial.gain>bestGain){bestGain=spatial.gain;foleyCandidate={kind,gain:spatial.gain*weight,pan:spatial.pan};}
     }
+    // Check nearby campfires/burning braziers when zoomed in close for subtle medieval hearth crackle
+    if(!foleyCandidate&&view?.frontierFeatures?.flames?.length&&(view.zoom||58)<62){
+      for(const fl of view.frontierFeatures.flames){
+        const d=Math.hypot(fl.position.x-view.target.x,fl.position.z-view.target.z);
+        if(d<22){
+          const g=(1-d/22)*.14;
+          if(g>bestGain){bestGain=g;foleyCandidate={kind:'fire',gain:g,pan:0};}
+        }
+      }
+    }
     if(fighters>=3)this.noteCombatActivity(Math.min(.22,fighters*.03));
-    setParamSmooth(this.battleBedGain?.gain,fighters>=4?Math.min(.045,(fighters-3)*.007):0,this.context.currentTime||0,.6);
-    if(foleyCandidate&&(this.context.currentTime||0)-(this.lastFoleyAt??-Infinity)>.62){
-      this.lastFoleyAt=this.context.currentTime||0;
+    setParamSmooth(this.battleBedGain?.gain,fighters>=4?Math.min(.045,(fighters-3)*.007):0,nowTime,.6);
+    // Layered stereo hoofbeat thunder when >= 3 mounted knights/cavalry charge across the viewport!
+    if(movingCavalry>=3&&nowTime-(this.lastCavThunderAt??-Infinity)>.52){
+      this.lastCavThunderAt=nowTime;
+      const pan=clamp(cavPanSum/movingCavalry,-.8,.8),gain=Math.min(.14,.045+movingCavalry*.015)*(this.settings.volume||.65);
+      this.impact(122,.08,gain,pan);
+      this.impact(148,.07,gain*.75,clamp(pan+.12,-.8,.8));
+    }
+    if(foleyCandidate&&nowTime-(this.lastFoleyAt??-Infinity)>.62){
+      this.lastFoleyAt=nowTime;
       if(typeof this.foley==='function')this.foley(foleyCandidate.kind,{gain:foleyCandidate.gain,pan:foleyCandidate.pan});
       else this.proceduralFoley(foleyCandidate.kind,{gain:foleyCandidate.gain,pan:foleyCandidate.pan});
     }
@@ -340,17 +444,40 @@ export function installSoundscape(AudioEngine){
       }
     }
 
-    // Natural daylight meadow songbirds (never in volcanic, tundra, arid, storms, or midnight).
+    // Natural daylight meadow songbirds, tropical jungle canopy chorus, volcanic low rumble & arctic alpine gusts!
     const map=this.currentMap||'highlands';
-    const meadow=!['volcanic','emberroad','tundra','winter','frostvale','frostfallsiege','arid','canyon','desert'].includes(map);
+    const isVolc=map==='volcanic'||map==='emberroad';
+    const isSnow=['tundra','winter','frostvale','frostfallsiege'].includes(map);
+    const isJungle=map==='templelagoon';
+    const meadow=!isVolc&&!isSnow&&!['arid','canyon','desert'].includes(map);
     this.birdTimer-=dt;
     if(this.birdTimer<0){
-      this.birdTimer=12+Math.random()*11;
-      if(meadow&&stage==='peace'&&!this.isNight&&!this.isStormy){
+      this.birdTimer=isJungle?7+Math.random()*6:12+Math.random()*11;
+      if(isJungle&&!this.isNight&&!this.isStormy&&this.settings.weatherSounds!==false){
+        const base=2280+Math.random()*580;
+        this.busTone(this.ambienceBus,base,.07,'sine',.015,0,true);
+        this.busTone(this.ambienceBus,base*1.32,.08,'sine',.013,.08,true);
+        this.busTone(this.ambienceBus,base*.92,.11,'triangle',.011,.17,true);
+      }else if(meadow&&stage==='peace'&&!this.isNight&&!this.isStormy&&this.settings.weatherSounds!==false){
         const base=1950+Math.random()*420;
         this.busTone(this.ambienceBus,base,.09,'sine',.016,0,true);
         this.busTone(this.ambienceBus,base*1.24,.11,'sine',.014,.11,true);
         this.busTone(this.ambienceBus,base*1.12,.10,'sine',.012,.25,true);
+      }
+    }
+    this.biomeAmbTimer=(this.biomeAmbTimer??6)-dt;
+    if(this.biomeAmbTimer<=0){
+      this.biomeAmbTimer=isVolc?9+Math.random()*7:isSnow?8+Math.random()*7:14;
+      if(this.settings.weatherSounds!==false){
+        if(isVolc){
+          // Deep subterranean basalt tremor + distant magma fissure pop
+          this.busTone(this.ambienceBus,50+Math.random()*10,.95,'sine',.032,0,true);
+          this.impact(145,.42,.028,(Math.random()-.5)*1.2);
+        }else if(isSnow&&this.windFilter){
+          // Crisp arctic alpine wind gust sweeping briefly across snowy ridges
+          const nowT=this.context.currentTime||0;
+          setParamSmooth(this.windFilter.frequency,760+Math.random()*220,nowT,.4);
+        }
       }
     }
 

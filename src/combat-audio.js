@@ -27,8 +27,8 @@ export function combatSoundKind(entity,target){
   return 'metal';
 }
 
-const DURATIONS={metal:.34,arrow:.2,wood:.28,siege:.7,earth:.2};
-const LEVELS={metal:.4,arrow:.24,wood:.36,siege:.48,earth:.20};
+const DURATIONS={metal:.34,shield:.26,arrow:.2,wood:.28,siege:.7,earth:.2};
+const LEVELS={metal:.4,shield:.38,arrow:.24,wood:.36,siege:.48,earth:.20};
 
 export function projectileImpactSound(event){return event.siege?'siege':event.damage>0?(event.target?.kind==='building'?'wood':'metal'):'earth';}
 
@@ -54,6 +54,11 @@ export function synthesizeCombat(kind,sampleRate=44100,variant=0){
       for(const mode of modes){value+=mode.sine*mode.gain;const sine=mode.sine;mode.sine=sine*mode.stepCosine+mode.cosine*mode.stepSine;mode.cosine=mode.cosine*mode.stepCosine-sine*mode.stepSine;mode.gain*=mode.damping;}
       value+=bright*.38*Math.exp(-t/.004)+(noise-low)*.21*Math.exp(-t/.022)+Math.sin(2*Math.PI*185*t)*.09*Math.exp(-t/.018);
       if(t>.016)value+=bright*.12*Math.exp(-(t-.016)/.010);
+    }else if(kind==='shield'){
+      // Heavy iron-rimmed wooden shield block: resonant buckler chest thump + brief steel rim glance
+      value=Math.sin(2*Math.PI*(138+variant*14)*t)*.58*Math.exp(-t/.044)
+        +Math.sin(2*Math.PI*(1520+variant*115)*t)*.18*Math.exp(-t/.019)
+        +noise*.30*Math.exp(-t/.014)+bright*.18*Math.exp(-t/.007);
     }else if(kind==='arrow'){
       // Bowstring twang + high-speed air whoosh + fletching flutter
       value=Math.sin(2*Math.PI*(295*t+34*(1-Math.exp(-t/.038))))*.54*Math.exp(-t/.042)+bright*.22*Math.exp(-t/.016)+(noise-low)*.16*Math.exp(-Math.max(0,t-.015)/.045);
@@ -103,8 +108,12 @@ export function installCombatAudio(AudioEngine){
     // Bound both overlap and event bursts, rather than creating oscillators
     // for every soldier in a large fight. Offscreen events consume no budget.
     if(this.combatVoices.size>=MAX_COMBAT_VOICES||ctx.currentTime-(this.lastCombatAt??-Infinity)<.035)return false;
-    const kind=materialKind||combatSoundKind(entity,target);if(!DURATIONS[kind])return false;
-    const variant=(this.combatSequence=(this.combatSequence||0)+1)%4,key=`${kind}:${variant}`;
+    let kind=materialKind||combatSoundKind(entity,target);if(!DURATIONS[kind])return false;
+    const seq=(this.combatSequence=(this.combatSequence||0)+1);
+    if(!materialKind&&kind==='metal'&&target?.kind==='unit'&&['swordsman','spearman','knight','sentinel','ironbreaker','hero_alder','hero_iron','hero_jade'].includes(target.type)&&seq%3===0){
+      kind='shield';
+    }
+    const variant=seq%4,key=`${kind}:${variant}`;
     let buffer=this.combatBuffers.get(key);
     if(!buffer){const samples=synthesizeCombat(kind,ctx.sampleRate,variant);buffer=ctx.createBuffer(1,samples.length,ctx.sampleRate);buffer.getChannelData(0).set(samples);this.combatBuffers.set(key,buffer);}
     const source=ctx.createBufferSource(),gain=ctx.createGain(),pan=ctx.createStereoPanner?.();source.buffer=buffer;

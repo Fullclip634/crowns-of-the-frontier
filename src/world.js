@@ -251,7 +251,25 @@ export class WorldView {
   updateCamera(){
     // A steep overview can pull farther back at the same horizontal zoom.
     this.zoom=THREE.MathUtils.clamp(this.zoom,MIN_CAMERA_ZOOM,Math.min(MAX_CAMERA_ZOOM,MAX_CAMERA_DISTANCE*Math.cos(this.tilt)));
-    this.camera.position.set(this.target.x+Math.sin(this.angle)*this.zoom,this.target.y+Math.tan(this.tilt)*this.zoom,this.target.z+Math.cos(this.angle)*this.zoom);this.camera.lookAt(this.target);this.camera.updateMatrixWorld();if(this.sun){const span=Math.max(34,Math.min(110,this.zoom*.95)),camera=this.sun.shadow.camera;Object.assign(camera,{left:-span,right:span,top:span,bottom:-span});camera.updateProjectionMatrix();positionShadowLight(this,span);}}
+    let sx=0,sy=0,sz=0;
+    if(this.cameraShake&&this.cameraShake.time<this.cameraShake.duration&&!this.settings?.reducedMotion){
+      const sh=this.cameraShake,rem=1-sh.time/sh.duration,amp=sh.intensity*rem*rem;
+      sx=Math.sin(sh.time*62)*amp;sy=Math.cos(sh.time*79)*amp*.55;sz=Math.sin(sh.time*53+1.7)*amp;
+    }
+    this.camera.position.set(this.target.x+Math.sin(this.angle)*this.zoom+sx,this.target.y+Math.tan(this.tilt)*this.zoom+sy,this.target.z+Math.cos(this.angle)*this.zoom+sz);this.camera.lookAt(this.target);this.camera.updateMatrixWorld();if(this.sun){const span=Math.max(34,Math.min(110,this.zoom*.95)),camera=this.sun.shadow.camera;Object.assign(camera,{left:-span,right:span,top:span,bottom:-span});camera.updateProjectionMatrix();positionShadowLight(this,span);}}
+  addCameraShake(intensity=.22,duration=.26,x=null,z=null){
+    if(this.settings?.reducedMotion||!(intensity>0)||!(duration>0))return;
+    let scale=1;
+    if(Number.isFinite(x)&&Number.isFinite(z)&&this.target){
+      const dist=Math.hypot(x-this.target.x,z-this.target.z);
+      if(dist>Math.max(55,this.zoom*1.25))return;
+      scale=Math.max(.18,1-dist/Math.max(55,this.zoom*1.25));
+    }
+    const power=Math.min(.55,intensity*scale);
+    if(!this.cameraShake||power>=this.cameraShake.intensity*(1-this.cameraShake.time/Math.max(.01,this.cameraShake.duration))){
+      this.cameraShake={intensity:power,time:0,duration};
+    }
+  }
   setCameraPreset(value,resetZoom=false){const key=CAMERA_PRESETS[value]?value:'balanced',preset=CAMERA_PRESETS[key];this.settings.cameraPreset=key;this.tilt=preset.tilt;if(resetZoom)this.zoom=preset.zoom+(matchMedia('(pointer: coarse)').matches?4:0);this.updateCamera();return preset.label;}
   zoomBy(delta){this.zoom+=delta;this.updateCamera();}
   showGhost(type,x,z,valid){if(this.ghost.userData.type!==type){this.clearGroup(this.ghost);const d=BUILDINGS[type];const m=new THREE.Mesh(new THREE.BoxGeometry(d.r*2,2,d.r*2),new THREE.MeshBasicMaterial({color:0x78c7ac,transparent:true,opacity:.35,depthWrite:false}));m.position.y=1;this.ghost.add(m);const edges=new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry),new THREE.LineBasicMaterial({color:0x78c7ac}));edges.position.y=1;this.ghost.add(edges);this.ghost.userData.type=type;}this.ghost.position.set(x,.2,z);this.ghost.visible=true;this.ghost.children.forEach(c=>c.material.color.setHex(valid?0x9de2bc:0xeb7b65));}
@@ -265,6 +283,55 @@ export class WorldView {
   crater(x,z,size=1.4,duration=3.5){if(!effectsAllowed(this.fx.length,vfxBudget(this.renderQuality||this.settings.quality).effects))return;const pool=this.impactEffects??=new ImpactEffects(),object=pool.acquire('crater'),gh=this.groundHeight?.bind(this),ground=(gh?.(x,z)||0)+.08;object.position.set(x,ground,z);object.scale.setScalar(size);if(gh){const hL=gh(x-.8,z),hR=gh(x+.8,z),hD=gh(x,z-.8),hU=gh(x,z+.8),n=new THREE.Vector3(hL-hR,1.6,hD-hU).normalize(),q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),n);object.quaternion.copy(q);}else object.rotation.x=-Math.PI/2;this.scene.add(object);this.fx.push({object,time:0,duration,crater:true,size,recycle:mesh=>pool.release(mesh)});}
   wake(x,z,heading,size=1){const budget=vfxBudget(this.renderQuality||this.settings.quality).effects;if(!effectsAllowed(this.fx.length+8,budget))return;const ax=Math.sin(heading),az=Math.cos(heading);if(this.sim?.isWater&&(!this.sim.isWater(x,z)||!this.sim.isWater(x-ax*1.5*size,z-az*1.5*size)||!this.sim.isWater(x-ax*2.9*size,z-az*2.9*size)))return;const pool=this.impactEffects??=new ImpactEffects(),object=pool.acquire('wake');object.position.set(x,.105,z);object.rotation.set(0,heading,0);object.scale.setScalar(size);this.scene.add(object);this.fx.push({object,time:0,duration:1.15,wake:true,size,recycle:mesh=>pool.release(mesh)});}
   dust(x,z,size=1,color=0xd8cbb0){const budget=vfxBudget(this.renderQuality||this.settings.quality).effects;if(!effectsAllowed(this.fx.length+10,budget))return;const pool=this.impactEffects??=new ImpactEffects(),object=pool.acquire('dust',color);object.position.set(x,(this.groundHeight?.(x,z)||0)+.08,z);object.rotation.set(0,Math.random()*Math.PI*2,0);object.scale.setScalar(size);this.scene.add(object);this.fx.push({object,time:0,duration:.75,dust:true,size,recycle:mesh=>pool.release(mesh)});}
+  splash(x,z,size=1){
+    if(!this.fx||!this.scene||!effectsAllowed(this.fx.length,vfxBudget(this.renderQuality||this.settings?.quality).effects))return;
+    const pool=this.impactEffects??=new ImpactEffects(),object=pool.acquire('splash',0xe2f8ff),dummy=this.effectDummy??=new THREE.Object3D(),velocities=object.userData.velocities;
+    object.position.set(x,.22,z);dummy.position.set(0,0,0);dummy.rotation.set(0,0,0);dummy.scale.setScalar(size);dummy.updateMatrix();
+    const count=particleCount(10,this.vfxTimer?.pressure??0,this.renderQuality||this.settings?.quality);object.count=count;
+    for(let i=0;i<count;i++){const a=Math.random()*Math.PI*2,v=velocities[i];v.x=Math.cos(a)*(.9+Math.random()*1.8)*size;v.y=(3.1+Math.random()*3.6)*size;v.z=Math.sin(a)*(.9+Math.random()*1.8)*size;object.setMatrixAt(i,dummy.matrix);}
+    markInstancePrefix(object,count);this.scene.add(object);
+    this.fx.push({object,time:0,duration:.64,splash:velocities,size,recycle:mesh=>pool.release(mesh)});
+    this.siegeShockwave?.(x,z,Math.max(2.0,size*2.2),0xebfaff,.12);
+    if(this.settings?.quality!=='low')this.dust?.(x,z,Math.max(1.05,size*.95),0xe6f8ff);
+  }
+  siegeShockwave(x,z,maxScale=3.6,color=0xd8c8a4,fixedY=null){
+    if(!this.fx||!this.scene||!effectsAllowed(this.fx.length,vfxBudget(this.renderQuality||this.settings?.quality).effects))return;
+    const pool=this.impactEffects??=new ImpactEffects(),object=pool.acquire('shockRing',color);
+    const gh=this.groundHeight?.bind(this),gy=fixedY!==null?fixedY:(gh?.(x,z)||0);
+    if(fixedY===null&&gh){
+      const hL=gh(x-1.1,z),hR=gh(x+1.1,z),hD=gh(x,z-1.1),hU=gh(x,z+1.1);
+      const n=new THREE.Vector3(hL-hR,2.2,hD-hU).normalize();
+      object.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),n);
+      object.position.set(x,gy+.18,z);
+    }else{
+      object.rotation.x=-Math.PI/2;
+      object.position.set(x,gy+.06,z);
+    }
+    this.scene.add(object);
+    this.fx.push({object,time:0,duration:.58,shockRing:true,maxScale,groundY:gy,fixedY,recycle:mesh=>pool.release(mesh)});
+  }
+  stuckArrow(x,y,z,dx=0,dy=-1,dz=1){
+    if(!this.fx||!this.scene||this.settings?.quality==='low'||this.settings?.reducedMotion)return;
+    const budget=vfxBudget(this.renderQuality||this.settings?.quality).effects;
+    if(!effectsAllowed(this.fx.length+6,budget))return;
+    let activeArrows=0;for(const f of this.fx)if(f.stuckArrow)activeArrows++;
+    if(activeArrows>=18)return;
+    const pool=this.impactEffects??=new ImpactEffects(),object=pool.acquire('stuckArrow');
+    object.position.set(x,y,z);
+    const dir=(this.effectDir??=new THREE.Vector3()).set(dx,dy,dz);
+    if(dir.lengthSq()>1e-6)object.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),dir.normalize());
+    this.scene.add(object);
+    this.fx.push({object,time:0,duration:4.2,stuckArrow:true,recycle:mesh=>pool.release(mesh)});
+  }
+  treeFallBurst(x,z){
+    if(!this.fx||!this.scene||this.settings?.reducedMotion)return;
+    const map=this.sim?.options?.map||'highlands';
+    const leafCol=isSnowBiome(map)?0xeaf4fa:isVolcanicBiome(map)?0x4a4440:map==='arid'?0x9c9658:0x4b7d38;
+    const gy=this.groundHeight?.(x,z)||0;
+    this.burst?.(x,z,leafCol,1.15);
+    if(this.settings?.quality!=='low')this.dust?.(x,z,1.15,isSnowBiome(map)?0xdfeef6:0x8c7758);
+    this.sparks?.(x,gy+1.6,z,0x8a6d48,.75);
+  }
   smoke(x,y,z,size=1){
     if(!effectsAllowed(this.fx.length,vfxBudget(this.renderQuality||this.settings.quality).effects))return false;
     const pool=this.impactEffects??=new ImpactEffects(),object=pool.acquire('burst',0x4a4640),dummy=this.effectDummy??=new THREE.Object3D(),velocities=object.userData.velocities;
@@ -307,6 +374,8 @@ export class WorldView {
       this.sparks(event.x,gy+2.8,event.z,0xff9e32,2.0);
       this.smoke(event.x,gy+1.6,event.z,1.8);
       this.crater(event.x,event.z,2.2,5.5);
+      this.siegeShockwave?.(event.x,event.z,4.2,0xff8e36);
+      this.addCameraShake?.(.22,.22,event.x,event.z);
       return;
     }
     if(event.type==='wonder-completed'){
@@ -325,9 +394,21 @@ export class WorldView {
       const pool=this.attackEffects??=new AttackEffects(),object=pool.acquire(kind,event.fireball?0xff6a18:siege?0xf0a564:event.flaming?0xff9c34:0xf3db9b);
       object.position.set(e.x,3,e.z);this.scene.add(object);
       this.fx.push({object,time:0,duration:siege?.65:ranged?.3:.2,from:new THREE.Vector3(e.x,e.kind==='building'?5:1.6,e.z),to:new THREE.Vector3(target.x,1.2,target.z),arc:siege?10:1,impact:siege,recycle:mesh=>pool.release(mesh)});
-    }else if(event.type==='death'){const gy=this.groundHeight?.(e.x,e.z)||0;this.burst(e.x,e.z,0xcbb28d,e.kind==='building'?2.5:1);
-      // Scorched crater fades cleanly over the same 12s window as collapsed building ruins.
-      if(e.kind==='building'){const r=Math.max(1.6,e.r||2);this.sparks(e.x,gy+1.1,e.z,0xffb35c,Math.min(2.2,r*.5));this.smoke(e.x,gy+.9,e.z,Math.min(2.4,r*.55));this.crater(e.x,e.z,r*1.3,12);}}
+    }else if(event.type==='death'){const gy=this.groundHeight?.(e.x,e.z)||0;this.burst(e.x,e.z,e.kind==='building'?0xa99e8e:0xcbb28d,e.kind==='building'?2.6:1);
+      // Scorched crater + masonry rubble cloud + micro camera shake when a building collapses!
+      if(e.kind==='building'){
+        const r=Math.max(1.6,e.r||2);
+        this.sparks(e.x,gy+1.1,e.z,0xffb35c,Math.min(2.2,r*.5));
+        this.smoke(e.x,gy+.9,e.z,Math.min(2.6,r*.65));
+        this.crater(e.x,e.z,r*1.3,12);
+        if(this.settings?.quality!=='low'){
+          this.burst?.(e.x,e.z,0x857b6e,Math.min(2.4,r*.7));
+          this.siegeShockwave?.(e.x,e.z,Math.min(6.5,r*1.9),0xcab99c);
+          this.dust?.(e.x,e.z,Math.min(3.2,r*1.05),0xb9ab94);
+        }
+        this.addCameraShake?.(Math.min(.42,.18+r*.05),.36,e.x,e.z);
+      }
+    }
     else if(event.type==='heal'){const pool=this.impactEffects??=new ImpactEffects(),object=pool.acquire('heal',0x91e0b4);object.rotation.x=-Math.PI/2;object.position.set(event.target.x,.3,event.target.z);this.scene.add(object);this.fx.push({object,time:0,duration:.65,heal:true,recycle:mesh=>pool.release(mesh)});}
   }
   quality(value){this.settings.quality=value;this.graphicsError=null;this.graphicsRestoredQuality=null;let artwork;const request=(this.graphicsRequest||0)+1;
@@ -378,10 +459,16 @@ export class WorldView {
       const t=f.time/f.duration;
       if(t>=1){
         if(f.impact&&(!fog||sim.isVisible(f.to.x,f.to.z))){
-          this.burst(f.to.x,f.to.z,f.impactColor??0xe9ac65,f.impactSize??1.8);
-          this.crater(f.to.x,f.to.z,(f.impactSize||1.8)*.9);
-          this.sparks(f.to.x,(this.groundHeight?.(f.to.x,f.to.z)||0)+.3,f.to.z,0xffd68a,1.2);
-          if(this.settings.quality!=='low')this.dust(f.to.x,f.to.z,(f.impactSize||1.6)*1.15,f.impactColor??0xc8baa0);
+          if(sim?.isWater?.(f.to.x,f.to.z)){
+            this.splash?.(f.to.x,f.to.z,Math.max(1.2,f.impactSize||1.6));
+          }else{
+            this.burst(f.to.x,f.to.z,f.impactColor??0xe9ac65,f.impactSize??1.8);
+            this.crater(f.to.x,f.to.z,(f.impactSize||1.8)*.9);
+            this.sparks(f.to.x,(this.groundHeight?.(f.to.x,f.to.z)||0)+.3,f.to.z,0xffd68a,1.2);
+            this.siegeShockwave?.(f.to.x,f.to.z,(f.impactSize||1.6)*2.1,f.fireball?0xffb05c:0xd8c8a4);
+            this.addCameraShake?.(f.fireball?.32:.20,.26,f.to.x,f.to.z);
+            if(this.settings.quality!=='low')this.dust?.(f.to.x,f.to.z,(f.impactSize||1.6)*1.15,f.impactColor??0xc8baa0);
+          }
         }
         releaseEffect(f);
         this.fx.splice(i,1);
@@ -389,7 +476,7 @@ export class WorldView {
       }
       if(f.from)updateFlight(f,t);
       // Opaque shots are culled at their current position during batch packing.
-      if(['arrow','firearrow','stone','fireball'].includes(f.kind))continue;
+      if(['arrow','firearrow','javelin','stone','fireball','cannonball'].includes(f.kind))continue;
       object.visible=!fog||sim.isVisible(object.position.x,object.position.z);
       if(!object.visible)continue;
       if(f.particles){
@@ -409,6 +496,20 @@ export class WorldView {
         }
         markInstancePrefix(object);
         object.material.opacity=(1-t)*(f.smoke?.55:1);
+      }else if(f.splash){
+        const dummy=this.effectDummy??=new THREE.Object3D();
+        for(let j=0;j<object.count;j++){
+          const v=f.splash[j];
+          dummy.position.set(v.x*f.time,Math.max(0,v.y*f.time-9.5*f.time*f.time),v.z*f.time);
+          dummy.scale.setScalar(f.size*(.9+t*.5)*(1-t*.75));
+          dummy.rotation.set(t*2,j,t*2);
+          dummy.updateMatrix();
+          object.setMatrixAt(j,dummy.matrix);
+        }
+        markInstancePrefix(object);
+        object.material.opacity=(1-t)*.88;
+      }else if(f.stuckArrow){
+        object.material.opacity=t<.75?.92:(1-(t-.75)/.25)*.92;
       }else if(f.sparks){
         const dummy=this.effectDummy??=new THREE.Object3D();
         for(let j=0;j<object.count;j++){
@@ -431,6 +532,11 @@ export class WorldView {
         object.material.opacity=(1-t)*.34;
       }else if(f.crater){
         object.material.opacity=(1-t)*.7;
+      }else if(f.shockRing){
+        const ease=1-Math.pow(1-t,2.3);
+        object.scale.setScalar(.55+ease*(f.maxScale||4.0)*.58);
+        object.material.opacity=(1-t)*(1-t*.32)*.64;
+        object.position.y=f.fixedY!==null?(f.fixedY+.06):((f.groundY||0)+.18+t*.12);
       }else if(f.shockwave){
         const ease=1-Math.pow(1-t,2.4);
         object.scale.setScalar(.8+ease*(f.maxScale||9));
@@ -449,6 +555,11 @@ export class WorldView {
   }
 
   render(dt,menu=false){if(!this.sim)return;this.vfxTimer?.sample(dt);this.clock+=dt;const stepWall=Math.max(dt,this.wallStep??dt);this.ruinClock=(this.ruinClock??0)+stepWall;this.wallStep=undefined;
+    if(this.cameraShake){
+      this.cameraShake.time+=dt;
+      if(menu||this.settings?.reducedMotion||this.cameraShake.time>=this.cameraShake.duration){this.cameraShake=null;this.updateCamera();}
+      else this.updateCamera();
+    }
     if(this.fogRevision!==this.sim.fogRevision)this.updateFog();
     this.battleFog.enabled.value=Number(!menu&&this.settings.fog!==false&&!this.sim.options.spectator);
     const activeQuality=this.renderQuality||this.settings.quality;
@@ -481,7 +592,7 @@ export class WorldView {
         node.position.set(rx,ground,rz);node.rotation.y=heading;
         const {batch}=node.userData,dummy=(this.poseDummy??=new THREE.Object3D());dummy.position.set(rx,ground+(UNITS[e.type].naval?Math.sin(this.clock*2+e.id)*.055:gait.bob),rz);dummy.rotation.set(0,heading,UNITS[e.type].naval?Math.sin(this.clock*1.8+e.id)*.025:0);dummy.scale.setScalar(1);dummy.updateMatrix();node.visible=writeUnitPose(this,batch,e,dummy.matrix,true,this.unitDetail(e,rx,ground,rz));
       if(UNITS[e.type].naval&&e.moving&&!this.settings?.reducedMotion){this.wakeTimes??=new Map();const lastWake=this.wakeTimes.get(e.id)??-1;if(this.clock-lastWake>.34){this.wakeTimes.set(e.id,this.clock);const stern=e.type==='warship'?2.6:e.type==='fishingboat'?1.5:2.0;this.wake(rx-Math.sin(heading)*stern,rz-Math.cos(heading)*stern,heading,e.type==='warship'?1.25:e.type==='fishingboat'?.85:1.0);}}
-      else if(['knight','scout','outrider'].includes(e.type)&&e.moving&&this.settings.quality!=='low'&&!this.settings?.reducedMotion&&(this.vfxTimer?.pressure??0)<.45){this.dustTimes??=new Map();const lastDust=this.dustTimes.get(e.id)??-1;if(this.clock-lastDust>.42){this.dustTimes.set(e.id,this.clock);const map=this.sim?.options?.map,dustCol=isSnowBiome(map)?0xdbe6f0:isVolcanicBiome(map)?0x6c5e54:0xd5c4a2;this.dust(rx-Math.sin(heading)*.95,rz-Math.cos(heading)*.95,.72,dustCol);}}
+      else if(['knight','scout','outrider','firelancer','hero_raven','hero_sun'].includes(e.type)&&e.moving&&this.settings.quality!=='low'&&!this.settings?.reducedMotion&&(this.vfxTimer?.pressure??0)<.45){this.dustTimes??=new Map();const lastDust=this.dustTimes.get(e.id)??-1;if(this.clock-lastDust>.42){this.dustTimes.set(e.id,this.clock);const map=this.sim?.options?.map,dustCol=isSnowBiome(map)?0xdbe6f0:isVolcanicBiome(map)?0x524c48:map==='arid'?0xdfb97a:0xd5c4a2;this.dust(rx-Math.sin(heading)*.95,rz-Math.cos(heading)*.95,.72,dustCol);}}
       continue;
       }
       if(!visible||e.embarked)continue;

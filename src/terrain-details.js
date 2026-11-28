@@ -6,7 +6,7 @@ import {nearViewport,markInstancePrefix} from './render-batches.js';
 import {bridgeFootprint} from './bridge-layout.js';
 import {isSnowBiome,isAridBiome,isRockyBiome,isVolcanicBiome,isJungleBiome,terrainBiome} from './terrain-biomes.js';
 import {buildingSiteKey} from './ground-cover.js';
-import {biomeCliffGeometry,biomeCliffWallGeometry,biomeCliffCapGeometry,biomeMountainGeometry,biomeBushGeometry,biomeRuinGeometry,biomeWaystoneGeometry,biomeFallenLogGeometry,biomeSpireGeometry} from './biome-art.js';
+import {biomeCliffGeometry,biomeCliffWallGeometry,biomeCliffWallVariants,biomeCliffSpurGeometry,biomeCliffCapGeometry,biomeMountainGeometry,biomeMountainVariants,biomeBushGeometry,biomeRuinGeometry,biomeWaystoneGeometry,biomeFallenLogGeometry,biomeSpireGeometry} from './biome-art.js';
 import {terrainTurfMaps} from './surface-assets.js';
 
 export function pebbleGeometry(detail=1){
@@ -38,6 +38,67 @@ export function pebbleGeometry(detail=1){
  * towering alpine mountain peaks, and sculpted medieval woodland bushes — each
  * batched into a single GPU InstancedMesh draw call and smoothly fog-shaded.
  */
+function buildContinuousRidgeCap(entries,pairs,map){
+  if(!pairs.length)return null;
+  const positions=[],normals=[],uvs=[],colors=[],indices=[];
+  const snow=isSnowBiome(map),arid=isAridBiome(map)&&!isVolcanicBiome(map);
+  const baseRgb=snow?[.98,.99,1.0]:arid?[.98,.80,.52]:[.78,.88,.70];
+  const rimRgb=snow?[.86,.92,.98]:arid?[.90,.74,.48]:[.74,.76,.66];
+  const pushVertex=(x,y,z,nx,ny,nz,u,v,rgb)=>{
+    positions.push(x,y,z);normals.push(nx,ny,nz);uvs.push(u,v);colors.push(rgb[0],rgb[1],rgb[2]);
+  };
+  const steps=4;
+  const crownH=snow?3.27:3.20;
+  for(const [ia,ib] of pairs){
+    const a=entries[ia],b=entries[ib];
+    const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
+    if(len<.2)continue;
+    const ux=dx/len,uz=dz/len,px=-uz,pz=ux;
+    const yA=a.y-a.sink+crownH*a.sy,yB=b.y-b.sink+crownH*b.sy;
+    const hwA=Math.max(.85,a.sz*.74),hwB=Math.max(.85,b.sz*.74);
+    const start=positions.length/3;
+    for(let s=0;s<=steps;s++){
+      const t=s/steps;
+      // Extend 0.65m past each node center so consecutive ridge segments weld cleanly with zero gaps!
+      const along=-.65+t*(len+1.30);
+      const cx=a.x+ux*along,cz=a.z+uz*along;
+      const cy=yA+(yB-yA)*t;
+      const hw=hwA+(hwB-hwA)*t;
+      const wobL=Math.sin(cx*.72+cz*.54)*.24+Math.cos(cx*1.3-cz*.9)*.10;
+      const wobR=Math.cos(cx*.68-cz*.62)*.24+Math.sin(cx*1.2+cz*1.1)*.10;
+      const outerL=hw+wobL,innerL=outerL*.72,outerR=hw+wobR,innerR=outerR*.72;
+      const dapple=.94+.08*Math.sin(cx*.45+cz*.38);
+      const crownCol=[baseRgb[0]*dapple,baseRgb[1]*dapple,baseRgb[2]*dapple];
+      const skirtCol=[rimRgb[0]*dapple,rimRgb[1]*dapple,rimRgb[2]*dapple];
+      const rowPts=[
+        [cx-px*outerL,cy-.22,cz-pz*outerL,-px*.65,.76,-pz*.65,skirtCol],
+        [cx-px*innerL,cy+.06,cz-pz*innerL,-px*.18,.98,-pz*.18,crownCol],
+        [cx,cy+.13,cz,0,1,0,crownCol],
+        [cx+px*innerR,cy+.06,cz+pz*innerR,px*.18,.98,pz*.18,crownCol],
+        [cx+px*outerR,cy-.22,cz+pz*outerR,px*.65,.76,pz*.65,skirtCol],
+      ];
+      for(const [vx,vy,vz,nx,ny,nz,rgb] of rowPts){
+        pushVertex(vx,vy,vz,nx,ny,nz,vx*.24,vz*.24,rgb);
+      }
+    }
+    for(let s=0;s<steps;s++){
+      const r0=start+s*5,r1=start+(s+1)*5;
+      for(let k=0;k<4;k++){
+        indices.push(r0+k,r0+k+1,r1+k+1,r0+k,r1+k+1,r1+k);
+      }
+    }
+  }
+  if(!positions.length)return null;
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geo.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geo.setIndex(indices);
+  geo.computeBoundingBox();geo.computeBoundingSphere();
+  return geo;
+}
+
 export class TerrainDetails{
   constructor(view){
     this.view=view;
@@ -122,78 +183,205 @@ export class TerrainDetails{
       add('field',x,y,z,rng()*Math.PI*2,scale,.84+rng()*.53,.65+rng()*.38,-scale*.07);
     }
 
-    // Separate Blender 4.5 LTS Sheer Stepped Cliff Walls & Towering Alpine Mountains
+    // Multi-variant Blender 4.5 LTS Sheer Stepped Cliff Walls, Tapered Pass-Mouth Spurs,
+    // Continuous Fused Ridge Plateau Caps & Multi-Silhouette Alpine Mountains
     const barriers=view.sim?.barriers||[];
+    const cliffBarriers=barriers.filter(b=>b.kind!=='mountain');
+    const mountainBarriers=barriers.filter(b=>b.kind==='mountain');
+    const wallVariants=biomeCliffWallVariants(land.map);
+    const spurGeo=biomeCliffSpurGeometry(land.map);
+    const mountainVariants=biomeMountainVariants(land.map);
+    const wallCount=Math.max(1,wallVariants.length);
+    const mtnCount=Math.max(1,mountainVariants.length);
+
+    // Analyze cliff ridge topology: interior ridge walls get multi-variant silhouettes + fused continuous plateau cap;
+    // single-neighbor pass mouths & ridge ends use the tapered cliffwall spur flaring smoothly into the ground!
+    const neighbors=cliffBarriers.map(()=>[]);
+    for(let i=0;i<cliffBarriers.length;i++){
+      const a=cliffBarriers[i];
+      for(let j=i+1;j<cliffBarriers.length;j++){
+        const b=cliffBarriers[j];
+        const d=Math.hypot(a.x-b.x,a.z-b.z);
+        if(d<=6.8){neighbors[i].push({idx:j,dist:d});neighbors[j].push({idx:i,dist:d});}
+      }
+      neighbors[i].sort((u,v)=>u.dist-v.dist);
+    }
+
     this.cliffEntries=[];
+    this.cliffVariantEntries=Array.from({length:wallCount},()=>[]);
+    this.cliffSpurEntries=[];
+    this.standaloneCliffCapEntries=[];
     this.mountainEntries=[];
-    for(const b of barriers){
+    this.mountainVariantEntries=Array.from({length:mtnCount},()=>[]);
+
+    const ridgeNodeIndex=new Map();
+    const ridgeCapNodes=[];
+    for(let i=0;i<cliffBarriers.length;i++){
+      const b=cliffBarriers[i],nb=neighbors[i];
       const brng=seededRandom((b.seed||1)*7919+land.seed);
       const y=land.surfaceHeightAt(b.x,b.z);
-      if(b.kind==='mountain'){
-        const sx=Math.max(1.1,(b.r||4.0)/1.75)*(.90+brng()*.24);
-        const sy=Math.max(1.0,(b.height||6.4)/5.2)*(.88+brng()*.30);
-        this.mountainEntries.push({
-          x:b.x,y,z:b.z,
-          angle:(Number.isFinite(b.angle)?b.angle:brng()*Math.PI*2)+(brng()<.5?0:Math.PI)+(brng()-.5)*.38,
-          rx:(brng()-.5)*.08,rz:(brng()-.5)*.08,sink:.42,
-          sx,sy,sz:sx*(.84+brng()*.30),shade:.88+brng()*.18,
-        });
+      const isSpur=Boolean(spurGeo)&&nb.length===1&&neighbors[nb[0].idx].length>=2;
+      const inRidge=nb.length>=2||(nb.length===1&&!isSpur);
+      if(isSpur){
+        const mate=cliffBarriers[nb[0].idx];
+        const outAngle=Math.atan2(-(b.z-mate.z),b.x-mate.x)+(brng()-.5)*.16;
+        const entry={
+          x:b.x,y,z:b.z,angle:outAngle,
+          rx:(brng()-.5)*.05,rz:(brng()-.5)*.05,sink:.36,
+          sx:Math.max(.92,(b.r||3.1)/1.42)*(.92+brng()*.18),
+          sy:Math.max(.88,(b.height||4.2)/3.15)*(.90+brng()*.18),
+          sz:Math.max(.90,(b.r||3.1)/1.12)*(.90+brng()*.18),
+          shade:.89+brng()*.16,variant:'spur',
+        };
+        this.cliffEntries.push(entry);
+        this.cliffSpurEntries.push(entry);
+        ridgeNodeIndex.set(i,ridgeCapNodes.length);
+        ridgeCapNodes.push(entry);
       }else{
-        const sx=Math.max(.92,(b.r||3.1)/1.45)*(.86+brng()*.30);
-        const sy=Math.max(.90,(b.height||4.2)/3.15)*(.84+brng()*.32);
-        const sz=Math.max(.90,(b.r||3.1)/1.12)*(.84+brng()*.30);
-        this.cliffEntries.push({
-          x:b.x,y,z:b.z,
-          angle:(Number.isFinite(b.angle)?b.angle:brng()*Math.PI*2)+(brng()<.5?0:Math.PI)+(brng()-.5)*.42,
-          rx:(brng()-.5)*.08,rz:(brng()-.5)*.08,sink:.34,
-          sx,sy,sz,shade:.88+brng()*.18,
-        });
+        let angle=Number.isFinite(b.angle)?b.angle:brng()*Math.PI*2;
+        if(nb.length>=2){
+          const n0=cliffBarriers[nb[0].idx],n1=cliffBarriers[nb[1].idx];
+          angle=Math.atan2(-(n1.z-n0.z),n1.x-n0.x)+(brng()<.5?0:Math.PI)+(brng()-.5)*.28;
+        }else if(nb.length===1){
+          const n0=cliffBarriers[nb[0].idx];
+          angle=Math.atan2(-(b.z-n0.z),b.x-n0.x)+(brng()<.5?0:Math.PI)+(brng()-.5)*.28;
+        }else{
+          angle+=(brng()<.5?0:Math.PI)+(brng()-.5)*.42;
+        }
+        const sx=Math.max(.92,(b.r||3.1)/1.45)*(inRidge?.92+brng()*.20:.86+brng()*.30);
+        const sy=Math.max(.90,(b.height||4.2)/3.15)*(inRidge?.94+brng()*.14:.84+brng()*.32);
+        const sz=Math.max(.90,(b.r||3.1)/1.12)*(inRidge?.92+brng()*.18:.84+brng()*.30);
+        const vIdx=(i+Math.floor(brng()*wallCount))%wallCount;
+        const entry={
+          x:b.x,y,z:b.z,angle,
+          rx:(brng()-.5)*.07,rz:(brng()-.5)*.07,sink:.34,
+          sx,sy,sz,shade:.88+brng()*.18,variant:vIdx,inRidge,
+        };
+        this.cliffEntries.push(entry);
+        this.cliffVariantEntries[vIdx].push(entry);
+        if(inRidge){
+          ridgeNodeIndex.set(i,ridgeCapNodes.length);
+          ridgeCapNodes.push(entry);
+        }else{
+          this.standaloneCliffCapEntries.push(entry);
+        }
       }
     }
 
+    const ridgePairs=[];
+    for(let i=0;i<cliffBarriers.length;i++){
+      if(!ridgeNodeIndex.has(i))continue;
+      const ia=ridgeNodeIndex.get(i),aNode=ridgeCapNodes[ia];
+      for(const {idx:j} of neighbors[i]){
+        if(j<=i||!ridgeNodeIndex.has(j))continue;
+        const ib=ridgeNodeIndex.get(j),bNode=ridgeCapNodes[ib];
+        if(aNode.variant==='spur'&&bNode.variant==='spur')continue;
+        ridgePairs.push([ia,ib]);
+      }
+    }
+
+    for(let i=0;i<mountainBarriers.length;i++){
+      const b=mountainBarriers[i];
+      const brng=seededRandom((b.seed||1)*7919+land.seed);
+      const y=land.surfaceHeightAt(b.x,b.z);
+      const sx=Math.max(1.1,(b.r||4.0)/1.75)*(.90+brng()*.24);
+      const sy=Math.max(1.0,(b.height||6.4)/5.2)*(.88+brng()*.30);
+      const vIdx=(i+Math.floor(brng()*mtnCount))%mtnCount;
+      const entry={
+        x:b.x,y,z:b.z,
+        angle:(Number.isFinite(b.angle)?b.angle:brng()*Math.PI*2)+(brng()<.5?0:Math.PI)+(brng()-.5)*.38,
+        rx:(brng()-.5)*.08,rz:(brng()-.5)*.08,sink:.42,
+        sx,sy,sz:sx*(.84+brng()*.30),shade:.88+brng()*.18,variant:vIdx,
+      };
+      this.mountainEntries.push(entry);
+      this.mountainVariantEntries[vIdx].push(entry);
+    }
+
+    this.cliffWallMeshes=[];
+    this.cliffSpurMesh=null;
+    this.ridgeCapMesh=null;
     if(this.cliffEntries.length){
-      const geo=biomeCliffWallGeometry(land.map)||pebbleGeometry(1);
-      const mat=view.materials?.rock?.clone()||standardMaterial({roughness:.9});
-      mat.color.setHex(0xffffff);mat.roughness=.9;mat.vertexColors=Boolean(geo.attributes?.color);
-      this.cliffWallMesh=new THREE.InstancedMesh(geo,mat,this.cliffEntries.length);
-      this.cliffWallMesh.name='Blender sheer cliff walls';this.cliffWallMesh.count=0;this.cliffWallMesh.frustumCulled=false;
-      this.cliffWallMesh.castShadow=!low;this.cliffWallMesh.receiveShadow=true;
-      this.cliffWallMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      view.terrain.add(this.cliffWallMesh);
-      this.fogMaterials.push(mat);
+      const cliffRockMat=view.materials?.rock?.clone()||standardMaterial({roughness:.9});
+      cliffRockMat.color.setHex(0xffffff);cliffRockMat.roughness=.9;cliffRockMat.vertexColors=true;
+      this.fogMaterials.push(cliffRockMat);
+      for(let v=0;v<wallCount;v++){
+        const list=this.cliffVariantEntries[v];
+        const geo=wallVariants[v]||biomeCliffWallGeometry(land.map)||pebbleGeometry(1);
+        if(!list.length&&v>0){geo.dispose();continue;}
+        cliffRockMat.vertexColors=cliffRockMat.vertexColors&&Boolean(geo.attributes?.color);
+        const im=new THREE.InstancedMesh(geo,cliffRockMat,Math.max(1,list.length));
+        im.name=`Blender sheer cliff walls v${v}`;im.count=0;im.frustumCulled=false;
+        im.castShadow=!low;im.receiveShadow=true;im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        view.terrain.add(im);
+        this.cliffWallMeshes.push({mesh:im,entries:list,visible:[]});
+      }
+      this.cliffWallMesh=this.cliffWallMeshes[0]?.mesh||null;
+      if(spurGeo&&this.cliffSpurEntries.length){
+        const sm=new THREE.InstancedMesh(spurGeo,cliffRockMat,this.cliffSpurEntries.length);
+        sm.name='Blender tapered pass-mouth cliff spurs';sm.count=0;sm.frustumCulled=false;
+        sm.castShadow=!low;sm.receiveShadow=true;sm.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        view.terrain.add(sm);
+        this.cliffSpurMesh=sm;
+      }else if(spurGeo){spurGeo.dispose();}
+
       const capGeo=biomeCliffCapGeometry(land.map);
-      if(capGeo){
+      if(capGeo&&!isVolcanicBiome(land.map)){
         const turf=terrainTurfMaps(land.map);
-        const snowCap=isSnowBiome(land.map),aridCap=isAridBiome(land.map)&&!isVolcanicBiome(land.map),volcanicCap=isVolcanicBiome(land.map);
+        const snowCap=isSnowBiome(land.map),aridCap=isAridBiome(land.map)&&!isVolcanicBiome(land.map);
         const biomeTint=new THREE.Color(terrainBiome(land.map).grassTint||0x88b058);
         const textured=Boolean(turf?.color);
-        const fallbackTint=snowCap?new THREE.Color(0xf4f9fd):aridCap?new THREE.Color(0xdcb472):volcanicCap?new THREE.Color(0x4a423e):new THREE.Color(0x4b7434).lerp(biomeTint,.35);
+        const fallbackTint=snowCap?new THREE.Color(0xf4f9fd):aridCap?new THREE.Color(0xdcb472):new THREE.Color(0x4b7434).lerp(biomeTint,.35);
         const groundCol=new THREE.Color(terrainBiome(land.map).ground[0]||0x5d864c);
         const capTint=textured
-          ?(snowCap?new THREE.Color(0xf8fcff):aridCap?new THREE.Color(0xf0ba6e):volcanicCap?new THREE.Color(0x4a4a50):groundCol.clone().lerp(new THREE.Color(0xffffff),.26))
+          ?(snowCap?new THREE.Color(0xf8fcff):aridCap?new THREE.Color(0xf0ba6e):groundCol.clone().lerp(new THREE.Color(0xffffff),.26))
           :fallbackTint;
         const capMat=standardMaterial({color:capTint,map:turf?.color||null,normalMap:low?null:(turf?.normal||null),roughness:snowCap?.82:.92,vertexColors:Boolean(capGeo.attributes?.color)});
         if(capMat.normalScale&&capMat.normalMap)capMat.normalScale.setScalar(.38);
-        this.cliffCapMesh=new THREE.InstancedMesh(capGeo,capMat,this.cliffEntries.length);
-        this.cliffCapMesh.name='Blender grass-capped cliff plateaus';this.cliffCapMesh.count=0;this.cliffCapMesh.frustumCulled=false;
-        this.cliffCapMesh.castShadow=false;this.cliffCapMesh.receiveShadow=true;
-        this.cliffCapMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-        view.terrain.add(this.cliffCapMesh);
         this.fogMaterials.push(capMat);
-      }else this.cliffCapMesh=null;
-    }else{this.cliffWallMesh=null;this.cliffCapMesh=null;}
+        // Continuous welded ridge plateau ribbon across connected cliff chains (eliminates overlapping oval seams!)
+        const fusedGeo=buildContinuousRidgeCap(ridgeCapNodes,ridgePairs,land.map);
+        if(fusedGeo){
+          this.ridgeCapMesh=new THREE.Mesh(fusedGeo,capMat);
+          this.ridgeCapMesh.name='Continuous welded ridge plateau cap';
+          this.ridgeCapMesh.castShadow=false;this.ridgeCapMesh.receiveShadow=true;
+          view.terrain.add(this.ridgeCapMesh);
+        }
+        // Individual cap mesh only for isolated standalone cliffs not in a ridge chain
+        if(this.standaloneCliffCapEntries.length){
+          this.cliffCapMesh=new THREE.InstancedMesh(capGeo,capMat,this.standaloneCliffCapEntries.length);
+          this.cliffCapMesh.name='Blender grass-capped cliff plateaus';this.cliffCapMesh.count=0;this.cliffCapMesh.frustumCulled=false;
+          this.cliffCapMesh.castShadow=false;this.cliffCapMesh.receiveShadow=true;
+          this.cliffCapMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+          view.terrain.add(this.cliffCapMesh);
+        }else{capGeo.dispose();this.cliffCapMesh=null;}
+      }else{if(capGeo)capGeo.dispose();this.cliffCapMesh=null;}
+    }else{
+      for(const g of wallVariants)g.dispose();
+      if(spurGeo)spurGeo.dispose();
+      this.cliffWallMesh=null;this.cliffCapMesh=null;
+    }
 
+    this.mountainMeshes=[];
     if(this.mountainEntries.length){
-      const geo=biomeMountainGeometry(land.map)||biomeCliffWallGeometry(land.map)||pebbleGeometry(1);
-      const mat=view.materials?.rock?.clone()||standardMaterial({roughness:.91});
-      mat.color.setHex(0xffffff);mat.roughness=.91;mat.vertexColors=Boolean(geo.attributes?.color);
-      this.mountainMesh=new THREE.InstancedMesh(geo,mat,this.mountainEntries.length);
-      this.mountainMesh.name='Blender mountain crags';this.mountainMesh.count=0;this.mountainMesh.frustumCulled=false;
-      this.mountainMesh.castShadow=!low;this.mountainMesh.receiveShadow=true;
-      this.mountainMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      view.terrain.add(this.mountainMesh);
-      this.fogMaterials.push(mat);
-    }else this.mountainMesh=null;
+      const mtnMat=view.materials?.rock?.clone()||standardMaterial({roughness:.91});
+      mtnMat.color.setHex(0xffffff);mtnMat.roughness=.91;mtnMat.vertexColors=true;
+      this.fogMaterials.push(mtnMat);
+      for(let v=0;v<mtnCount;v++){
+        const list=this.mountainVariantEntries[v];
+        const geo=mountainVariants[v]||biomeMountainGeometry(land.map)||biomeCliffWallGeometry(land.map)||pebbleGeometry(1);
+        if(!list.length&&v>0){geo.dispose();continue;}
+        mtnMat.vertexColors=mtnMat.vertexColors&&Boolean(geo.attributes?.color);
+        const im=new THREE.InstancedMesh(geo,mtnMat,Math.max(1,list.length));
+        im.name=`Blender mountain crags v${v}`;im.count=0;im.frustumCulled=false;
+        im.castShadow=!low;im.receiveShadow=true;im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        view.terrain.add(im);
+        this.mountainMeshes.push({mesh:im,entries:list,visible:[]});
+      }
+      this.mountainMesh=this.mountainMeshes[0]?.mesh||null;
+    }else{
+      for(const g of mountainVariants)g.dispose();
+      this.mountainMesh=null;
+    }
 
     // Blender 4.5 LTS Sculpted Medieval Woodland Bushes (around cliff feet, forest edges & riverbanks across the whole continent)
     const bushGeo=biomeBushGeometry(land.map);
@@ -416,6 +604,7 @@ export class TerrainDetails{
     this.visibleEntries=[];
     this.nextEntries=[];
     this.visibleCliffs=[];
+    this.visibleCliffSpurs=[];
     this.visibleCliffCaps=[];
     this.visibleMountains=[];
     this.visibleBushes=[];
@@ -513,9 +702,19 @@ export class TerrainDetails{
       if(this.mesh.instanceColor&&count){this.mesh.instanceColor.clearUpdateRanges();this.mesh.instanceColor.addUpdateRange(0,count*3);this.mesh.instanceColor.needsUpdate=true;}
     }
 
-    const cliffCount=this._updateBarrierMesh(this.cliffWallMesh,this.cliffEntries,this.visibleCliffs,menu,14);
-    this._updateBarrierMesh(this.cliffCapMesh,this.cliffEntries,this.visibleCliffCaps,menu,14);
-    const mountainCount=this._updateBarrierMesh(this.mountainMesh,this.mountainEntries,this.visibleMountains,menu,18);
+    let cliffCount=0,cliffDraws=0;
+    for(const bucket of this.cliffWallMeshes||[]){
+      const c=this._updateBarrierMesh(bucket.mesh,bucket.entries,bucket.visible,menu,14);
+      cliffCount+=c;if(c)cliffDraws++;
+    }
+    const spurCount=this._updateBarrierMesh(this.cliffSpurMesh,this.cliffSpurEntries||[],this.visibleCliffSpurs||[],menu,14);
+    cliffCount+=spurCount;if(spurCount)cliffDraws++;
+    this._updateBarrierMesh(this.cliffCapMesh,this.standaloneCliffCapEntries||[],this.visibleCliffCaps,menu,14);
+    let mountainCount=0,mountainDraws=0;
+    for(const bucket of this.mountainMeshes||[]){
+      const m=this._updateBarrierMesh(bucket.mesh,bucket.entries,bucket.visible,menu,18);
+      mountainCount+=m;if(m)mountainDraws++;
+    }
     let bushCount=0;
     if(this.bushMesh){
       let bChanged=force;
@@ -556,7 +755,7 @@ export class TerrainDetails{
       seeded:this.entries.length,
       capacity:this.mesh.instanceMatrix.count,
       triangles:count*this.mesh.geometry.attributes.position.count/3,
-      drawCalls:(count?1:0)+(cliffCount?1:0)+(mountainCount?1:0)+(bushCount?1:0)+(waystoneCount?1:0)+(ruinCount?1:0)+(logCount?1:0)+(spireCount?1:0),
+      drawCalls:(count?1:0)+cliffDraws+mountainDraws+(this.ridgeCapMesh?1:0)+(bushCount?1:0)+(waystoneCount?1:0)+(ruinCount?1:0)+(logCount?1:0)+(spireCount?1:0),
     };
   }
 }
