@@ -24,7 +24,7 @@ export const HERO_DEFS=Object.freeze({
     color:0x52c4d6,
     skills:[
       {id:'rally',name:'War Horn Rally',cooldown:24,desc:'Automatically blows the royal horn in combat: +30% attack, +3 armor & +75 heal to nearby allied soldiers for 10s.'},
-      {id:'shieldwall',name:'Aegis Bastion',cooldown:30,desc:'Projects a golden shield aura reducing incoming damage for nearby allies and healing nearby damaged walls.'},
+      {id:'shieldwall',name:'Aegis Bastion',cooldown:30,desc:'Projects a golden shield aura granting +4 armor and +55 heal to nearby allies while repairing nearby damaged fortifications for 10s.'},
     ],
   },
   hero_sun:{
@@ -33,7 +33,7 @@ export const HERO_DEFS=Object.freeze({
     roleTitle:'Emir of the Golden Dawn',
     color:0xf2c14e,
     skills:[
-      {id:'solarblessing',name:'Solar Blessing',cooldown:24,desc:'Heals nearby allies for +95 HP and grants +25% attack speed for 10s.'},
+      {id:'solarblessing',name:'Solar Blessing',cooldown:24,desc:'Heals nearby allies for +95 HP and grants +30% attack and +25% attack speed for 10s.'},
       {id:'arrowstorm',name:'Sunfire Volley',cooldown:28,desc:'Unleashes a golden barrage striking up to 6 nearby enemies for heavy burning damage.'},
     ],
   },
@@ -91,7 +91,7 @@ export const WONDER_POWERS=Object.freeze({
   iron:{
     name:'Colossus of the Forge',
     short:'+35% Siege Power · +35% Heavy HP',
-    desc:'Siege engines and heavy units deal +35% building damage and repair automatically.',
+    desc:'Siege engines and Ironbreakers gain +35% HP, deal +35% building damage, and repair automatically.',
     color:'#e27c4b',
   },
   jade:{
@@ -184,25 +184,36 @@ export function triggerHeroSkill(sim,hero,slot=0){
   let affected=0;
 
   if(['rally','solarblessing','bloodlust','dragonbanner','shieldwall','anvilfortify'].includes(skill.id)){
+    const applyAtkBuff=(u,mult,endAt)=>{
+      const active=(u.buffAttackUntil||0)>sim.time;
+      u.buffAttackMult=active?Math.max(u.buffAttackMult||1.3,mult):mult;
+      u.buffAttackUntil=Math.max(u.buffAttackUntil||0,endAt);
+    };
+    const applyArmorBuff=(u,bonus,endAt)=>{
+      const active=(u.buffArmorUntil||0)>sim.time;
+      u.buffArmorBonus=active?Math.max(u.buffArmorBonus||3,bonus):bonus;
+      u.buffArmorUntil=Math.max(u.buffArmorUntil||0,endAt);
+    };
     for(const u of sim.entities){
       if(u.hp<=0||u.embarked)continue;
       if(u.kind==='unit'&&sim.allied(hero.owner,u.owner)&&Math.hypot(u.x-hero.x,u.z-hero.z)<=radius){
         if(skill.id==='rally'){
-          u.buffAttackUntil=Math.max(u.buffAttackUntil||0,until);
-          u.buffArmorUntil=Math.max(u.buffArmorUntil||0,until);
+          applyAtkBuff(u,1.3,until);
+          applyArmorBuff(u,3,until);
           u.hp=Math.min(u.maxHp,u.hp+Math.round(75*power));
         }else if(skill.id==='solarblessing'){
-          u.buffAttackUntil=Math.max(u.buffAttackUntil||0,until);
+          applyAtkBuff(u,1.3,until);
           u.buffHasteUntil=Math.max(u.buffHasteUntil||0,until);
           u.hp=Math.min(u.maxHp,u.hp+Math.round(95*power));
         }else if(skill.id==='bloodlust'){
-          u.buffAttackUntil=Math.max(u.buffAttackUntil||0,until);
-          u.buffSpeedUntil=Math.max(u.buffSpeedUntil||0,until);
+          const bloodUntil=sim.time+9;
+          applyAtkBuff(u,1.35,bloodUntil);
+          u.buffSpeedUntil=Math.max(u.buffSpeedUntil||0,bloodUntil);
         }else if(skill.id==='dragonbanner'){
-          u.buffAttackUntil=Math.max(u.buffAttackUntil||0,until);
+          applyAtkBuff(u,1.3,until);
           u.buffHasteUntil=Math.max(u.buffHasteUntil||0,until);
         }else if(skill.id==='shieldwall'||skill.id==='anvilfortify'){
-          u.buffArmorUntil=Math.max(u.buffArmorUntil||0,until);
+          applyArmorBuff(u,skill.id==='anvilfortify'?5:4,until);
           u.hp=Math.min(u.maxHp,u.hp+Math.round(55*power));
         }
         affected++;
@@ -288,18 +299,19 @@ export function tickHeroesAndWonders(sim,dt){
       if(!pl||pl.defeated)continue;
       const wonders=sim.owned(owner,'building','wonder').filter(b=>b.hp>0);
       if(!wonders.length)continue;
-      const w=wonders[0];
-      if(w.progress<1&&!sim._announcedWonders[`start:${owner}:${w.id}`]){
-        sim._announcedWonders[`start:${owner}:${w.id}`]=true;
-        const wp=WONDER_POWERS[pl.faction]||WONDER_POWERS.alder;
-        sim.emit('wonder-started',{owner,name:pl.name,faction:pl.faction,wonderName:wp.name,x:w.x,z:w.z});
-      }
-      if(w.progress>=1){
-        if(!sim._announcedWonders[`done:${owner}:${w.id}`]){
-          sim._announcedWonders[`done:${owner}:${w.id}`]=true;
-          const wp=WONDER_POWERS[pl.faction]||WONDER_POWERS.alder;
-          sim.emit('wonder-completed',{owner,name:pl.name,faction:pl.faction,wonderName:wp.name,power:wp.short,x:w.x,z:w.z});
+      const wp=WONDER_POWERS[pl.faction]||WONDER_POWERS.alder;
+      for(const wonder of wonders){
+        if(wonder.progress<1&&!sim._announcedWonders[`start:${owner}:${wonder.id}`]){
+          sim._announcedWonders[`start:${owner}:${wonder.id}`]=true;
+          sim.emit('wonder-started',{owner,name:pl.name,faction:pl.faction,wonderName:wp.name,x:wonder.x,z:wonder.z});
         }
+        if(wonder.progress>=1&&!sim._announcedWonders[`done:${owner}:${wonder.id}`]){
+          sim._announcedWonders[`done:${owner}:${wonder.id}`]=true;
+          sim.emit('wonder-completed',{owner,name:pl.name,faction:pl.faction,wonderName:wp.name,power:wp.short,x:wonder.x,z:wonder.z});
+        }
+      }
+      const w=wonders.find(b=>b.progress>=1);
+      if(w){
         // Apply live continuous Wonder Super-Powers!
         if(pl.faction==='sun'){
           pl.resources.gold+=18*step;
@@ -318,7 +330,7 @@ export function tickHeroesAndWonders(sim,dt){
           }
         }else if(pl.faction==='jade'){
           for(const u of sim.owned(owner,'unit')){
-            if(u.hp>0&&u.hp<u.maxHp&&Math.hypot(u.x-w.x,u.z-w.z)<32){
+            if(u.hp>0&&u.hp<u.maxHp&&wonders.some(doneW=>doneW.progress>=1&&Math.hypot(u.x-doneW.x,u.z-doneW.z)<32)){
               u.hp=Math.min(u.maxHp,u.hp+8*step);
             }
           }

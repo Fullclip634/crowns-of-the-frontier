@@ -389,6 +389,9 @@ class PartBuilder:
             mesh = bpy.data.meshes.new(f"{self.key}:{role}")
             bm.to_mesh(mesh)
             bm.free()
+            if role == "canvas":
+                for poly in mesh.polygons:
+                    poly.use_smooth = True
             mesh.materials.append(self.mats[role])
             mesh.update()
             obj = bpy.data.objects.new(f"{self.key}:{role}", mesh)
@@ -428,22 +431,22 @@ def _palisade_row(b, x0, y0, x1, y1, count, z0, z_base_h, radius=0.135, seed=1, 
 
 
 def _draped_canvas_roof(b, cx, cy, z_eave, sx, sy, ridge_h, along_y=True, team_border=True, guy_ropes=True):
-    """Authentic AoE2 Dark Age wrinkled animal-hide / burlap tent roof with deep diagonal fold shadows & bold team valance (lean 7x7 grid = zero lag!)."""
+    """Authentic AoE2 Dark Age sculpted animal-hide / woven canvas tent roof with smooth catenary drape, stitched ribs & bold team valance (7x7 smooth studio grid)."""
     hx, hy = sx * 0.5, sy * 0.5
-    us = (-1.05, -0.74, -0.38, 0.0, 0.38, 0.74, 1.05)
-    vs = tuple(-1.0 + 2.0 * j / 6.0 for j in range(7))
-    thick = 0.095
+    us = (-1.06, -0.74, -0.38, 0.0, 0.38, 0.74, 1.06)
+    vs = (-1.0, -0.66, -0.33, 0.0, 0.33, 0.66, 1.0)
+    thick = 0.092
 
     def cloth_z(u, v):
-        au = min(1.05, abs(u))
-        norm_u = au / 1.05
-        ridge_round = 1.0 - (norm_u ** 1.24)
-        catenary_sag = -0.17 * ridge_h * math.sin(norm_u * math.pi)
+        au = min(1.06, abs(u))
+        norm_u = au / 1.06
+        ridge_round = 1.0 - (norm_u ** 1.28)
+        catenary_sag = -0.18 * ridge_h * math.sin(norm_u * math.pi)
         base = z_eave + ridge_h * max(0.0, ridge_round) + catenary_sag
-        # Deep organic diagonal hide creases & scalloped eave waves (matches Image 1 & 3 Dark Age tents!)
-        fold = math.sin(v * math.pi * 4.0 + norm_u * 2.4) * 0.088 * (0.22 + 0.78 * norm_u)
-        fold += math.cos(v * math.pi * 3.0 - norm_u * 1.8) * 0.052 * norm_u
-        end_droop = -0.065 * (1.0 - v * v) * norm_u
+        # Organic draped hide creases, subtle cross-seam stitching & scalloped eave flow
+        fold = math.sin(v * math.pi * 4.0 + norm_u * 2.5) * 0.082 * (0.20 + 0.80 * norm_u)
+        fold += math.cos(v * math.pi * 3.0 - norm_u * 1.9) * 0.048 * norm_u
+        end_droop = -0.068 * (1.0 - v * v) * norm_u
         return base + fold + end_droop
 
     bm = b._bm("canvas")
@@ -1167,6 +1170,16 @@ def build_frontier_towncenter(mats, col):
     b.barrel(cx + 0.96, cy - 0.35, 0.0, r=0.25, h=0.58, role="trunk")
     b.pot(cx - 0.62, cy - 1.58, 0.0, colored=True)
     b.pot(cx + 0.72, cy - 1.48, 0.0, colored=False)
+    # Warm frontier stone-ringed hearth pit with glowing coals in the center of the U-shaped gathering courtyard
+    hx_f, hy_f = 0.0, -1.62
+    for i in range(8):
+        ang = i * math.pi * 0.25
+        b.box("stoneDark", hx_f + math.cos(ang) * 0.42, hy_f + math.sin(ang) * 0.42, 0.09, 0.22, 0.20, 0.16, rot_z=ang, tint=(0.76, 0.74, 0.70))
+    b.cylinder("glow", hx_f, hy_f, 0.02, 0.13, 0.34, 0.22, segs=8, tint=(1.0, 0.82, 0.45))
+    for i in range(3):
+        ang = i * math.tau / 3.0 + 0.3
+        b.rod("trunk", (hx_f + math.cos(ang) * 0.56, hy_f + math.sin(ang) * 0.56, -0.04), (hx_f, hy_f, 0.96), 0.042, segs=4, tint=(0.48, 0.44, 0.39))
+    b.cylinder("iron", hx_f, hy_f, 0.34, 0.60, 0.18, 0.15, segs=8)
     b.moss(cx - 1.55, cy - 1.18, -0.02, sx=0.72, sy=0.68, sz=0.78)
     b.moss(cx + 0.45, cy - 1.42, -0.02, sx=0.58, sy=0.54, sz=0.58)
 

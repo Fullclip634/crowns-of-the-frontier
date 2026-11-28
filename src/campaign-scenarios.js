@@ -26,12 +26,53 @@ function placeBuilding(sim,type,owner,x,z,complete=true,layout){
   return sim.addBuilding(type,owner,x,z,complete,layout);
 }
 
-/** Safely places a handcrafted scenario unit on dry navigable ground. */
+/** Safely places a handcrafted scenario unit on dry navigable ground clear of cliff barriers. */
 function placeUnit(sim,type,owner,x,z){
   const limit=sim.halfWorld-3;
+  const unitR=type==='ram'||type==='trebuchet'?1.35:type==='catapult'?1.1:.65;
+  const clearSpot=(px,pz)=>{
+    if(Math.abs(px)>limit||Math.abs(pz)>limit||sim.isWater(px,pz))return false;
+    if(sim.barriers?.some(b=>Math.hypot(b.x-px,b.z-pz)<b.r+unitR+.75))return false;
+    return true;
+  };
   const cx=clamp(x,-limit,limit),cz=clamp(z,-limit,limit);
+  if(clearSpot(cx,cz))return sim.addUnit(type,owner,cx,cz);
+  for(let ring=1;ring<=7;ring++){
+    const dist=ring*1.8;
+    for(let i=0;i<16;i++){
+      const a=(i/16)*Math.PI*2;
+      const nx=clamp(cx+Math.cos(a)*dist,-limit,limit),nz=clamp(cz+Math.sin(a)*dist,-limit,limit);
+      if(clearSpot(nx,nz))return sim.addUnit(type,owner,nx,nz);
+    }
+  }
   if(sim.isWater(cx,cz))return null;
   return sim.addUnit(type,owner,cx,cz);
+}
+
+const SCENARIO_HERO_TITLES={
+  campaign5:{1:'Lord Draven'},
+  campaign10:{1:'Valkor the Usurper'},
+  campaign11:{1:'Lord Korr',2:'General Syra'},
+  campaign12:{1:'Iron-Marshal Garen',2:'Eastern Warlord',3:'Northern Marshal'},
+  campaign13:{2:'High Warlord Malrik'},
+  campaign14:{1:'Sunward Usurper',2:'Raven Warlord',3:'Queen Maren'},
+  campaign15:{1:'Warlord Vex',2:'Siege-Master Krag',3:'Emir Soliman',4:'Overlord Draven',5:'Marshal Rowan'},
+  campaign16:{1:'Lord Korr',2:'General Syra',3:'Lady Vaelen'},
+  campaign17:{2:'Iron Siege-Captain',3:'Jarl Skald',4:'Jarl Torin'},
+  campaign18:{1:'Warlord Kael',2:'Temple Warden Arak',3:'Admiral Iven'},
+  campaign19:{1:'Overlord Malrik',2:'Khan Varek',3:'Sultan Zafar',4:'Queen Maren',5:'Forgemaster Borin'},
+};
+
+function nameScenarioHero(sim,owner,hero){
+  if(!hero||owner===0)return hero;
+  const custom=SCENARIO_HERO_TITLES[sim.options.mode]?.[owner];
+  if(custom){hero.displayName=custom;return hero;}
+  const rawName=sim.players?.[owner]?.name;
+  if(rawName){
+    const cleaned=rawName.replace(/\s*\([^)]*\)\s*/g,'').trim();
+    if(cleaned)hero.displayName=cleaned;
+  }
+  return hero;
 }
 
 /** Plants local outer resource clusters for open/unwalled bases. */
@@ -167,7 +208,7 @@ function applyClassicChapterArchitecture(sim){
     placeBuilding(sim,'tower',0,p0.x+22,p0.z-18,true);
     placeBuilding(sim,'tower',1,p1.x-22,p1.z+18,true);
     placeBuilding(sim,'keep',1,p1.x+12,p1.z-14,true);
-    connectCliffPassWall(sim,1,{x:p1.x-16,z:p1.z+22},{x:p1.x+14,z:p1.z+22},p1,{complete:true,withGate:true,withTower:false});
+    connectCliffPassWall(sim,1,{x:p1.x-16,z:p1.z+28},{x:p1.x+14,z:p1.z+28},p1,{complete:true,withGate:true,withTower:false});
   }else if(mode==='campaign8'){
     // The Deepwood Oath (320x320, ~274m apart): Sprawling sunlit woodland glade & Blackwood forest tracts
     const woodKeep=[...testKeep,{x:p0.x+22,z:p0.z+10,r:12},{x:0,z:0,r:14},{x:p1.x-12,z:p1.z+10,r:14}];
@@ -197,6 +238,9 @@ function applyClassicChapterArchitecture(sim){
     scatterBiomeCliffs(sim,{count:8,ridgeLen:28,withMassifs:true,keepClear:summitKeep,passes:[{x:0,z:0,r:20}],seedOffset:1005});
     placeBuilding(sim,'keep',1,p1.x-6,p1.z-16,true);
     buildNaturalFortifiedBase(sim,1,{x:p1.x,z:p1.z},{radius:38,gates:['south','west'],towers:true,complete:true,includeResources:true,keepClear:[{x:p0.x,z:p0.z,r:46},{x:0,z:0,r:20}],seedOffset:1004,backToBorder:true});
+  }
+  if(SCENARIO_HERO_TITLES[mode]?.[1]&&sim.players[1]?.age>=2){
+    nameScenarioHero(sim,1,spawnHeroGeneral(sim,1));
   }
 }
 
@@ -481,7 +525,7 @@ export function buildActFourScenario(sim){
   for(let owner=0;owner<sim.players.length;owner++){
     if(!sim.players[owner].dormant){
       sim.assignEconomy(owner);
-      if(sim.players[owner].age>=2)spawnHeroGeneral(sim,owner);
+      if(sim.players[owner].age>=2)nameScenarioHero(sim,owner,spawnHeroGeneral(sim,owner));
     }
   }
   sim.startingSites=sim.entities.filter(e=>e.kind==='building'&&e.owner>=0&&!['wall','gate','tower','farm'].includes(e.type)).map(({x,z,r,owner,type})=>({x,z,r,owner,type}));
@@ -815,7 +859,7 @@ function buildActFiveScenario(sim){
   for(let owner=0;owner<sim.players.length;owner++){
     if(!sim.players[owner].dormant){
       sim.assignEconomy(owner);
-      if(sim.players[owner].age>=2)spawnHeroGeneral(sim,owner);
+      if(sim.players[owner].age>=2)nameScenarioHero(sim,owner,spawnHeroGeneral(sim,owner));
     }
   }
   sim.startingSites=sim.entities.filter(e=>e.kind==='building'&&e.owner>=0&&!['wall','gate','tower','farm'].includes(e.type)).map(({x,z,r,owner,type})=>({x,z,r,owner,type}));

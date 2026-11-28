@@ -9,6 +9,7 @@ export function technologyState(sim,type,kind,faction){
   if(!sim||sim.players[0].faction!==faction)return {status:`${AGES[d.age]} · ${d.at.map(t=>BUILDINGS[t].name).join(' / ')}`,tone:'info',site:null};
   const player=sim.players[0],sites=sim.owned(0,'building').filter(b=>b.progress>=1&&d.at.includes(b.type));
   if(kind==='unit'&&d.hero&&sim.owned(0,'unit').some(u=>UNITS[u.type]?.hero))return {status:'Leading battlefield',tone:'done',site:null};
+  if(kind==='unit'&&d.hero&&sites.some(b=>b.queue.some(q=>q.kind==='unit'&&q.type===type)))return {status:'Summoning',tone:'active',site:null};
   if(kind==='tech'&&player.tech[type]>=d.max)return {status:'Completed',tone:'done',site:null};
   if(kind==='tech'&&sites.some(b=>b.queue.some(q=>q.kind==='tech'&&q.type===type)))return {status:'Research queued',tone:'active',site:null};
   if(player.age<d.age)return {status:`Requires ${AGES[d.age]}`,tone:'locked',site:null};

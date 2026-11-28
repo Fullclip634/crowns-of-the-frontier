@@ -292,7 +292,15 @@ export const CAMPAIGN_SCRIPTS={
 function initializeStory(sim){
   const script=CAMPAIGN_SCRIPTS[sim.options.mode];if(!script)return;
   if(!sim.options.replay)sim.options.campaignSimulation=1;
-  const q=sim.campaignState={stage:0,stageAt:0,elapsed:0,fish:0,clock:0,finished:false,route:'objectives',history:[{time:0,speaker:script.speaker,text:script.intro}],defenses:sim.owned(1,'building').filter(e=>['wall','gate'].includes(e.type)).map(e=>e.id),optional:false,fired:[],resolved:[],sideQuestDone:false,relic:sim.options.relic||null};
+  const q=sim.campaignState={stage:0,stageAt:0,elapsed:0,fish:0,clock:0,finished:false,route:'objectives',history:[{time:0,speaker:script.speaker,text:script.intro}],defenses:sim.owned(1,'building').filter(e=>['wall','gate'].includes(e.type)).map(e=>e.id),optional:false,fired:[],resolved:[],sideQuestDone:false,relic:sim.options.relic||null,sideQuestBaseline:{
+    tower:completed(sim,'tower').length,
+    blacksmith:completed(sim,'blacksmith').length,
+    range:completed(sim,'range').length,
+    workshop:completed(sim,'workshop').length,
+    keep:completed(sim,'keep').length,
+    bombard:completed(sim,'bombard').length,
+    siege:sim.owned(0,'unit').filter(e=>['trebuchet','ram','catapult'].includes(e.type)).length,
+  }};
   if(!legacyCampaignReplay(sim))rememberObjectiveBuildings(sim,q,sim.entities);
   if(script.cart){const cart=sim.addUnit('cart',0,script.cart.x,script.cart.z);cart.displayName=script.cart.name;q.cartId=cart.id;}
   if(sim.options.relic)applyCampaignRelic(sim,sim.options.relic);

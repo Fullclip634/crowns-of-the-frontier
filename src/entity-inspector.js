@@ -1,6 +1,7 @@
 import {AGES,BUILDINGS,FACTIONS,RESOURCE,UNITS} from './data.js';
 import {GARRISONS,garrisonArrows,garrisonCount} from './garrison.js';
 import {wallArmorBonus,wallDisplayName,wallTier} from './fortified-walls.js';
+import {wonderPowerFor} from './heroes.js';
 import {uiVectorIcon} from './ui-icons.js';
 
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -123,6 +124,11 @@ export function unitAttackValue(sim,e){
   const faction=FACTIONS[p.faction]||FACTIONS.alder;
   const rangedLand=d.role==='ranged'&&!d.naval;
   const meleeLand=!d.naval&&d.role!=='ranged'&&d.role!=='siege';
+  const now=sim?.time||0;
+  const buffAtk=(e.buffAttackUntil||0)>now?(e.buffAttackMult||1.3):1;
+  const wonder=typeof sim?.owned==='function'?wonderPowerFor(sim,e.owner):null;
+  const ravenAtk=wonder?.faction==='raven'?1.22:1;
+  const ironSiege=wonder?.faction==='iron'&&d.role==='siege'?1.35:1;
   return Math.round(
     d.damage
     *(1+(p.age||0)*.12)
@@ -133,6 +139,7 @@ export function unitAttackValue(sim,e){
     *((tech.imperialGunpowder||0)>0&&['firelancer','chukonu','trebuchet'].includes(e.type)?1.2:1)
     *(e.heroLevel>1?1+(e.heroLevel-1)*.16:1)
     *(!d.hero&&e.vetRank?1+e.vetRank*.10:1)
+    *buffAtk*ravenAtk*ironSiege
   );
 }
 
@@ -142,12 +149,15 @@ export function unitSpeedValue(sim,e){
   if(!d)return '0';
   const p=sim?.players?.[e.owner]||{faction:'alder',tech:{}};
   const tech=p.tech||{};
+  const now=sim?.time||0;
   const cav=d.role==='cavalry'?(1+(tech.husbandry||0)*.2)*(p.faction==='raven'?1.15:1)*(1+(tech.raidingParties||0)*.1):1;
   const naval=d.naval?(1+(tech.seamanship||0)*.15):1;
   const siege=d.role==='siege'?(1+(tech.siegecraft||0)*.15):1;
   const worker=d.role==='worker'?(1+(tech.wheelbarrow||0)*.15):1;
   const healer=d.role==='healer'?(1+(tech.sanctuary||0)*.25):1;
-  return (d.speed*cav*naval*siege*worker*healer).toFixed(1).replace(/\.0$/,'');
+  const buffSpd=(e.buffSpeedUntil||0)>now?1.25:1;
+  const wonderSpd=(typeof sim?.owned==='function'&&wonderPowerFor(sim,e.owner)?.faction==='raven')?1.14:1;
+  return (d.speed*cav*naval*siege*worker*healer*buffSpd*wonderSpd).toFixed(1).replace(/\.0$/,'');
 }
 
 /** Render sculpted attribute chips for ANY selected entity (unit, building, resource, shrine). */

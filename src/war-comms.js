@@ -115,6 +115,58 @@ const ALLY_LINES={
   ],
 };
 
+const FACTION_ENEMY_FLAVOR={
+  alder:{
+    opening:'By royal decree, this border belongs to the Crown—yield your keep before our knights ride!',
+    tauntBringIt:'Sound the vanguard trumpets! Our royal lancers will shatter your gates!',
+  },
+  sun:{
+    opening:'Beneath the Golden Dawn, our marksmen already hold the ridge. Turn back while you still breathe!',
+    tauntBringIt:'You summon the desert storm! Let our golden volleys blot out your sky!',
+  },
+  raven:{
+    opening:'Fresh prey on the frontier! Our outriders will strip your storehouses before nightfall!',
+    tauntBringIt:'Blood and plunder! Unleash every warband straight through their palisades!',
+  },
+  iron:{
+    opening:'Rune-forged iron breaks every wall in time. Bring your finest stone—our rams are hungry!',
+    tauntBringIt:'Roll forward the Ironbreakers and battering rams! Hammer their citadel to gravel!',
+  },
+  jade:{
+    opening:'The Dragon Banner rises over these lands. Defy the Jade Empire and face imperial gunpowder!',
+    tauntBringIt:'Light the fire-lances and repeating crossbows! Sweep the insolent rebel from the field!',
+  },
+};
+
+const FACTION_ALLY_FLAVOR={
+  alder:{
+    attack:'For the Crown and our alliance! Royal shields and lancers are advancing on your mark!',
+    defend:'Shield wall locked across the pass, Commander—Alder steel will not yield!',
+  },
+  sun:{
+    attack:'Our Sunward marksmen march beside you! We will rain golden fire on their stronghold!',
+    defend:'Sunward archers hold the high ground and crossing—none shall pass!',
+  },
+  raven:{
+    attack:'Saddles ready! My Raven riders are tearing straight into their flank!',
+    defend:'Our warband guards the narrow trail—let them bleed on our axes!',
+  },
+  iron:{
+    attack:'Hammers high! Ironhold siege engines and Ironbreakers roll straight for their gates!',
+    defend:'Anchored like bedrock! Ironhold stone and steel seal this pass!',
+  },
+  jade:{
+    attack:'Under the Dragon Standard! Imperial crossbows and fire-lancers strike on your signal!',
+    defend:'Jade banners hold the chokepoint—our volleys will break every charge!',
+  },
+};
+
+function pickFactionLine(fallbackList,factionBank,faction,key,seed=0){
+  const flavored=factionBank?.[faction]?.[key];
+  if(flavored&&Math.abs(Math.floor(seed))%2===0)return flavored;
+  return pick(fallbackList,seed);
+}
+
 function pick(list,seed=0){
   return list[Math.abs(Math.floor(seed))%list.length];
 }
@@ -391,7 +443,7 @@ export class WarCommsController{
     this._recordLog(item);
     if(item.showBanner!==false)this._showBanner(item);
     if(item.horn&&this.settings.warHorns!==false){
-      this.audio?.warHorn?.(item.horn);
+      this.audio?.warHorn?.(item.horn,item.faction);
     }
 
     const voiceVol=this.settings.voiceVolume??1;
@@ -626,7 +678,7 @@ export class WarCommsController{
     if(enemies.length){
       const lead=enemies[0];
       const name=lead.player.name||`${FACTIONS[lead.player.faction]?.name||'Rival'} Warlord`;
-      this.speak({speaker:name,role:'enemy',faction:lead.player.faction,color:lead.player.color,text:pick(ENEMY_LINES.opening,sim.options?.seed||1),priority:3,horn:'enemy'});
+      this.speak({speaker:name,role:'enemy',faction:lead.player.faction,color:lead.player.color,text:pickFactionLine(ENEMY_LINES.opening,FACTION_ENEMY_FLAVOR,lead.player.faction,'opening',sim.options?.seed||1),priority:3,horn:'enemy'});
     }
     const allies=this.activeAllies(sim);
     if(allies.length){
@@ -692,7 +744,7 @@ export class WarCommsController{
     this.onPing(target.x,target.z,kind==='attack'?'danger':'info',kind==='attack'?'Allied assault target':kind==='defend'?'Hold the pass':'Allied relief point');
     const lines=ALLY_LINES[kind]||ALLY_LINES.attack;
     const cue=kind==='attack'?'comms-ally-attack':kind==='defend'?'comms-ally-hold':kind==='help'?'comms-ally-help':'comms-ally';
-    this.speak({speaker:lead.player.name||'Allied Commander',role:'ally',faction:lead.player.faction,color:lead.player.color,text:pick(lines,sim.time||0),cue,priority:2,urgent:true,horn:'ally'});
+    this.speak({speaker:lead.player.name||'Allied Commander',role:'ally',faction:lead.player.faction,color:lead.player.color,text:pickFactionLine(lines,FACTION_ALLY_FLAVOR,lead.player.faction,kind,sim.time||0),cue,priority:2,urgent:true,horn:'ally'});
     return {ok:true,target};
   }
 
@@ -707,7 +759,7 @@ export class WarCommsController{
     let reply;
     if(kind==='bringit'){
       sim.provokedWarlord={owner:lead.owner,until:(sim.time||0)+65};
-      reply=pick(ENEMY_LINES.tauntBringIt,sim.time||0);
+      reply=pickFactionLine(ENEMY_LINES.tauntBringIt,FACTION_ENEMY_FLAVOR,lead.player.faction,'tauntBringIt',sim.time||0);
     }else if(kind==='burn'){
       reply=pick(ENEMY_LINES.tauntBurn,sim.time||0);
     }else{

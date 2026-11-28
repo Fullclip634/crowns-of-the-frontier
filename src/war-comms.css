@@ -101,8 +101,8 @@
 .war-comms-taunts button small{font-size:.66rem;color:#f5b2a8;font-weight:500;}
 .war-comms-taunts button:hover{background:rgba(176,58,48,.38);border-color:rgba(240,140,126,.68);}
 .war-comms-log{
-  max-height:112px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;
-  padding-top:6px;border-top:1px solid rgba(255,255,255,.08);font-size:.74rem;line-height:1.3;
+  max-height:116px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;
+  padding:6px 4px 14px 0;border-top:1px solid rgba(255,255,255,.08);font-size:.74rem;line-height:1.3;
 }
 .wc-log-item{padding:4px 7px;border-radius:6px;background:rgba(255,255,255,.05);}
 .wc-log-item.enemy strong{color:#f59e90;}
@@ -130,5 +130,17 @@
   }
   .war-comms-grid button{padding:5px 7px;font-size:11px}
   .war-comms-taunts button{padding:5px 8px;font-size:10.5px}
-  .war-comms-log{max-height:72px;font-size:10px}
+  .war-comms-log{max-height:76px;font-size:10px;padding-bottom:6px}
+}
+@media(pointer:coarse) and (max-width:600px) and (orientation:portrait),(max-width:480px) and (orientation:portrait){
+  .war-comms-banner{
+    top:calc(112px + var(--safe-top,0px));
+    max-width:calc(100vw - 16px);
+    padding:6px 10px;
+  }
+  .war-comms-panel{
+    top:calc(74px + var(--safe-top,0px));
+    right:calc(8px + var(--safe-right,0px));
+    max-height:calc(100dvh - 184px);
+  }
 }

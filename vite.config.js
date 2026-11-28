@@ -62,7 +62,7 @@ export default defineConfig({
         }
       }
       const version='frontier-'+assets.join('').split('').reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,0);
-      const files=['/index.html','/manifest.webmanifest','/icon.svg','/icon-192.png','/icon-512.png','/apple-touch-icon.png','/ICON_LICENSES.txt','/AUDIO_LICENSES.txt','/sw.js','/version.json',...assets,...fonts,...audio];
+      const files=['/index.html','/manifest.webmanifest','/icon.svg','/icon-192.png','/icon-512.png','/icon-maskable-192.png','/icon-maskable-512.png','/apple-touch-icon.png','/ICON_LICENSES.txt','/AUDIO_LICENSES.txt','/sw.js','/version.json',...assets,...fonts,...audio];
       const source=fs.readFileSync('scripts/sw-template.js','utf8').replace('__CACHE__',JSON.stringify(version)).replace('__FILES__',JSON.stringify(precacheFiles(['/',...files])));
       new Script(source,{filename:'sw.js'});
       fs.writeFileSync(path.join(outputDirectory,'sw.js'),source);

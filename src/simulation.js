@@ -329,7 +329,7 @@ export class Simulation {
   addResource(type,x,z,amount){const previousRevision=this.revision,e={id:this.nextId++,kind:'resource',type,x,z,hp:1,maxHp:1,amount,initialAmount:amount,r:type==='wood'?1.1:1.7,owner:-1};this.entities.push(e);if(['wood','gold','stone'].includes(type))this.revision++;recordPlacementAppend(this,e,previousRevision);return e;}
   addNaturalResource(type,x,z,baseAmount){return this.addResource(type,x,z,baseAmount*2);}
   addShrine(x,z){const e={id:this.nextId++,kind:'shrine',type:'shrine',x,z,hp:1,maxHp:1,r:3,owner:-1,progress:0,capturer:-1};this.entities.push(e);return e;}
-  maxHP(e){const p=this.players[e.owner],f=this.faction(e.owner),d=e.kind==='unit'?UNITS[e.type]:BUILDINGS[e.type];const base=e.kind==='building'&&isFortifiable(e)?wallBaseHP(this,e):d.hp;const ironWonder=e.kind==='unit'&&(d.role==='siege'||e.type==='ironbreaker')&&wonderPowerFor(this,e.owner)?.faction==='iron'?1.35:1;const heroScale=e.kind==='unit'&&e.heroLevel>1?Math.pow(1.16,e.heroLevel-1):1;const vetScale=e.kind==='unit'&&!d.hero&&e.vetRank?1+e.vetRank*.10:1;return base*(p.controller==='ai'?(p.aiHealth??100)/100:1)*(e.kind==='building'?f.buildingHP*(1+p.tech.fortification*.3):(1+p.age*.13)*(1+p.tech.armor*.15)*(d.role==='infantry'||d.role==='spear'?f.infantryHP:1)*(d.role==='siege'?(f.siegeHP||1):1)*ironWonder*heroScale*vetScale);}
+  maxHP(e){const p=this.players[e.owner],f=this.faction(e.owner),d=e.kind==='unit'?UNITS[e.type]:BUILDINGS[e.type];const base=e.kind==='building'&&isFortifiable(e)?wallBaseHP(this,e):d.hp;const ironWonder=e.kind==='unit'&&(d.role==='siege'||e.type==='ironbreaker')&&wonderPowerFor(this,e.owner)?.faction==='iron'?1.35:1;const heroScale=e.kind==='unit'&&e.heroLevel>1?Math.pow(1.16,e.heroLevel-1):1;const vetScale=e.kind==='unit'&&!d.hero&&e.vetRank?1+e.vetRank*.10:1;const relicScale=e.kind==='unit'&&e.relicHpMult?e.relicHpMult:1;return base*(p.controller==='ai'?(p.aiHealth??100)/100:1)*(e.kind==='building'?f.buildingHP*(1+p.tech.fortification*.3):(1+p.age*.13)*(1+p.tech.armor*.15)*(d.role==='infantry'||d.role==='spear'?f.infantryHP:1)*(d.role==='siege'?(f.siegeHP||1):1)*ironWonder*heroScale*vetScale*relicScale);}
   addBuilding(type,owner,x,z,complete=false,layout){const d=BUILDINGS[type],previousRevision=this.revision;const e={id:this.nextId++,kind:'building',type,owner,x,z,r:d.r,hp:1,maxHp:1,progress:complete?1:0,queue:[],rally:null,cooldown:0};e.maxHp=this.maxHP(e);e.hp=complete?e.maxHp:e.maxHp*.12;this.entities.push(e);if(layout?.angle!==undefined)e.wallAngle=layout.angle;if(layout?.links)e.wallLinks=layout.links;else connectWall(e,this.entities);this.revision++;recordPlacementAppend(this,e,previousRevision);this.emit('spawn',{entity:e});return e;}
   addUnit(type,owner,x,z){const previousRevision=this.revision,d=UNITS[type],e={id:this.nextId++,kind:'unit',type,owner,x,z,r:d.radius??(type==='ram'||type==='trebuchet'?1.35:type==='catapult'?1.1:d.hero?.85:.65),hp:1,maxHp:1,order:null,orders:[],path:[],cooldown:0,carry:0,carryType:null,repath:0,stance:type==='king'?'hold':'aggressive',work:0};if(d.hero){e.displayName=HERO_DEFS[type]?.title||d.name;e.heroLevel=1;e.heroXp=0;e.autoCast=true;e.skillCooldowns=[0,0];}e.maxHp=this.maxHP(e);e.hp=e.maxHp;this.entities.push(e);recordPlacementAppend(this,e,previousRevision);this.emit('spawn',{entity:e});return e;}
   population(owner){return this.count(owner,'unit');}
@@ -591,7 +591,7 @@ export class Simulation {
   }
   attackDamage(e,target){const d=e.kind==='unit'?UNITS[e.type]:BUILDINGS[e.type],p=this.players[e.owner],role=d.role,rangedLand=role==='ranged'&&!d.naval,meleeLand=!d.naval&&role!=='ranged'&&role!=='siege';let n=d.damage||0;if(d.naval)n*=1+(p.tech.seamanship||0)*.2;
     if(e.kind==='building')n*=1+p.tech.fortification*.15;
-    else{n*=1+p.age*.12;if(rangedLand)n*=1+(p.tech.ranged||0)*.2;else if(meleeLand)n*=1+(p.tech.attack||0)*.2;if(role==='cavalry')n*=this.faction(e.owner).cavalry;if(role==='siege')n*=1+(p.tech.siegecraft||0)*.15;if(e.heroLevel>1)n*=1+(e.heroLevel-1)*.16;if(!d.hero&&e.vetRank)n*=1+e.vetRank*.10;if((e.buffAttackUntil||0)>this.time)n*=1.3;}
+    else{n*=1+p.age*.12;if(rangedLand)n*=1+(p.tech.ranged||0)*.2;else if(meleeLand)n*=1+(p.tech.attack||0)*.2;if(role==='cavalry')n*=this.faction(e.owner).cavalry;if(role==='siege')n*=1+(p.tech.siegecraft||0)*.15;if(e.heroLevel>1)n*=1+(e.heroLevel-1)*.16;if(!d.hero&&e.vetRank)n*=1+e.vetRank*.10;if((e.buffAttackUntil||0)>this.time)n*=e.buffAttackMult||1.3;}
     const ownerWonder=wonderPowerFor(this,e.owner);
     if(ownerWonder?.faction==='raven'&&e.kind==='unit')n*=1.22;
     if(ownerWonder?.faction==='iron'&&(role==='siege'||target.kind==='building'))n*=1.35;
@@ -604,7 +604,7 @@ export class Simulation {
     const alderWallBonus=target.kind==='building'&&['wall','gate','tower','bombard','keep'].includes(target.type)&&wonderPowerFor(this,target.owner)?.faction==='alder'?4:0;
     const armor=target.kind==='unit'?this.unitArmor(target):(role==='ranged'?5:1)+wallArmorBonus(this,target)+alderWallBonus;return Math.max(1,n-Math.max(0,armor-(d.penetration||0)));
   }
-  unitArmor(e){const d=UNITS[e.type],p=this.players[e.owner];return (d.armor||0)+p.tech.armor*2+(['infantry','spear'].includes(d.role)?(p.tech.shieldDrill||0)*2:0)+((e.buffArmorUntil||0)>this.time?4:0);}
+  unitArmor(e){const d=UNITS[e.type],p=this.players[e.owner];return (d.armor||0)+p.tech.armor*2+(['infantry','spear'].includes(d.role)?(p.tech.shieldDrill||0)*2:0)+((e.buffArmorUntil||0)>this.time?(e.buffArmorBonus||4):0);}
   isKingdomThreat(target){
     if(!target||target.owner!==0)return false;
     if(target.kind==='building')return true;
@@ -916,11 +916,11 @@ export class Simulation {
     revealResourceChanges(this);
     this.fogRevision++;
   }
-  tutorialObjectives(){return [
+  tutorialObjectives(touch=false){return [
     {text:'Gather 100 resources. Your villagers are already working.',done:this.stats.gathered>=100},
     {text:'Select villagers, open Build, and construct a house.',done:this.tutorialFlags.house},
     {text:'Select the barracks and train 3 spearmen.',done:this.owned(0,'unit','spearman').length>=3},
-    {text:'Right-click the ground to command your troops.',done:this.tutorialFlags.command},
+    {text:touch?'Tap the ground to command your troops.':'Right-click the ground to command your troops.',done:this.tutorialFlags.command},
     {text:'Select the town center and advance to the Feudal Age.',done:this.players[0].age>=1},
   ];}
   end(won,reason){if(this.ended)return;this.ended={won,reason};this.emit('end',this.ended);}

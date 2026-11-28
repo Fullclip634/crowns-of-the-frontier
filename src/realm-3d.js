@@ -482,11 +482,20 @@ export function installRealm3D(WorldView){
         const node=this.nodes.get(e.id);
         if(!node)continue;
         const h=this.entityHeight(e);
-        const hop=e.wandering?Math.abs(Math.sin(this.clock*7.5+e.id))*.08:0;
+        const hop=e.wandering?Math.abs(Math.sin(this.clock*7.5+e.id))*.065:0;
         node.position.set(e.x,h+hop,e.z);
         node.rotation.y=e.angle||0;
-        // Subtle grazing head-dip when paused vs upright stride when strolling
-        node.rotation.x=e.wandering?Math.sin(this.clock*7.5+e.id)*.04:Math.max(0,Math.sin(this.clock*1.4+e.id*1.7))*.18;
+        const headPivot=node.userData.deerHead;
+        if(headPivot){
+          // Articulated neck/head grazing & alert glances while all 4 hooves stay grounded!
+          node.rotation.x=e.wandering?Math.sin(this.clock*7.5+e.id)*.028:0;
+          const grazeCycle=Math.sin(this.clock*1.2+e.id*1.9);
+          headPivot.rotation.x=e.wandering?Math.sin(this.clock*7.5+e.id+.6)*.08:(grazeCycle>.15?(grazeCycle-.15)*.62:0);
+          headPivot.rotation.y=e.wandering?0:Math.sin(this.clock*.75+e.id*2.3)*.22;
+        }else{
+          // Subtle grazing head-dip fallback when paused vs upright stride when strolling
+          node.rotation.x=e.wandering?Math.sin(this.clock*7.5+e.id)*.04:Math.max(0,Math.sin(this.clock*1.4+e.id*1.7))*.18;
+        }
       }
       if(!menu&&this.settings.quality!=='low'&&this.sim.options?.map){
         const mapId=this.sim.options.map;

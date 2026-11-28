@@ -124,6 +124,16 @@ export function createRoomCore({maxRooms=8,tickInterval=100}={}){
     if(!custom(room)){
       room.sim.players[1].faction=room.players[1].faction;
       for(const type of ['towncenter','house','mill','barracks','range','stable','workshop','blacksmith','dock','keep']){const a=room.sim.owned(0,'building',type),b=room.sim.owned(1,'building',type);for(let i=0;i<Math.min(a.length,b.length);i++){b[i].x=-a[i].x;b[i].z=-a[i].z;}}
+      for(const tower of room.sim.owned(1,'building','tower')){
+        const overlaps=(x,z)=>room.sim.entities.some(other=>other.hp>0&&other.id!==tower.id&&other.kind==='building'&&Math.hypot(other.x-x,other.z-z)<other.r+tower.r+.15)||room.sim.barriers?.some(b=>Math.hypot(b.x-x,b.z-z)<b.r+tower.r+.2)||room.sim.isWater(x,z);
+        if(!overlaps(tower.x,tower.z))continue;
+        const limit=room.sim.halfWorld-tower.r-3;
+        let moved=false;
+        for(let r=3;r<=12&&!moved;r+=1.5)for(let i=0;i<16;i++){
+          const ang=(i/16)*Math.PI*2,nx=tower.x+Math.cos(ang)*r,nz=tower.z+Math.sin(ang)*r;
+          if(Math.abs(nx)<=limit&&Math.abs(nz)<=limit&&!overlaps(nx,nz)){tower.x=nx;tower.z=nz;moved=true;break;}
+        }
+      }
       for(const unit of room.sim.owned(1,'unit'))unit.hp=0;for(const unit of room.sim.owned(0,'unit')){const mirror=room.sim.addUnit(unit.type,1,-unit.x,-unit.z);if(unit.type==='fishingboat')room.sim.assignWorker(mirror);}room.sim.assignEconomy(1);room.sim.revision++;
       for(const e of room.sim.owned(1).filter(e=>e.kind==='unit'||e.kind==='building')){e.maxHp=room.sim.maxHP(e);e.hp=e.maxHp;}
     }

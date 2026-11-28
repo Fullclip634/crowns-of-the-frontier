@@ -308,7 +308,16 @@
 .brief-setup{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:auto;padding-top:6px;border-top:1px solid rgba(224,185,110,.18)}
 .brief-setup .field-label{margin:0 0 4px}
 .brief-setup select{min-height:38px;padding:6px 8px;font-size:11px}
-.brief-actions{padding-top:2px}
+.brief-actions{
+  position:sticky;
+  bottom:-16px;
+  z-index:4;
+  margin:4px -18px -16px;
+  padding:10px 18px 14px;
+  border-top:1px solid rgba(226,194,122,.24);
+  background:linear-gradient(180deg,rgba(14,24,19,.92),rgba(11,19,15,.99));
+  box-shadow:0 -10px 22px rgba(4,10,8,.54);
+}
 
 /* In-Mission Commander Dialogue Banner (AoE2/AoE4 style, non-blocking) */
 .commander-dialogue{
@@ -365,6 +374,11 @@
   .atlas-stage{padding:8px}
   .atlas-lore-note{display:none}
   .atlas-briefing{border-left:0;border-top:1px solid rgba(226,194,122,.28);padding:12px 14px}
+  .brief-actions{bottom:-12px;margin:4px -14px -12px;padding:8px 14px 12px}
+  .atlas-seal{width:26px;height:26px;border-width:1.5px}
+  .atlas-seal .ui-icon{width:14px;height:14px}
+  .atlas-pin-label{padding:1px 4px;font-size:8.5px}
+  .atlas-pin-label b{font-size:9.5px}
   .brief-header h3{font-size:22px}
   .atlas-chip span{display:none}
   .atlas-progress-pill{min-height:32px;height:32px;padding:0 9px;gap:5px}
@@ -388,6 +402,11 @@
   .atlas-stage{padding:5px 7px}
   .atlas-legend{display:none}
   .atlas-briefing{padding:8px 10px;gap:6px}
+  .brief-actions{bottom:-8px;margin:2px -10px -8px;padding:7px 10px 8px}
+  .atlas-seal{width:26px;height:26px;border-width:1.5px}
+  .atlas-seal .ui-icon{width:14px;height:14px}
+  .atlas-pin-label{padding:1px 4px;font-size:8.5px}
+  .atlas-pin-label b{font-size:9.5px}
   .brief-header h3{font-size:18px}
   .brief-setup select{min-height:30px;padding:4px 6px;font-size:10.5px}
   .commander-dialogue{top:calc(clamp(30px,8.4dvh,38px) + 5px + var(--safe-top,0px));width:min(390px,calc(100vw - 148px))}

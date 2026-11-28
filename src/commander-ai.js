@@ -582,15 +582,20 @@ export function installCommanderAI(Simulation){
       for(const ship of this.owned(owner,'unit','transport'))orderCoastalTransport(this,ship,landArmy,tc,visible,known,objective);
       return;
     }
+    const largeCoast=this.worldSize>=300;
+    const unloadTarget={x:largeCoast?-12:-10,z:largeCoast?22:30};
+    const rallyShore={x:22,z:largeCoast?-56:-24};
+    const homeWater={x:10,z:largeCoast?-56:-24};
+    const loadZLimit=largeCoast?-20:-10;
     for(const ship of this.owned(owner,'unit','transport')){ship.passengers??=[];
       const boarding=landArmy.filter(e=>e.order?.type==='board'&&e.order.target===ship.id);
       if(ship.passengers.length>=4&&(!boarding.length||ship.passengers.length>=8||this.time-(ship.loadingSince||this.time)>18)){
-        for(const unit of boarding)this.command([unit.id],{type:'move',x:22,z:-24});
-        if(ship.order?.type!=='move'||ship.order.x>0)this.command([ship.id],{type:'move',x:-10,z:30});continue;
+        for(const unit of boarding)this.command([unit.id],{type:'move',x:rallyShore.x,z:rallyShore.z});
+        if(ship.order?.type!=='move'||ship.order.x>0)this.command([ship.id],{type:'move',x:unloadTarget.x,z:unloadTarget.z});continue;
       }
       if(ship.order?.type==='move'&&ship.order.x<0)continue;
-      if(!ship.passengers.length&&ship.x<0){ship.loadingSince=null;this.command([ship.id],{type:'move',x:10,z:-24});continue;}
-      if(ship.x>0&&ship.z<-10){ship.loadingSince??=this.time;for(const unit of landArmy.filter(e=>e.x>0&&e.hp>e.maxHp*.5&&e.order?.type!=='board'&&distance(e,tc)<40).slice(0,8-ship.passengers.length-boarding.length))this.command([unit.id],{type:'board',target:ship.id});}
+      if(!ship.passengers.length&&ship.x<0){ship.loadingSince=null;this.command([ship.id],{type:'move',x:homeWater.x,z:homeWater.z});continue;}
+      if(ship.x>0&&ship.z<loadZLimit){ship.loadingSince??=this.time;for(const unit of landArmy.filter(e=>e.x>0&&e.hp>e.maxHp*.5&&e.order?.type!=='board'&&(distance(e,tc)<45||distance(e,dock)<62)).slice(0,8-ship.passengers.length-boarding.length))this.command([unit.id],{type:'board',target:ship.id});}
     }
   };
   p.serialize=function(){return {...serialize.call(this),commanderAI:this.commanderAI||null,aiClock:this.aiClock,fogClock:this.fogClock};};

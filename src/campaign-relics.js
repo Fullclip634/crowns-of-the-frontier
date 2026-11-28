@@ -6,6 +6,26 @@
  */
 import {UNITS} from './data.js';
 const completed=(s,type)=>s.owned(0,'building',type).filter(e=>e.progress>=1);
+const baseline=(s,key)=>s.campaignState?.sideQuestBaseline?.[key]||0;
+
+function spawnRelicUnit(sim,type,dx,dz){
+  const anchor=sim.owned(0,'building','towncenter')[0]
+    ||sim.owned(0,'unit','king')[0]
+    ||sim.owned(0,'unit')[0]
+    ||(sim.players?.[0]?.start?{...sim.players[0].start,r:2}:null);
+  if(!anchor)return null;
+  const limit=(sim.halfWorld||80)-3;
+  const clampCoord=v=>Math.max(-limit,Math.min(limit,v));
+  const offsets=[[dx,dz],[dx,-dz],[-dx,dz],[-dx,-dz],[0,4.5],[4.5,0],[-4.5,0],[0,-4.5],[3,3],[-3,3],[3,-3],[-3,-3]];
+  for(const [ox,oz] of offsets){
+    const x=clampCoord(anchor.x+ox),z=clampCoord(anchor.z+oz);
+    if(sim.isWater?.(x,z))continue;
+    if(sim.barriers?.some(b=>Math.hypot(b.x-x,b.z-z)<b.r+1.5))continue;
+    if(sim.entities?.some(e=>e.hp>0&&e.kind==='building'&&Math.hypot(e.x-x,e.z-z)<e.r+1.2))continue;
+    return sim.addUnit(type,0,x,z);
+  }
+  return sim.addUnit(type,0,clampCoord(anchor.x),clampCoord(anchor.z));
+}
 
 export const CAMPAIGN_RELICS=Object.freeze([
   {
@@ -30,7 +50,9 @@ export const CAMPAIGN_RELICS=Object.freeze([
     apply(sim){
       for(const u of sim.owned(0,'unit')){
         if(u.type!=='villager'&&u.type!=='cart'&&u.type!=='fishingboat'){
-          u.maxHp=Math.round(u.maxHp*1.12);u.hp=u.maxHp;
+          u.relicHpMult=1.12;
+          u.maxHp=typeof sim.maxHP==='function'?Math.round(sim.maxHP(u)):Math.round(u.maxHp*1.12);
+          u.hp=u.maxHp;
         }
       }
     },
@@ -45,7 +67,7 @@ export const CAMPAIGN_RELICS=Object.freeze([
     apply(sim){
       const res=sim.players?.[0]?.resources;if(res)res.stone=(res.stone||0)+150;
       const tc=sim.owned(0,'building','towncenter')[0];
-      if(tc)sim.addUnit('villager',0,tc.x+tc.r+3.5,tc.z+2);
+      spawnRelicUnit(sim,'villager',(tc?.r||2)+3.5,2);
     },
   },
   {
@@ -82,10 +104,10 @@ export const CAMPAIGN_RELICS=Object.freeze([
     desc:'A veteran royal escort joins your banner at the start of each chapter.',
     apply(sim){
       const tc=sim.owned(0,'building','towncenter')[0];
-      if(!tc)return;
-      sim.addUnit('swordsman',0,tc.x+tc.r+4,tc.z-3);
-      sim.addUnit('swordsman',0,tc.x+tc.r+4,tc.z+3);
-      sim.addUnit('archer',0,tc.x+tc.r+6,tc.z);
+      const reach=(tc?.r||2)+4;
+      spawnRelicUnit(sim,'swordsman',reach,-3);
+      spawnRelicUnit(sim,'swordsman',reach,3);
+      spawnRelicUnit(sim,'archer',reach+2,0);
     },
   },
 ]);
@@ -143,16 +165,16 @@ export const CAMPAIGN_SIDE_QUESTS=Object.freeze({
   },
   campaign2:{
     id:'sq-c2-watch',title:'River Watchpost',
-    text:'Raise a Watchtower to overlook the crossing.',
+    text:'Raise a new Watchtower to overlook the crossing.',
     rewardText:'+2 Archers reinforce',
-    done:s=>completed(s,'tower').length>0,
+    done:s=>completed(s,'tower').length>baseline(s,'tower'),
     reward(s,spawn){spawn(s,{owner:0,type:'archer',count:2});},
   },
   campaign3:{
     id:'sq-c3-forge',title:'Iron Ridge Forge',
-    text:'Complete a Blacksmith to strengthen castle defenders.',
+    text:'Research any weapon or armor upgrade at your Blacksmith to strengthen castle defenders.',
     rewardText:'+200 Stone · +120 Gold',
-    done:s=>completed(s,'blacksmith').length>0,
+    done:s=>(s.players[0].tech?.attack||0)+(s.players[0].tech?.armor||0)+(s.players[0].tech?.ranged||0)>0,
     reward(s){s.players[0].resources.stone+=200;s.players[0].resources.gold+=120;},
   },
   campaign4:{
@@ -185,9 +207,9 @@ export const CAMPAIGN_SIDE_QUESTS=Object.freeze({
   },
   campaign8:{
     id:'sq-c8-rangers',title:'Canopy Archers',
-    text:'Complete an Archery Range to match the forest ambushers.',
+    text:'Raise a second Archery Range or muster six Archers to match the forest ambushers.',
     rewardText:'+3 Archers reinforce',
-    done:s=>completed(s,'range').length>0,
+    done:s=>completed(s,'range').length>baseline(s,'range')||s.owned(0,'unit','archer').length>=6,
     reward(s,spawn){spawn(s,{owner:0,type:'archer',count:3});},
   },
   campaign9:{
@@ -234,16 +256,16 @@ export const CAMPAIGN_SIDE_QUESTS=Object.freeze({
   },
   campaign15:{
     id:'sq-c15-citadel',title:'Ironfall Artillery',
-    text:'Complete a Siege Workshop to crack the four surrounding enemy war-camps.',
+    text:'Build an additional Siege Workshop or field two more siege engines to crack the four war-camps.',
     rewardText:'+350 Gold · +250 Stone',
-    done:s=>completed(s,'workshop').length>0,
+    done:s=>completed(s,'workshop').length>baseline(s,'workshop')||s.owned(0,'unit').filter(e=>['trebuchet','ram','catapult'].includes(e.type)).length>=baseline(s,'siege')+2,
     reward(s){s.players[0].resources.gold+=350;s.players[0].resources.stone+=250;},
   },
   campaign16:{
     id:'sq-c16-ford',title:'Gorge Watchpost',
-    text:'Complete a Watchtower near the contested waterfall crossings.',
+    text:'Raise an additional Watchtower to reinforce the contested waterfall crossings.',
     rewardText:'+2 Knights reinforce',
-    done:s=>completed(s,'tower').length>0,
+    done:s=>completed(s,'tower').length>baseline(s,'tower'),
     reward(s,spawn){spawn(s,{owner:0,type:'knight',count:2});},
   },
   campaign17:{
@@ -255,16 +277,16 @@ export const CAMPAIGN_SIDE_QUESTS=Object.freeze({
   },
   campaign18:{
     id:'sq-c18-lagoon',title:'Lagoon Stronghold',
-    text:'Complete a Castle Keep or Bombard Tower overlooking the coral delta.',
+    text:'Raise a forward Castle Keep or Bombard Tower overlooking the coral delta.',
     rewardText:'+350 Gold · +3 Archers reinforce',
-    done:s=>completed(s,'keep').length>0||completed(s,'bombard').length>0,
+    done:s=>completed(s,'keep').length>baseline(s,'keep')||completed(s,'bombard').length>baseline(s,'bombard'),
     reward(s,spawn){s.players[0].resources.gold+=350;spawn(s,{owner:0,type:'archer',count:3});},
   },
   campaign19:{
     id:'sq-c19-imperial',title:'Grand Siege Train',
-    text:'Field two Trebuchets or Battering Rams to shatter the rival Imperial coalition.',
+    text:'Field two Trebuchets (or two additional siege engines) to shatter the rival Imperial coalition.',
     rewardText:'+500 Gold · +400 Stone',
-    done:s=>s.owned(0,'unit').filter(e=>['trebuchet','ram','catapult'].includes(e.type)).length>=2,
+    done:s=>s.owned(0,'unit','trebuchet').length>=2||s.owned(0,'unit').filter(e=>['trebuchet','ram','catapult'].includes(e.type)).length>=baseline(s,'siege')+2,
     reward(s){s.players[0].resources.gold+=500;s.players[0].resources.stone+=400;},
   },
 });

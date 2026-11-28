@@ -162,7 +162,7 @@ export function scoreboardMarkup(sim){
 }
 
 /** Categorized Build Menu markup (Economy / Military / Defense) with desktop grid hotkey badges. */
-export function categorizedBuildMarkup(sim,activeCategory='economy'){
+export function categorizedBuildMarkup(sim,activeCategory='economy',{touch=false}={}){
   const age=sim?.players?.[0]?.age||0;
   const tab=BUILD_CATEGORIES.find(c=>c.id===activeCategory)||BUILD_CATEGORIES[0];
   const tabsHtml=BUILD_CATEGORIES.map(c=>`<button type="button" class="build-tab ${c.id===tab.id?'active':''}" data-build-tab="${c.id}" aria-pressed="${c.id===tab.id}">${uiIcon(c.icon)}<span>${c.label}</span></button>`).join('');
@@ -173,7 +173,8 @@ export function categorizedBuildMarkup(sim,activeCategory='economy'){
     const locked=age<d.age;
     return `<button class="build-option ${locked?'locked':''}" data-build="${id}" ${locked?'disabled':''} title="${esc(d.desc)} · ${costText(cost)}"><span class="build-icon">${ICONS[id]}</span><strong>${esc(label)}</strong><small>${locked?AGES[d.age]:costText(cost)}</small></button>`;
   }).join('');
-  return `<div class="floating-heading"><span>CONSTRUCTION</span><button data-action="cancel-build" aria-label="Close construction">${uiIcon('x')}</button></div><div class="build-tabs" role="tablist" aria-label="Building categories">${tabsHtml}</div><div class="build-grid">${cards}</div><p class="build-footnote">${tab.id==='defense'?'Walls: tap or drag a line, then choose Build wall. Gates snap directly onto existing walls.':'Choose open land to place. Hold Shift to place multiple buildings.'}</p>`;
+  const placeHint=touch?'Tap open land to place. Tap Done building when finished.':'Choose open land to place. Hold Shift to place multiple buildings.';
+  return `<div class="floating-heading"><span>CONSTRUCTION</span><button data-action="cancel-build" aria-label="Close construction">${uiIcon('x')}</button></div><div class="build-tabs" role="tablist" aria-label="Building categories">${tabsHtml}</div><div class="build-grid">${cards}</div><p class="build-footnote">${tab.id==='defense'?'Walls: tap or drag a line, then choose Build wall. Gates snap directly onto existing walls.':placeHint}</p>`;
 }
 
 /**

@@ -43,12 +43,28 @@ const FORMANTS = {
 };
 
 const FACTION_CADENCE = {
-  alder: { basePitch: 120, formants: ['eh', 'ah', 'oh'], inflection: 1.05, speed: 1.0 },
-  sun: { basePitch: 135, formants: ['ah', 'oh', 'uh'], inflection: 1.12, speed: 1.1 },
-  raven: { basePitch: 95, formants: ['oh', 'uh', 'ah'], inflection: 0.98, speed: 0.92 },
-  iron: { basePitch: 88, formants: ['uh', 'oh', 'ah'], inflection: 0.96, speed: 0.90 },
-  jade: { basePitch: 128, formants: ['ee', 'eh', 'ah'], inflection: 1.08, speed: 1.06 }
+  alder: { basePitch: 120, formants: ['eh', 'ah', 'oh'], inflection: 1.05, speed: 1.0, hornHz: 146.83 },
+  sun: { basePitch: 135, formants: ['ah', 'oh', 'uh'], inflection: 1.12, speed: 1.1, hornHz: 174.61 },
+  raven: { basePitch: 95, formants: ['oh', 'uh', 'ah'], inflection: 0.98, speed: 0.92, hornHz: 130.81 },
+  iron: { basePitch: 88, formants: ['uh', 'oh', 'ah'], inflection: 0.96, speed: 0.90, hornHz: 110.0 },
+  jade: { basePitch: 128, formants: ['ee', 'eh', 'ah'], inflection: 1.08, speed: 1.06, hornHz: 196.0 }
 };
+
+export const FACTION_HORN_FREQ = Object.freeze({
+  alder: 146.83,
+  sun: 174.61,
+  raven: 130.81,
+  iron: 110.0,
+  jade: 196.0,
+});
+
+export const FACTION_VOICE_SIGNATURE = Object.freeze({
+  alder: { accentCue: 'march', accentRate: 1.04, hornRate: 1.0, gain: 0.20 },
+  sun: { accentCue: 'select', accentRate: 1.08, hornRate: 1.07, gain: 0.18 },
+  raven: { accentCue: 'metal-1', accentRate: 0.92, hornRate: 0.93, gain: 0.19 },
+  iron: { accentCue: 'anvil', accentRate: 0.88, hornRate: 0.86, gain: 0.22 },
+  jade: { accentCue: 'order', accentRate: 1.12, hornRate: 1.12, gain: 0.18 },
+});
 
 export const VOICE_COOLDOWN = 0.75;
 export const HORN_COOLDOWN = 12.0;
@@ -122,10 +138,11 @@ export function synthesizeVocalBark(context, faction = 'alder', kind = 'order', 
   return masterEnv;
 }
 
-export function synthesizeWarHorn(context, fundamental = 174.61) {
+export function synthesizeWarHorn(context, fundamental = 174.61, faction = null) {
   // 174.61 Hz = F3 note, warm mellow medieval bronze horn (zero harsh sawtooth buzz).
+  const factionHz = faction && FACTION_HORN_FREQ[faction] ? FACTION_HORN_FREQ[faction] : null;
   const freqBase = typeof fundamental === 'string'
-    ? (fundamental === 'enemy' ? 116.54 : fundamental === 'ally' ? 220.0 : 174.61)
+    ? (fundamental === 'enemy' ? (factionHz ? factionHz * 0.86 : 116.54) : fundamental === 'ally' ? (factionHz ? factionHz * 1.18 : 220.0) : (factionHz || 174.61))
     : fundamental;
   const t0 = context.currentTime;
   const duration = 1.6;

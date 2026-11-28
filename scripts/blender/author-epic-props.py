@@ -882,66 +882,133 @@ def build_defensive_stakes(mats):
 def build_campfire(mats):
     root = make_root("prop:campfire")
     bm_stone = bmesh.new()
-    for i in range(10):
-        a = (i / 10.0) * math.tau
-        add_sculpted_rock(bm_stone, (math.cos(a) * 0.62, math.sin(a) * 0.62, 0.14), (0.22, 0.19, 0.16), seed=1010 + i * 7, subdiv=1)
-    attach_mesh(root, "CampfireStones", finalize_mesh(bm_stone, "campfire_stones", mats["rock"], lambda co, fn: rock_color_fn(co, fn, moss=False, wet_z=0.0)), "rock")
+    for i in range(12):
+        a = (i / 12.0) * math.tau
+        rad = 0.60 + (i % 2) * 0.05
+        add_sculpted_rock(bm_stone, (math.cos(a) * rad, math.sin(a) * rad, 0.13), (0.21, 0.18, 0.15), seed=1010 + i * 7, subdiv=2)
+    attach_mesh(root, "CampfireStones", finalize_mesh(bm_stone, "campfire_stones", mats["rock"], lambda co, fn: rock_color_fn(co, fn, moss=False, wet_z=0.0), smooth=True), "rock")
 
     bm_wood = bmesh.new()
-    # Crossed firewood logs + wooden tripod spit
-    for i in range(5):
-        a = (i / 5.0) * math.tau + 0.3
-        add_tapered_cylinder(bm_wood, (math.cos(a) * 0.45, math.sin(a) * 0.45, 0.08), (-math.cos(a) * 0.12, -math.sin(a) * 0.12, 0.38), 0.075, 0.06, segs=6)
+    # Crossed charred firewood logs + wooden tripod spit + iron kettle pot suspended on chain
+    for i in range(6):
+        a = (i / 6.0) * math.tau + 0.25
+        add_tapered_cylinder(bm_wood, (math.cos(a) * 0.48, math.sin(a) * 0.48, 0.07), (-math.cos(a) * 0.10, -math.sin(a) * 0.10, 0.36), 0.072, 0.056, segs=7)
     for i in range(3):
         a = (i / 3.0) * math.tau + 0.2
-        add_tapered_cylinder(bm_wood, (math.cos(a) * 0.75, math.sin(a) * 0.75, -0.04), (0.0, 0.0, 1.38), 0.045, 0.032, segs=5)
-    attach_mesh(root, "CampfireLogs", finalize_mesh(bm_wood, "campfire_logs", mats["darkwood"], lambda co, fn: wood_color_fn(co, fn, dark=True)), "darkwood")
+        add_tapered_cylinder(bm_wood, (math.cos(a) * 0.78, math.sin(a) * 0.78, -0.05), (0.0, 0.0, 1.44), 0.048, 0.032, segs=6)
+    # Suspended iron cooking cauldron & forged chain hanging from tripod apex
+    add_tapered_cylinder(bm_wood, (0.0, 0.0, 1.38), (0.0, 0.0, 0.86), 0.018, 0.018, segs=5)
+    add_tube(bm_wood, [
+        (0.0, 0.0, 0.44),
+        (0.0, 0.0, 0.56),
+        (0.0, 0.0, 0.74),
+        (0.0, 0.0, 0.86),
+    ], [0.14, 0.27, 0.26, 0.20], segs=12)
+
+    def fire_wood_col(co, fn):
+        if math.hypot(co.x, co.y) < 0.29 and 0.40 < co.z < 0.92:
+            # Cast-iron blackened cauldron with subtle warm ember underside glow
+            glow_t = clamp((0.64 - co.z) / 0.24)
+            return lerp3((0.14, 0.15, 0.17), (0.48, 0.20, 0.09), glow_t * 0.45)
+        c = wood_color_fn(co, fn, dark=True)
+        if math.hypot(co.x, co.y) < 0.26 and co.z < 0.42:
+            return lerp3(c, (0.12, 0.08, 0.06), 0.65)
+        return c
+
+    attach_mesh(root, "CampfireLogs", finalize_mesh(bm_wood, "campfire_logs", mats["darkwood"], fire_wood_col, smooth=True), "darkwood")
 
     bm_ember = bmesh.new()
-    add_foliage_lobe(bm_ember, (0.0, 0.0, 0.15), (0.44, 0.44, 0.14), seed=1050, subdiv=1)
-    attach_mesh(root, "CampfireEmbers", finalize_mesh(bm_ember, "campfire_embers", mats["ember"], lambda co, fn: lerp3((0.88, 0.24, 0.04), (1.0, 0.72, 0.18), clamp(1.0 - math.hypot(co.x, co.y) / 0.45))), "ember")
+    add_foliage_lobe(bm_ember, (0.0, 0.0, 0.14), (0.46, 0.46, 0.16), seed=1050, subdiv=2)
+    attach_mesh(root, "CampfireEmbers", finalize_mesh(bm_ember, "campfire_embers", mats["ember"], lambda co, fn: lerp3((0.88, 0.24, 0.04), (1.0, 0.76, 0.22), clamp(1.0 - math.hypot(co.x, co.y) / 0.46)), smooth=True), "ember")
     return root
 
 
 def build_war_tent(mats):
     root = make_root("prop:tent")
     bm_wood = bmesh.new()
-    # Ridge pole & end uprights + corner wooden pegs
-    add_tapered_cylinder(bm_wood, (0.0, -1.55, 0.0), (0.0, -1.55, 2.08), 0.065, 0.055, segs=6)
-    add_tapered_cylinder(bm_wood, (0.0, 1.55, 0.0), (0.0, 1.55, 2.08), 0.065, 0.055, segs=6)
-    add_tapered_cylinder(bm_wood, (0.0, -1.70, 1.98), (0.0, 1.70, 1.98), 0.055, 0.055, segs=6)
-    for sx in (-1.55, 1.55):
-        for sy in (-1.35, 1.35):
-            add_tapered_cylinder(bm_wood, (sx, sy, -0.05), (sx * 0.96, sy, 0.28), 0.035, 0.025, segs=5)
-    attach_mesh(root, "TentPoles", finalize_mesh(bm_wood, "tent_poles", mats["darkwood"], lambda co, fn: wood_color_fn(co, fn, dark=True)), "darkwood")
+    # Ridge pole & end uprights with carved finial spheres + taut guy-ropes & angled wooden ground pegs
+    add_tapered_cylinder(bm_wood, (0.0, -1.58, -0.05), (0.0, -1.58, 2.24), 0.068, 0.052, segs=8)
+    add_tapered_cylinder(bm_wood, (0.0, 1.58, -0.05), (0.0, 1.58, 2.24), 0.068, 0.052, segs=8)
+    add_tapered_cylinder(bm_wood, (0.0, -1.78, 2.04), (0.0, 1.78, 2.04), 0.054, 0.054, segs=8)
+    for fy in (-1.58, 1.58):
+        add_sculpted_rock(bm_wood, (0.0, fy, 2.28), (0.095, 0.095, 0.11), seed=88, subdiv=1)
+    for sx in (-1.0, 1.0):
+        for sy in (-1.36, 0.0, 1.36):
+            p_eave = (sx * 1.44, sy, 0.72)
+            p_peg = (sx * 1.92, sy, -0.02)
+            add_tapered_cylinder(bm_wood, p_eave, p_peg, 0.016, 0.014, segs=5)
+            add_tapered_cylinder(bm_wood, (sx * 1.94, sy, -0.06), (sx * 1.88, sy, 0.24), 0.036, 0.020, segs=5)
+
+    def pole_col(co, fn):
+        if co.z > 2.16:
+            return (0.86, 0.68, 0.26)  # gilded ridge finial
+        if abs(co.x) > 1.42 and co.z > 0.14:
+            return (0.72, 0.64, 0.50)  # hemp guy-rope
+        return wood_color_fn(co, fn, dark=True)
+
+    attach_mesh(root, "TentPoles", finalize_mesh(bm_wood, "tent_poles", mats["darkwood"], pole_col, smooth=True), "darkwood")
 
     bm_canvas = bmesh.new()
-    # Closed pitched medieval pavilion canvas roof & walls with subtle fabric sag
-    pts_front = [(-1.38, -1.48, 0.0), (-1.22, -1.48, 0.65), (-0.64, -1.48, 1.32), (0.0, -1.48, 1.96), (0.64, -1.48, 1.32), (1.22, -1.48, 0.65), (1.38, -1.48, 0.0)]
-    pts_mid = [(-1.42, 0.0, 0.0), (-1.26, 0.0, 0.62), (-0.66, 0.0, 1.26), (0.0, 0.0, 1.92), (0.66, 0.0, 1.26), (1.26, 0.0, 0.62), (1.42, 0.0, 0.0)]
-    pts_back = [(-1.38, 1.48, 0.0), (-1.22, 1.48, 0.65), (-0.64, 1.48, 1.32), (0.0, 1.48, 1.96), (0.64, 1.48, 1.32), (1.22, 1.48, 0.65), (1.38, 1.48, 0.0)]
-    rings = [[bm_canvas.verts.new(p) for p in row] for row in (pts_front, pts_mid, pts_back)]
-    for r in range(2):
-        for c in range(len(pts_front) - 1):
+    # Sculpted smooth catenary medieval war-camp pavilion with draped fabric folds & scalloped eaves
+    us = [-1.0, -0.88, -0.58, -0.28, 0.0, 0.28, 0.58, 0.88, 1.0]
+    ys = [-1.52, -0.96, -0.32, 0.32, 0.96, 1.52]
+    rings = []
+    for yi, y in enumerate(ys):
+        row = []
+        sag_y = math.cos((y / 1.52) * math.pi * 0.5)
+        for ui, u in enumerate(us):
+            au = abs(u)
+            if au >= 0.96:
+                x = u * 1.44
+                z = 0.0
+            elif au >= 0.84:
+                x = u * 1.54
+                z = 0.72 - 0.045 * sag_y + 0.025 * math.sin(y * 5.2)
+            else:
+                t = au / 0.84
+                x = u * 1.58
+                # Natural catenary drape from ridge pole down to eave
+                cat = (1.0 - t) ** 1.18
+                fold = 0.032 * math.sin(y * 5.4 + t * 2.2) * (0.2 + 0.8 * t)
+                z = 0.74 + 1.30 * cat - 0.06 * sag_y * math.sin(t * math.pi) + fold
+            row.append(bm_canvas.verts.new((x, y, z)))
+        rings.append(row)
+    for r in range(len(rings) - 1):
+        for c in range(len(us) - 1):
             bm_canvas.faces.new((rings[r][c], rings[r + 1][c], rings[r + 1][c + 1], rings[r][c + 1]))
-    # Back & front end walls + floor closure
+    # Back & front gabled walls + grounded floor closure
     bm_canvas.faces.new(rings[0])
-    bm_canvas.faces.new(list(reversed(rings[2])))
-    bm_canvas.faces.new((rings[0][0], rings[0][-1], rings[2][-1], rings[2][0]))
-    # Rolled fabric doorway flap trim at front
-    add_tapered_cylinder(bm_canvas, (-0.42, -1.52, 0.08), (-0.18, -1.52, 1.45), 0.11, 0.09, segs=6)
-    add_tapered_cylinder(bm_canvas, (0.42, -1.52, 0.08), (0.18, -1.52, 1.45), 0.11, 0.09, segs=6)
+    bm_canvas.faces.new(list(reversed(rings[-1])))
+    bm_canvas.faces.new((rings[0][0], rings[0][-1], rings[-1][-1], rings[-1][0]))
+    # Dark interior doorway alcove + rolled cloth entry flaps tied back at front
+    add_box(bm_canvas, (0.0, -1.49, 0.72), (0.64, 0.08, 1.32))
+    add_tube(bm_canvas, [(-0.46, -1.55, 0.08), (-0.36, -1.56, 0.78), (-0.18, -1.55, 1.52)], [0.11, 0.095, 0.075], segs=8)
+    add_tube(bm_canvas, [(0.46, -1.55, 0.08), (0.36, -1.56, 0.78), (0.18, -1.55, 1.52)], [0.11, 0.095, 0.075], segs=8)
 
     def canvas_col(co, fn):
-        base = (0.80, 0.72, 0.56)
-        stripe = (0.58, 0.24, 0.18)
-        dirt = (0.44, 0.37, 0.28)
-        c = stripe if (co.z > 1.52 or abs(co.y) > 1.35 and co.z > 1.25) else base
-        if co.z < 0.35:
-            c = lerp3(dirt, c, clamp(co.z / 0.35))
+        if co.y < -1.43 and abs(co.x) < 0.34 and co.z < 1.38 and abs(co.y + 1.49) < 0.055:
+            return (0.14, 0.11, 0.09)  # shadowed tent interior opening
+        base = (0.85, 0.77, 0.62)
+        stripe = (0.60, 0.20, 0.16)
+        gold_trim = (0.84, 0.68, 0.30)
+        dirt = (0.44, 0.37, 0.27)
+        c = base
+        if co.z > 1.58:
+            c = stripe
+        elif 0.64 < co.z < 0.80 and abs(co.x) > 1.15:
+            c = stripe
+        elif 0.80 <= co.z <= 0.88 and abs(co.x) > 1.10:
+            c = gold_trim
+        elif abs(co.y) > 1.42 and co.z > 1.32:
+            c = stripe
+        # Subtle woven fold shadow modulation
+        fold = 0.94 + 0.08 * math.sin(co.y * 5.4 + abs(co.x) * 2.1)
+        c = (c[0] * fold, c[1] * fold, c[2] * fold)
+        if co.z < 0.34:
+            c = lerp3(dirt, c, clamp(co.z / 0.34))
         return c
 
-    attach_mesh(root, "TentCanvas", finalize_mesh(bm_canvas, "tent_canvas", mats["canvas"], canvas_col), "plaster")
+    attach_mesh(root, "TentCanvas", finalize_mesh(bm_canvas, "tent_canvas", mats["canvas"], canvas_col, smooth=True), "plaster")
     return root
 
 
@@ -965,90 +1032,172 @@ def build_supply_crates(mats):
 # 16 & 17. ROAMING WILDLIFE — SCULPTED RED DEER STAG & DOE (Images 1, 7, 10, 11)
 # ---------------------------------------------------------------------------
 def build_deer(mats, stag=True):
+    """Studio-sculpted smooth-shaded Red Deer Stag & Hind with organic musculature,
+    articulated neck/head pivot for live grazing without lifting hooves, glossy eye beads,
+    jointed legs, cloven hooves, and 10-point royal branching antlers."""
     key = "wildlife:deer" if stag else "wildlife:doe"
     root = make_root(key)
-    bm = bmesh.new()
     scale = 1.0 if stag else 0.88
 
-    # Sculpted organic body spine (rump -> barrel -> chest) facing -Y (Three.js +Z)
+    # 1. Sculpted organic torso, shoulder blades, haunches, tail & 4 articulated legs
+    bm_body = bmesh.new()
     torso_pts = [
-        (0.0, 0.66 * scale, 0.98 * scale),
-        (0.0, 0.42 * scale, 1.05 * scale),
-        (0.0, 0.02 * scale, 1.00 * scale),
-        (0.0, -0.38 * scale, 1.06 * scale),
-        (0.0, -0.60 * scale, 1.02 * scale),
+        (0.0, 0.72 * scale, 0.96 * scale),   # rump tail-base
+        (0.0, 0.54 * scale, 1.07 * scale),   # upper haunch
+        (0.0, 0.24 * scale, 1.04 * scale),   # loin taper
+        (0.0, -0.06 * scale, 1.02 * scale),  # ribcage barrel
+        (0.0, -0.36 * scale, 1.09 * scale),  # muscular withers/chest
+        (0.0, -0.56 * scale, 1.05 * scale),  # brisket front
+        (0.0, -0.66 * scale, 1.01 * scale),  # chest tip
     ]
-    torso_r = [0.16 * scale, 0.28 * scale, 0.27 * scale, 0.30 * scale, 0.18 * scale]
-    add_tube(bm, torso_pts, torso_r, segs=9)
+    torso_r = [
+        0.13 * scale,
+        0.27 * scale,
+        0.25 * scale,
+        0.27 * scale,
+        0.31 * scale,
+        0.23 * scale,
+        0.13 * scale,
+    ]
+    add_tube(bm_body, torso_pts, torso_r, segs=14)
 
-    # Slender curved neck -> sculpted head -> tapered muzzle
-    neck_pts = [
-        (0.0, -0.48 * scale, 1.08 * scale),
-        (0.0, -0.64 * scale, 1.36 * scale),
-        (0.0, -0.76 * scale, 1.62 * scale),
-    ]
-    add_tube(bm, neck_pts, [0.17 * scale, 0.13 * scale, 0.11 * scale], segs=8)
-    head_pts = [
-        (0.0, -0.68 * scale, 1.65 * scale),
-        (0.0, -0.84 * scale, 1.64 * scale),
-        (0.0, -1.04 * scale, 1.55 * scale),
-    ]
-    add_tube(bm, head_pts, [0.11 * scale, 0.125 * scale, 0.055 * scale], segs=8)
-
-    # Alert ears
+    # Sculpted shoulder & thigh musculature blends
     for sx in (-1.0, 1.0):
-        add_tapered_cylinder(bm, (sx * 0.08 * scale, -0.70 * scale, 1.72 * scale), (sx * 0.22 * scale, -0.66 * scale, 1.92 * scale), 0.045 * scale, 0.015 * scale, segs=5)
+        add_tube(bm_body, [
+            (sx * 0.15 * scale, -0.38 * scale, 1.08 * scale),
+            (sx * 0.17 * scale, -0.44 * scale, 0.86 * scale),
+        ], [0.145 * scale, 0.105 * scale], segs=10)
+        add_tube(bm_body, [
+            (sx * 0.15 * scale, 0.44 * scale, 1.06 * scale),
+            (sx * 0.17 * scale, 0.48 * scale, 0.82 * scale),
+        ], [0.165 * scale, 0.115 * scale], segs=10)
 
-    # Short white-tipped tail
-    add_tapered_cylinder(bm, (0.0, 0.68 * scale, 1.02 * scale), (0.0, 0.84 * scale, 0.88 * scale), 0.06 * scale, 0.025 * scale, segs=5)
+    # Sculpted bushy white-tipped tail
+    add_tube(bm_body, [
+        (0.0, 0.70 * scale, 1.02 * scale),
+        (0.0, 0.82 * scale, 0.96 * scale),
+        (0.0, 0.88 * scale, 0.84 * scale),
+    ], [0.068 * scale, 0.056 * scale, 0.022 * scale], segs=8)
 
-    # 4 graceful jointed tapered legs with dark hooves
+    # 4 graceful anatomically jointed legs (upper -> knee/hock -> cannon -> fetlock -> cloven hoof)
     legs = [
-        (-0.16, -0.44, -0.15, -0.46, -0.15, -0.48),  # front-left
-        (0.16, -0.44, 0.15, -0.42, 0.15, -0.40),     # front-right
-        (-0.16, 0.44, -0.16, 0.52, -0.15, 0.46),     # rear-left
-        (0.16, 0.44, 0.16, 0.50, 0.15, 0.48),        # rear-right
+        # (hipX, hipY, kneeX, kneeY, fetX, fetY, hoofX, hoofY)
+        (-0.16, -0.42, -0.155, -0.45, -0.15, -0.48, -0.15, -0.50),  # front-left
+        (0.16, -0.42, 0.155, -0.40, 0.15, -0.38, 0.15, -0.39),      # front-right
+        (-0.16, 0.46, -0.16, 0.56, -0.155, 0.47, -0.15, 0.45),      # rear-left (true hock angle!)
+        (0.16, 0.46, 0.16, 0.54, 0.155, 0.48, 0.15, 0.47),          # rear-right
     ]
-    for lx0, ly0, lxk, lyk, lxf, lyf in legs:
-        add_tube(bm, [
-            (lx0 * scale, ly0 * scale, 0.96 * scale),
-            (lxk * scale, lyk * scale, 0.50 * scale),
-            (lxf * scale, lyf * scale, 0.12 * scale),
-            (lxf * scale, lyf * scale, 0.0),
-        ], [0.105 * scale, 0.062 * scale, 0.045 * scale, 0.052 * scale], segs=6)
+    for lx0, ly0, lxk, lyk, lxf, lyf, lxh, lyh in legs:
+        add_tube(bm_body, [
+            (lx0 * scale, ly0 * scale, 0.94 * scale),
+            (lxk * scale, lyk * scale, 0.54 * scale),
+            (lxf * scale, lyf * scale, 0.18 * scale),
+            (lxh * scale, lyh * scale, 0.07 * scale),
+            (lxh * scale, lyh * scale, -0.02),
+        ], [0.108 * scale, 0.064 * scale, 0.044 * scale, 0.052 * scale, 0.056 * scale], segs=9)
 
-    # Branching royal antlers on Stag!
+    def body_col(co, fn):
+        if co.z < 0.10 * scale:
+            return (0.12, 0.10, 0.09)  # dark cloven hooves
+        if co.y > 0.58 * scale and co.z > 0.72 * scale:
+            return (0.90, 0.86, 0.77)  # bright pale deer rump & tail patch
+        if co.z < 0.86 * scale and abs(co.y) < 0.46 * scale and fn.z < -0.15:
+            return (0.80, 0.71, 0.58)  # warm cream underbelly
+        coat = (0.55, 0.32, 0.16) if stag else (0.64, 0.42, 0.24)
+        back_dark = (0.34, 0.19, 0.10)
+        dapple = math.sin(co.y * 19.0 + co.x * 16.0) * math.cos(co.z * 17.0 - co.y * 11.0)
+        c = lerp3(coat, back_dark, clamp((co.z - 0.92 * scale) / 0.36) * 0.58)
+        if not stag and dapple > 0.62 and co.z > 0.86 * scale and abs(co.y) < 0.48 * scale:
+            c = lerp3(c, (0.86, 0.78, 0.62), 0.38)  # subtle sunlit hind coat dapples
+        if stag and co.y < -0.34 * scale and co.z > 0.88 * scale:
+            c = lerp3(c, (0.32, 0.21, 0.14), 0.45)  # rich dark stag chest ruff
+        return c
+
+    attach_mesh(root, "DeerBody", finalize_mesh(bm_body, f"{key}_body", mats["wildlife"], body_col, smooth=True), "wildlife")
+
+    # 2. Separate Neck + Head + Ears + Eyes + Royal Antlers pivoted at shoulder base for smooth live grazing!
+    pivot = Vector((0.0, -0.46 * scale, 1.06 * scale))
+    head_pivot = bpy.data.objects.new(f"{key}_head_pivot", None)
+    head_pivot.location = pivot
+    head_pivot["deerHead"] = True
+    head_pivot.parent = root
+    bpy.context.scene.collection.objects.link(head_pivot)
+
+    bm_head = bmesh.new()
+    # Gracefully arched neck with stag mane crest
+    neck_pts = [
+        (0.0, 0.0, 0.0),
+        (0.0, -0.10 * scale, 0.20 * scale),
+        (0.0, -0.20 * scale, 0.42 * scale),
+        (0.0, -0.28 * scale, 0.58 * scale),
+    ]
+    neck_r = [
+        (0.20 if stag else 0.165) * scale,
+        (0.165 if stag else 0.132) * scale,
+        (0.135 if stag else 0.112) * scale,
+        0.11 * scale,
+    ]
+    add_tube(bm_head, neck_pts, neck_r, segs=12)
+
+    # Sculpted cranium, brow, cheek & tapered snout/muzzle
+    head_pts = [
+        (0.0, -0.21 * scale, 0.61 * scale),
+        (0.0, -0.34 * scale, 0.62 * scale),
+        (0.0, -0.47 * scale, 0.57 * scale),
+        (0.0, -0.60 * scale, 0.51 * scale),
+    ]
+    add_tube(bm_head, head_pts, [0.112 * scale, 0.132 * scale, 0.088 * scale, 0.048 * scale], segs=12)
+
+    # Glossy dark eye beads on sides of brow
+    for sx in (-1.0, 1.0):
+        add_sculpted_rock(bm_head, (sx * 0.095 * scale, -0.36 * scale, 0.64 * scale), (0.026 * scale, 0.028 * scale, 0.026 * scale), seed=19, subdiv=1)
+
+    # Alert sculpted leaf-shaped ears angled outward & slightly forward
+    for sx in (-1.0, 1.0):
+        add_tube(bm_head, [
+            (sx * 0.075 * scale, -0.24 * scale, 0.68 * scale),
+            (sx * 0.16 * scale, -0.21 * scale, 0.80 * scale),
+            (sx * 0.23 * scale, -0.19 * scale, 0.90 * scale),
+        ], [0.046 * scale, 0.042 * scale, 0.012 * scale], segs=7)
+
+    # Majestic curved 10-point royal crown antlers on Stag!
     if stag:
         for sx in (-1.0, 1.0):
-            # Main sweeping antler beam
-            add_tube(bm, [
-                (sx * 0.06, -0.74, 1.74),
-                (sx * 0.18, -0.68, 1.98),
-                (sx * 0.34, -0.58, 2.22),
-                (sx * 0.38, -0.52, 2.40),
-            ], [0.028, 0.024, 0.018, 0.008], segs=5)
-            # Brow tine & royal crown tine
-            add_tapered_cylinder(bm, (sx * 0.16, -0.70, 1.94), (sx * 0.24, -0.88, 2.10), 0.018, 0.006, segs=5)
-            add_tapered_cylinder(bm, (sx * 0.28, -0.62, 2.12), (sx * 0.48, -0.66, 2.30), 0.016, 0.006, segs=5)
-            add_tapered_cylinder(bm, (sx * 0.34, -0.58, 2.22), (sx * 0.24, -0.46, 2.42), 0.015, 0.006, segs=5)
+            add_tube(bm_head, [
+                (sx * 0.055, -0.27, 0.70),
+                (sx * 0.17, -0.22, 0.94),
+                (sx * 0.34, -0.12, 1.18),
+                (sx * 0.42, -0.04, 1.36),
+                (sx * 0.36, 0.02, 1.48),
+            ], [0.032, 0.026, 0.022, 0.015, 0.006], segs=8)
+            # Brow tine (forward sweep)
+            add_tube(bm_head, [(sx * 0.14, -0.24, 0.88), (sx * 0.21, -0.38, 0.98), (sx * 0.24, -0.48, 1.10)], [0.020, 0.014, 0.005], segs=6)
+            # Bez tine
+            add_tube(bm_head, [(sx * 0.24, -0.18, 1.04), (sx * 0.38, -0.28, 1.18)], [0.018, 0.005], segs=6)
+            # Trez & royal crown fork tines
+            add_tube(bm_head, [(sx * 0.33, -0.12, 1.18), (sx * 0.52, -0.16, 1.34)], [0.017, 0.005], segs=6)
+            add_tube(bm_head, [(sx * 0.39, -0.06, 1.30), (sx * 0.25, 0.02, 1.46)], [0.015, 0.005], segs=6)
 
-    def deer_col(co, fn):
-        if co.z > 1.78 * scale and abs(co.x) > 0.04 and co.y > -0.95:
-            # Bone-ivory antlers (or dark ear tips for doe)
-            return (0.78, 0.72, 0.60) if stag else (0.44, 0.28, 0.17)
-        if co.z < 0.11 * scale:
-            return (0.14, 0.12, 0.11)  # dark hooves
-        if co.y > 0.56 * scale and co.z > 0.76 * scale:
-            return (0.88, 0.84, 0.76)  # pale rump & tail patch
-        if co.z < 0.84 * scale and abs(co.y) < 0.42 * scale and fn.z < -0.2:
-            return (0.76, 0.67, 0.54)  # cream underbelly
-        if co.y < -0.96 * scale:
-            return (0.20, 0.15, 0.12)  # dark nose/muzzle
-        coat = (0.56, 0.34, 0.18) if stag else (0.62, 0.41, 0.24)
-        back_dark = (0.38, 0.22, 0.11)
-        return lerp3(coat, back_dark, clamp((co.z - 0.95 * scale) / 0.55) * 0.55)
+    def head_col(co, fn):
+        if stag and co.z > 0.71 and (abs(co.x) > 0.04 or co.z > 0.92):
+            # Rich weathered antler beams fading to polished bone-ivory tips
+            tip = clamp((co.z - 0.74) / 0.68)
+            return lerp3((0.52, 0.44, 0.34), (0.90, 0.86, 0.74), tip)
+        if abs(co.x) > 0.078 * scale and -0.40 * scale < co.y < -0.32 * scale and 0.60 * scale < co.z < 0.68 * scale:
+            return (0.06, 0.05, 0.05)  # glossy dark eyes
+        if co.y < -0.54 * scale:
+            return (0.14, 0.11, 0.09)  # dark wet muzzle/nose
+        if co.z > 0.72 * scale and not stag:
+            return (0.72, 0.56, 0.40) if fn.y < -0.2 else (0.44, 0.28, 0.17)  # warm inner ear pinna
+        coat = (0.50, 0.30, 0.16) if stag else (0.64, 0.42, 0.24)
+        throat = (0.82, 0.74, 0.62)
+        if fn.y < -0.25 and co.z < 0.52 * scale:
+            return lerp3(coat, throat, 0.55)
+        if stag and co.z < 0.34 * scale:
+            return lerp3(coat, (0.30, 0.19, 0.12), 0.55)  # stag winter mane
+        return coat
 
-    attach_mesh(root, "DeerBody", finalize_mesh(bm, f"{key}_body", mats["wildlife"], deer_col), "wildlife")
+    attach_mesh(head_pivot, "DeerHead", finalize_mesh(bm_head, f"{key}_head", mats["wildlife"], head_col, smooth=True), "wildlife")
     return root
 
 

@@ -1,7 +1,7 @@
 // Recorded speech and sound effects. Procedural effects cover missing samples,
 // and unit orders still have their UI response while speech is loading.
 import {createSampleBank,UI_SAMPLE_CUES,FOLEY_SAMPLE_CUES,AMBIENCE_SAMPLE_CUES,GRUNT_SAMPLE_CUES,MUSIC_STEM_CUES,COMMS_SAMPLE_CUES} from './sample-bank.js';
-import {HORN_COOLDOWN,VOICE_COOLDOWN,isHumanVoiceUnit,unitVoiceArchetype} from './voice-system.js';
+import {HORN_COOLDOWN,VOICE_COOLDOWN,FACTION_VOICE_SIGNATURE,isHumanVoiceUnit,unitVoiceArchetype} from './voice-system.js';
 
 const HORN_FUNDAMENTAL=174.61;
 const BIOME_AMBIENCE={
@@ -184,7 +184,7 @@ export function installSampledAudio(AudioEngine,options={}){
     return true;
   };
 
-  p.voice=function(kind='order',unit=null,_faction='alder',pan=0){
+  p.voice=function(kind='order',unit=null,faction='alder',pan=0){
     if(!isHumanVoiceUnit(unit)||this.context?.state!=='running'||this.settings.volume<=0||this.commsSpeaking||this.activeCommsSource)return false;
     if(this.settings.unitVoices===false||(this.settings.voiceVolume??1)<=0)return false;
     const now=this.context.currentTime;
@@ -194,6 +194,18 @@ export function installSampledAudio(AudioEngine,options={}){
       onEnded:voice=>{if(this.activeUnitVoice===voice)this.activeUnitVoice=null;},
     });
     if(!handle)return false;
+    // Layer a subtle, faction-and-archetype-distinct equipment/acoustic accent alongside the
+    // dry human voice so Alder, Sunward, Raven, Ironhold, and Jade armies feel unmistakably distinct.
+    const archetype=unitVoiceArchetype(unit);
+    const sig=FACTION_VOICE_SIGNATURE[faction]||FACTION_VOICE_SIGNATURE.alder;
+    const accentCue=archetype==='cavalry'?'unit-cavalry'
+      :archetype==='archer'?'unit-archer'
+      :archetype==='healer'?'unit-healer'
+      :archetype==='worker'?null
+      :sig.accentCue;
+    if(accentCue&&this.sfxBus&&this.sampleBank?.has(accentCue)){
+      playCue(this,accentCue,{gain:sig.gain,rate:sig.accentRate,pan,bus:this.sfxBus,reverb:true});
+    }
     fadeSpeech(this,this.activeGrunt);
     this.activeGrunt=null;
     this.activeUnitVoice=handle;
@@ -327,7 +339,7 @@ export function installSampledAudio(AudioEngine,options={}){
     return play.call(this,name,...rest);
   };
 
-  p.warHorn=function(fundamental=HORN_FUNDAMENTAL){
+  p.warHorn=function(fundamental=HORN_FUNDAMENTAL,faction=null){
     const channel=typeof fundamental==='string'?fundamental:'royal';
     const cueName=channel==='enemy'&&this.sampleBank?.has('horn-enemy')?'horn-enemy'
       :channel==='ally'&&this.sampleBank?.has('horn-ally')?'horn-ally'
@@ -340,7 +352,8 @@ export function installSampledAudio(AudioEngine,options={}){
       if(now-last>=cd){
         if(channel==='royal')this.lastHornAt=now;
         this.lastHornByChannel[channel]=now;
-        const rate=typeof fundamental==='number'?fundamental/HORN_FUNDAMENTAL:1.0;
+        const facRate=faction&&FACTION_VOICE_SIGNATURE[faction]?.hornRate?FACTION_VOICE_SIGNATURE[faction].hornRate:1.0;
+        const rate=typeof fundamental==='number'?fundamental/HORN_FUNDAMENTAL:facRate;
         const gain=cueName==='horn-enemy'?.36:cueName==='horn-ally'?.34:.28;
         if(playCue(this,cueName,{gain,rate,bus:this.voiceBus||this.master,reverb:true})){
           this.duckMusic?.(1.8,.58);
@@ -348,7 +361,7 @@ export function installSampledAudio(AudioEngine,options={}){
         }
       }else return false;
     }
-    return warHorn.call(this,fundamental);
+    return warHorn.call(this,fundamental,faction);
   };
 
   p.weather=function(state,active=true){

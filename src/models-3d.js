@@ -397,10 +397,12 @@ export function resourceModel(view,e){
     const key=e.wildlife==='doe'?'wildlife:doe':'wildlife:deer';
     const deer=cloneEpicProp(key);
     if(deer){
+      let deerHead=null;
       deer.traverse(part=>{
+        if(part.userData?.deerHead)deerHead=part;
         if(!part.isMesh)return;
         const mat=view.materials.wildlife??=(()=>{
-          const m=standardMaterial({color:0xffffff,roughness:.84});
+          const m=standardMaterial({color:0xffffff,roughness:.82});
           m.vertexColors=true;
           return m;
         })();
@@ -408,6 +410,7 @@ export function resourceModel(view,e){
         part.castShadow=true;part.receiveShadow=true;
       });
       deer.scale.setScalar(1.18);
+      if(deerHead)deer.userData.deerHead=deerHead;
       deer.userData.model3d={kind:'resource',type:'food',wildlife:e.wildlife,authored:true};
       return deer;
     }
