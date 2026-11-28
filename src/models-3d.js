@@ -5,7 +5,8 @@ import {authoredUnit,authoredBuilding,authoredResource,authoredTree,sizeMasonryG
 import {wallTier} from './fortified-walls.js';
 import {isWallCorner} from './walls.js';
 import {dockWaterAngle} from './naval-spacing.js';
-import {isSnowBiome,isJungleBiome} from './terrain-biomes.js';
+import {isSnowBiome,isJungleBiome,isVolcanicBiome} from './terrain-biomes.js';
+import {biomeVolcanicTreeModel} from './biome-art.js';
 import {cloneEpicProp,epicPropRoot} from './epic-props-art.js';
 import {shadeBattlefieldFog} from './fog-surface.js';
 
@@ -456,6 +457,13 @@ export function treeModel(view,map,variant=0,far=false){
       });
       jungle.userData.model3d={kind:'resource',type:'wood',biome:'jungle',authored:true};
       return jungle;
+    }
+  }
+  if(isVolcanicBiome(map)){
+    const volcanic=biomeVolcanicTreeModel(view,variant,far);
+    if(volcanic){
+      volcanic.userData.model3d={kind:'resource',type:'wood',biome:'volcanic',authored:true};
+      return volcanic;
     }
   }
   const authored=authoredTree(view,map,variant,far);if(authored)return authored;

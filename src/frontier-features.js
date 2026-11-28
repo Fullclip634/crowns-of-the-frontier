@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {standardMaterial} from './render-runtime.js';
 import {seededRandom} from './data.js';
 import {waterChannels,waterFords} from './map-water.js';
-import {bridgeSpans,spanZ} from './bridge-layout.js';
+import {bridgeSpans,bridgeFootprint,spanZ} from './bridge-layout.js';
 import {isSnowBiome,isJungleBiome,hasWaterfallBiome} from './terrain-biomes.js';
 import {shadeBattlefieldFog} from './fog-surface.js';
 import {cloneEpicProp,epicPropRoot} from './epic-props-art.js';
@@ -168,7 +168,16 @@ export function buildFrontierFeatures(view){
       wf.position.set(wfX,0.02,wfZ);
       wf.scale.set(scale,scale*(tiered?1.12:1.08),scale);
       wf.rotation.y=0; // water pours +Z downstream!
-      bindPropMaterials(view,wf,{waterSheet:sheetMat});
+      const wfExtra={waterSheet:sheetMat};
+      if(isSnowBiome(map)){
+        const snowRockBase=view.materials.rock||view.materials.stone;
+        const snowRock=snowRockBase?snowRockBase.clone():standardMaterial({color:0xffffff,roughness:.88});
+        snowRock.color.setHex(0xb8cfe0);
+        snowRock.vertexColors=true;
+        shadeBattlefieldFog(snowRock,view);
+        wfExtra.rock=snowRock;
+      }
+      bindPropMaterials(view,wf,wfExtra);
       group.add(wf);
       state.waterfalls.push(wf);
 
@@ -214,21 +223,30 @@ export function buildFrontierFeatures(view){
         }
       }
     }
-    // Line shallow ford flanks with stepping boulders so players spot walkable fords immediately!
+    // Frame shallow river fords with organic staggered stepping boulders along banks + natural riffle stones
     for(const ford of fords){
       const ch=channels.find(c=>c.center===ford.center);
       const mid=ch?ch.center+Math.sin(ford.z*ch.frequency)*ch.bend:ford.center;
-      for(const sideZ of [-ford.halfWidth-1.1,ford.halfWidth+1.1]){
-        for(const offX of [-ch.width*.65,0,ch.width*.65]){
-          const rock=cloneEpicProp('rapid:rock');
-          if(!rock)continue;
-          rock.position.set(mid+offX,0.03,ford.z+sideZ);
-          rock.rotation.y=rng()*Math.PI*2;
-          rock.scale.set(.58,.50,.58);
-          bindPropMaterials(view,rock);
-          group.add(rock);
-          state.props.push(rock);
-        }
+      const halfW=ch?ch.width:7;
+      const flankSpots=[
+        {dx:-halfW*.84,dz:-ford.halfWidth-.9,s:.64},
+        {dx:halfW*.86,dz:-ford.halfWidth-1.2,s:.58},
+        {dx:-halfW*.88,dz:ford.halfWidth+1.1,s:.60},
+        {dx:halfW*.82,dz:ford.halfWidth+.8,s:.66},
+        {dx:-halfW*.26,dz:-ford.halfWidth-1.6,s:.44},
+        {dx:halfW*.30,dz:ford.halfWidth+1.5,s:.42},
+      ];
+      for(const spot of flankSpots){
+        const rock=cloneEpicProp('rapid:rock');
+        if(!rock)continue;
+        const jx=(rng()-.5)*1.2,jz=(rng()-.5)*.9;
+        rock.position.set(mid+spot.dx+jx,0.01,ford.z+spot.dz+jz);
+        rock.rotation.y=rng()*Math.PI*2;
+        const sc=spot.s*(.88+rng()*.24);
+        rock.scale.set(sc,sc*.78,sc*(.88+rng()*.24));
+        bindPropMaterials(view,rock);
+        group.add(rock);
+        state.props.push(rock);
       }
     }
   }
@@ -286,20 +304,42 @@ export function buildFrontierFeatures(view){
   // 5. LIVING BATTLEFIELD PROPS — CAMPFIRES, BURNING CHOKEPOINTS, STAKES, TENTS & SUPPLY CRATES!
   // Authoritative props can be placed explicitly by scenarios (`sim.battlefieldProps`) AND
   // automatically around contested bridges, camps, and military outposts!
+  const isFlatDrySite=(px,pz,minBankClear=2.8,maxSlope=.22)=>{
+    if(Math.abs(px)>half-4||Math.abs(pz)>half-4||sim.isWater(px,pz))return false;
+    if(bridgeFootprint(map,px,pz,3.0))return false;
+    for(const ch of channels){
+      const mid=ch.center+Math.sin(pz*ch.frequency)*ch.bend;
+      if(Math.abs(px-mid)<ch.width+minBankClear)return false;
+    }
+    const y=land.surfaceHeightAt(px,pz);
+    if(y<.34)return false;
+    const dx=(land.surfaceHeightAt(px+1.2,pz)-land.surfaceHeightAt(px-1.2,pz))/2.4;
+    const dz=(land.surfaceHeightAt(px,pz+1.2)-land.surfaceHeightAt(px,pz-1.2))/2.4;
+    return Math.hypot(dx,dz)<=maxSlope;
+  };
+  const findBridgeApproachSpot=(baseX,pz,dirX,minBankClear=3.2)=>{
+    for(let step=0;step<=5;step++){
+      const px=baseX+dirX*(step*1.2);
+      if(isFlatDrySite(px,pz,minBankClear,.20))return {x:px,z:pz};
+    }
+    return null;
+  };
   const propSpecs=[...(sim.battlefieldProps||[])];
   const autoBridgeBattle=hasWaterfallBiome(map)||map==='threecrowns';
   if(autoBridgeBattle){
     for(const span of bridgeSpans(map)){
       const cz=spanZ(span);
-      // Defensive stakes flanking bridgeheads + smoldering contested braziers/barricades (Images 4, 6, 7, 10!)
+      // Defensive stakes & braziers placed strictly on flat dry bank shoulders clear of bridge parapets & steep banks!
       for(const side of [-1,1]){
-        const bx=span.center+side*(span.halfLength+4.5);
-        for(const dz of [-7.2,7.2]){
-          if(!sim.isWater(bx,cz+dz))propSpecs.push({kind:'stakes',x:bx,z:cz+dz,rot:side>0?Math.PI*.5:-Math.PI*.5});
+        const bx=span.center+side*(span.halfLength+5.4);
+        for(const dz of [-7.4,7.4]){
+          const spot=findBridgeApproachSpot(bx,cz+dz,side,3.6);
+          if(spot)propSpecs.push({kind:'stakes',x:spot.x,z:spot.z,rot:side>0?Math.PI*.5:-Math.PI*.5});
         }
         if(!low){
-          const fx=span.center+side*(span.halfLength+3.2),fz=cz+(side>0?-5.4:5.4);
-          if(!sim.isWater(fx,fz))propSpecs.push({kind:'brazier',x:fx,z:fz,burning:true});
+          const fx=span.center+side*(span.halfLength+4.8),fz=cz+(side>0?-5.8:5.8);
+          const spot=findBridgeApproachSpot(fx,fz,side,3.4);
+          if(spot)propSpecs.push({kind:'brazier',x:spot.x,z:spot.z,burning:true});
         }
       }
     }
@@ -314,7 +354,7 @@ export function buildFrontierFeatures(view){
       seenCampfire.add(key);
       const ang=(b.owner*1.7+b.id*.9)%(Math.PI*2);
       const px=b.x+Math.cos(ang)*(b.r+3.0),pz=b.z+Math.sin(ang)*(b.r+3.0);
-      if(Math.abs(px)<half-6&&Math.abs(pz)<half-6&&!sim.isWater(px,pz)&&!sim.entities.some(e=>e.hp>0&&e.kind==='building'&&Math.hypot(e.x-px,e.z-pz)<e.r+2.2)){
+      if(Math.abs(px)<half-6&&Math.abs(pz)<half-6&&!sim.isWater(px,pz)&&!bridgeFootprint(map,px,pz,2.5)&&!sim.entities.some(e=>e.hp>0&&e.kind==='building'&&Math.hypot(e.x-px,e.z-pz)<e.r+2.2)){
         propSpecs.push({kind:b.type==='camp'?'crates':'campfire',x:px,z:pz,rot:ang});
       }
     }
@@ -322,13 +362,15 @@ export function buildFrontierFeatures(view){
 
   for(const spec of propSpecs){
     if(Math.abs(spec.x)>half-3||Math.abs(spec.z)>half-3||sim.isWater(spec.x,spec.z))continue;
+    if((spec.kind==='stakes'||spec.kind==='brazier')&&!isFlatDrySite(spec.x,spec.z,2.8,.25))continue;
     const y=land.surfaceHeightAt(spec.x,spec.z);
     const keyMap={stakes:'prop:stakes',campfire:'prop:campfire',brazier:'prop:campfire',tent:'prop:tent',crates:'prop:crates',temple:'temple:jungle',ruin:'temple:ruin'};
     const assetKey=keyMap[spec.kind];
     if(assetKey&&epicPropRoot(assetKey)){
       const obj=cloneEpicProp(assetKey);
       if(obj){
-        obj.position.set(spec.x,y-.03,spec.z);
+        const sink=(spec.kind==='stakes'||spec.kind==='tent'||spec.kind==='crates')?.09:.04;
+        obj.position.set(spec.x,y-sink,spec.z);
         obj.rotation.y=spec.rot||0;
         const sc=spec.scale||1;
         obj.scale.setScalar(sc);

@@ -59,7 +59,7 @@ export function applyTerrainShading(material,land,quality,surfaces,dimensions,at
   material.normalMap=normal||null;material.roughnessMap=null;
   const biome=terrainBiome(land.map),snow=isSnowBiome(land.map),arid=isAridBiome(land.map),volcanic=Boolean(biome.ash),rocky=isRockyBiome(land.map);
   const shore=!snow&&!volcanic&&((land.channels?.()?.length||0)>0||land.map==='coast'||land.map==='archipelago');
-  const amount=snow?.74:arid?.88:rocky?.92:.86;
+  const amount=snow?.82:arid?.90:rocky?.92:.88;
   for(const texture of material.frontierOwnedTextures||[])texture.dispose();
   const roads=roadMask(land,quality);material.frontierOwnedTextures=[roads];
   const atm=atmosphere||createAtmosphereUniforms();
@@ -70,9 +70,9 @@ export function applyTerrainShading(material,land,quality,surfaces,dimensions,at
     grassNormal:{value:normal||null},soilNormal:{value:normal?(soil.normal||grass.normal):null},rockNormal:{value:normal?(rock.normal||grass.normal):null},
     grassArm:{value:quality==='high'?grass.arm||null:null},soilArm:{value:quality==='high'?soil.arm||grass.arm||null:null},rockArm:{value:quality==='high'?rock.arm||grass.arm||null:null},
     scale:{value:new THREE.Vector3(land.renderSize/(dimensions.grass||2),land.renderSize/(dimensions.soil||1.3),land.renderSize/(dimensions.rock||90))},
-    amount:{value:amount},tint:{value:new THREE.Color(snow?0xf3f7fa:arid?0xf0e4ca:rocky?0xe2e4dc:0xe4e9dc)},grassTint:{value:new THREE.Color(biome.grassTint)},
-    soilTint:{value:new THREE.Color(snow?0xd2dcd8:volcanic?0x665a52:arid?0xcfa972:shore?0xd4c298:0xc2b69c)},
-    macroReference:{value:new THREE.Color(biome.ground[0])},macroStrength:{value:snow?.52:1},
+    amount:{value:amount},tint:{value:new THREE.Color(snow?0xf8fbff:volcanic?0xc8ced8:arid?0xf6e6c8:rocky?0xe5e7df:0xe8edd8)},grassTint:{value:new THREE.Color(biome.grassTint)},
+    soilTint:{value:new THREE.Color(snow?0xdbe6ec:volcanic?0x3a3b42:arid?0xd6ae72:shore?0xdecb9c:0xc6b89a)},
+    macroReference:{value:new THREE.Color(biome.ground[0])},macroStrength:{value:snow?.38:1},
     cliffTint:{value:new THREE.Color(biome.cliff||0x86847c)},
     plazaTint:{value:new THREE.Color(biome.plaza||0x9d998c)},
     biomeFlags:{value:new THREE.Vector4(snow?1:0,arid&&!volcanic?1:0,volcanic?1:0,shore?1:0)},
@@ -91,34 +91,41 @@ export function applyTerrainShading(material,land,quality,surfaces,dimensions,at
     ? 'float terrainBeach = smoothstep(0.06, 0.76, roadSample.g + edgeNoise * 0.55 * roadSample.g) * (1.0 - smoothstep(0.32, 0.80, terrainBlend.z)) * (1.0 - terrainRoad * 0.85);'
     : 'float terrainBeach = 0.0;';
   const grassGlsl=snow ? `
-      // Real CC0 snow_02 albedo with cool wind-drifted troughs and sunlit alpine crests.
-      float driftWave = sin(vTerrainWorldPos.x * 0.36 - vTerrainWorldPos.z * 0.18 + sin(vTerrainWorldPos.z * 0.13) * 1.4);
-      float snowSparkle = sin(vTerrainWorldPos.x * 5.1 + vTerrainWorldPos.z * 4.3) * cos(vTerrainWorldPos.z * 4.7 - vTerrainWorldPos.x * 3.8);
-      vec3 snowTint = mix(vec3(0.84, 0.91, 0.98), vec3(1.03, 1.04, 1.06), smoothstep(-0.65, 0.65, driftWave));
-      vec3 lushGrass = grassSample * snowTint * (0.97 + 0.04 * snowSparkle) * mix(vec3(1.0), terrainMacro, 0.65);`
+      // Real CC0 snow_02 albedo with cool glacial wind-drifted troughs and bright sunlit alpine crests.
+      float driftWave = sin(vTerrainWorldPos.x * 0.34 - vTerrainWorldPos.z * 0.17 + sin(vTerrainWorldPos.z * 0.12) * 1.5);
+      float snowSparkle = sin(vTerrainWorldPos.x * 5.6 + vTerrainWorldPos.z * 4.8) * cos(vTerrainWorldPos.z * 5.2 - vTerrainWorldPos.x * 4.3);
+      vec3 snowTint = mix(vec3(0.84, 0.93, 1.04), vec3(1.13, 1.15, 1.18), smoothstep(-0.60, 0.60, driftWave));
+      vec3 lushGrass = grassSample * snowTint * (0.98 + 0.055 * snowSparkle) * mix(vec3(1.0), terrainMacro, 0.45);`
     : desert ? `
-      // Real CC0 sand_01 albedo with wind-carved dune warmth and dry desert grit.
-      float sandRipple = sin(vTerrainWorldPos.x * 2.8 + vTerrainWorldPos.z * 1.15 + sin(vTerrainWorldPos.z * 0.45) * 1.6);
-      vec3 duneShade = mix(vec3(0.92, 0.80, 0.62), vec3(1.10, 0.99, 0.80), smoothstep(-0.7, 0.7, sandRipple));
-      vec3 lushGrass = grassSample * mix(vec3(1.0), frontierTerraingrassTint * 1.18, 0.48) * duneShade * terrainMacro;`
+      // Real CC0 sand_01 albedo with wind-carved dune ridges and warm dry ochre grit.
+      float sandRipple = sin(vTerrainWorldPos.x * 2.9 + vTerrainWorldPos.z * 1.2 + sin(vTerrainWorldPos.z * 0.42) * 1.7);
+      float duneCrest = sin(vTerrainWorldPos.x * 0.16 - vTerrainWorldPos.z * 0.11 + sin(vTerrainWorldPos.z * 0.08) * 1.4);
+      vec3 duneShade = mix(vec3(0.88, 0.74, 0.54), vec3(1.14, 1.02, 0.80), smoothstep(-0.68, 0.68, sandRipple * 0.68 + duneCrest * 0.42));
+      vec3 lushGrass = grassSample * mix(vec3(1.0), frontierTerraingrassTint * 1.20, 0.52) * duneShade * terrainMacro;`
     : volcanic ? `
-      // Real CC0 dark rock_face_03 basalt crust with organic ash & fissure soot.
-      float ashDrift = sin(vTerrainWorldPos.x * 0.52 - vTerrainWorldPos.z * 0.39 + sin(vTerrainWorldPos.z * 0.25) * 1.5);
-      vec3 lushGrass = mix(grassSample, soilSample * 0.85, 0.30) * frontierTerraingrassTint * mix(vec3(0.76, 0.72, 0.70), vec3(1.06, 0.99, 0.94), smoothstep(-0.55, 0.55, ashDrift)) * terrainMacro;`
+      // Real CC0 charred rock_face_03 dark obsidian basalt crust with cool volcanic ash & soot.
+      float ashDrift = sin(vTerrainWorldPos.x * 0.48 - vTerrainWorldPos.z * 0.36 + sin(vTerrainWorldPos.z * 0.22) * 1.6);
+      float basaltGrit = sin(vTerrainWorldPos.x * 4.8 + vTerrainWorldPos.z * 3.9) * cos(vTerrainWorldPos.z * 4.3 - vTerrainWorldPos.x * 5.1);
+      vec3 basaltMono = mix(vec3(dot(grassSample, vec3(0.3, 0.59, 0.11))), grassSample, 0.38);
+      vec3 lushGrass = mix(basaltMono, soilSample * 0.58, 0.14) * frontierTerraingrassTint * mix(vec3(0.46, 0.48, 0.53), vec3(0.84, 0.82, 0.86), smoothstep(-0.52, 0.52, ashDrift)) * (0.94 + 0.08 * basaltGrit) * terrainMacro;`
     : `
-      float cloverDapple = sin(vTerrainWorldPos.x * 0.42 + vTerrainWorldPos.z * 0.36) * cos(vTerrainWorldPos.x * 0.29 - vTerrainWorldPos.z * 0.48);
-      float tuftGrain = sin(vTerrainWorldPos.x * 2.8 + cos(vTerrainWorldPos.z * 2.1)) * cos(vTerrainWorldPos.z * 2.6 - sin(vTerrainWorldPos.x * 1.9));
-      vec3 lushGrass = grassSample * frontierTerraingrassTint * terrainMacro * mix(vec3(0.88, 0.94, 0.84), vec3(1.08, 1.12, 0.94), smoothstep(-0.42, 0.48, cloverDapple)) * (0.96 + 0.09 * tuftGrain);`;
+      float cloverDapple = sin(vTerrainWorldPos.x * 0.38 + vTerrainWorldPos.z * 0.31) * cos(vTerrainWorldPos.x * 0.27 - vTerrainWorldPos.z * 0.44);
+      float gladeTone = sin(vTerrainWorldPos.x * 0.11 - vTerrainWorldPos.z * 0.14 + sin(vTerrainWorldPos.x * 0.06) * 1.6);
+      float tuftGrain = sin(vTerrainWorldPos.x * 3.1 + cos(vTerrainWorldPos.z * 2.4)) * cos(vTerrainWorldPos.z * 2.9 - sin(vTerrainWorldPos.x * 2.2));
+      float fineGrain = sin(vTerrainWorldPos.x * 7.6 - vTerrainWorldPos.z * 6.8) * cos(vTerrainWorldPos.z * 7.1 + vTerrainWorldPos.x * 5.9);
+      vec3 meadowPalette = mix(vec3(0.82, 0.92, 0.80), vec3(1.10, 1.14, 0.88), smoothstep(-0.48, 0.52, cloverDapple * 0.72 + gladeTone * 0.34));
+      vec3 lushGrass = grassSample * frontierTerraingrassTint * terrainMacro * meadowPalette * (0.95 + 0.10 * tuftGrain + 0.045 * fineGrain);`;
   const rockGlsl=volcanic ? `
       float crevice = frontierVolcanicFissure(vTerrainWorldPos);
       float ledgeDust = smoothstep(0.66, 0.91, vTerrainNormalY);
-      vec3 rawRock = rockSample * frontierTerraincliffTint * strata * (1.0 - crevice * 0.42);
-      // Dark charred volcanic basalt with molten fissures concentrated on rocky slopes & ravines.
-      rawRock *= vec3(0.74, 0.72, 0.74);
-      float slopeCrag = 1.0 - smoothstep(0.76, 0.96, vTerrainNormalY);
-      float emberMask = smoothstep(0.28, 0.86, crevice) * smoothstep(0.32, 0.78, terrainBlend.z) * (0.22 + 0.78 * slopeCrag);
-      float coreHot = smoothstep(0.62, 0.95, crevice) * emberMask;
-      rawRock += (vec3(1.65, 0.34, 0.04) * emberMask * 0.78 + vec3(2.1, 1.05, 0.30) * coreHot * 0.75);`
+      vec3 obsidianRock = mix(vec3(dot(rockSample, vec3(0.3, 0.59, 0.11))), rockSample, 0.35);
+      vec3 rawRock = obsidianRock * frontierTerraincliffTint * strata * (1.0 - crevice * 0.48);
+      // Deep obsidian-slate basalt with localized molten magma veins concentrated strictly along rocky slopes & volcanic fissures.
+      rawRock *= vec3(0.56, 0.58, 0.64);
+      float slopeCrag = 1.0 - smoothstep(0.80, 0.96, vTerrainNormalY);
+      float emberMask = smoothstep(0.36, 0.88, crevice) * smoothstep(0.46, 0.84, terrainBlend.z) * (0.06 + 0.94 * slopeCrag);
+      float coreHot = smoothstep(0.64, 0.95, crevice) * emberMask;
+      rawRock += (vec3(1.85, 0.36, 0.04) * emberMask * 0.82 + vec3(2.30, 1.18, 0.30) * coreHot * 0.80);`
     : `
       float creviceA = smoothstep(0.34, 0.88, abs(sin(vTerrainWorldPos.x * 1.65 - vTerrainWorldPos.y * 2.8) * cos(vTerrainWorldPos.z * 1.65 + vTerrainWorldPos.y * 2.5)));
       float vertFissure = 1.0 - smoothstep(0.05, 0.34, abs(sin(vTerrainWorldPos.x * 1.15 + vTerrainWorldPos.z * 0.95 + sin(vTerrainWorldPos.y * 1.2) * 0.45)));
@@ -144,16 +151,16 @@ export function applyTerrainShading(material,land,quality,surfaces,dimensions,at
         soilSample = mix(textureGrad(frontierTerrainsoil, soilUv, soilDx, soilDy).rgb, textureGrad(frontierTerrainsoil, antiTileRot * (soilUv * 0.19) + vec2(0.31, 0.17), antiTileRot * (soilDx * 0.19), antiTileRot * (soilDy * 0.19)).rgb, 0.44);
       }`;
   const terrainSampleGlsl=lowDetail ? `
-      vec3 grassSample = clamp((texture2D(frontierTerraingrass, grassUv * 0.48).rgb - 0.5) * 1.28 + 0.5, 0.05, 1.35);
+      vec3 grassSample = clamp((texture2D(frontierTerraingrass, grassUv * 0.52).rgb - 0.5) * 1.40 + 0.5, 0.05, 1.40);
       vec3 soilSample = texture2D(frontierTerrainsoil, soilUv * 0.55).rgb;
       vec3 rockSample = texture2D(frontierTerrainrock, rockUv * 5.5).rgb;`
     : `
       const mat2 antiTileRot = mat2(0.836, -0.548, 0.548, 0.836);
-      vec3 grassMicro = texture2D(frontierTerraingrass, grassUv).rgb;
-      vec3 grassMeso = texture2D(frontierTerraingrass, antiTileRot * (grassUv * 0.17) + vec2(0.19, 0.43)).rgb;
-      vec3 grassMacro = texture2D(frontierTerraingrass, grassUv * 0.048 + vec2(0.61, 0.27)).rgb;
-      vec3 grassSample = mix(mix(grassMicro, grassMeso, 0.46), grassMacro, 0.28);
-      grassSample = clamp((grassSample - 0.5) * 1.28 + 0.5, 0.05, 1.35);
+      vec3 grassMicro = texture2D(frontierTerraingrass, grassUv * 1.18).rgb;
+      vec3 grassMeso = texture2D(frontierTerraingrass, antiTileRot * (grassUv * 0.21) + vec2(0.19, 0.43)).rgb;
+      vec3 grassMacro = texture2D(frontierTerraingrass, grassUv * 0.052 + vec2(0.61, 0.27)).rgb;
+      vec3 grassSample = mix(mix(grassMicro, grassMeso, 0.42), grassMacro, 0.18);
+      grassSample = clamp((grassSample - 0.5) * 1.44 + 0.5, 0.05, 1.42);
       ${soilSampleGlsl}
       vec3 triW = pow(abs(vTerrainWorldNormal), vec3(4.5));
       triW /= max(triW.x + triW.y + triW.z, 0.001);
@@ -222,10 +229,10 @@ export function applyTerrainShading(material,land,quality,surfaces,dimensions,at
         float jag = sin(w.x * 5.7 - w.y * 4.9) * 0.16 + cos(w.x * 8.3 + w.y * 7.1) * 0.09;
         float ridgeA = abs(sin(w.x * 1.65 + w.y * 1.05 + jag) + cos(w.x * 0.92 - w.y * 1.75 - jag));
         float ridgeB = abs(sin(w.x * 3.4 - w.y * 2.5 + jag * 1.4) + cos(w.y * 3.1 + w.x * 2.2));
-        float crackA = 1.0 - smoothstep(0.015, 0.15, ridgeA);
-        float crackB = (1.0 - smoothstep(0.015, 0.12, ridgeB)) * 0.50;
-        // Localized volcanic pockets so fissures break naturally instead of forming endless contour loops.
-        float pocket = smoothstep(0.18, 0.72, sin(p.x * 0.085 + cos(p.z * 0.072) * 1.8) * cos(p.z * 0.081 - sin(p.x * 0.068) * 1.5) * 0.5 + 0.5);
+        float crackA = 1.0 - smoothstep(0.015, 0.17, ridgeA);
+        float crackB = (1.0 - smoothstep(0.014, 0.12, ridgeB)) * 0.50;
+        // Localized volcanic pockets so fissures break naturally on ridges & ravines instead of covering flat plains.
+        float pocket = smoothstep(0.42, 0.84, sin(p.x * 0.085 + cos(p.z * 0.072) * 1.8) * cos(p.z * 0.081 - sin(p.x * 0.068) * 1.5) * 0.5 + 0.5);
         return clamp(max(crackA, crackB) * pocket, 0.0, 1.0);
       }
       ${CLOUD_SHADOW_GLSL}\n`+shader.fragmentShader;
@@ -254,7 +261,7 @@ export function applyTerrainShading(material,land,quality,surfaces,dimensions,at
       vec3 terrainMacro = mix(vec3(1.0), clamp(diffuseColor.rgb / frontierTerrainmacroReference, vec3(0.68), vec3(1.26)), frontierTerrainmacroStrength);${grassGlsl}
       float strataWarp = sin(vTerrainWorldPos.x * 0.19) * 1.5 + cos(vTerrainWorldPos.z * 0.19) * 1.5;
       float strata = 0.84 + 0.20 * sin(vTerrainWorldPos.y * 6.4 + strataWarp) + 0.08 * cos(vTerrainWorldPos.y * 15.2 + strataWarp * 1.7);${rockGlsl}
-      vec3 finalRock = mix(rawRock, lushGrass * 0.90, ledgeDust * ${snow?'0.58':'0.34'});
+      vec3 finalRock = mix(rawRock, lushGrass * 0.90, ledgeDust * ${snow?'0.68':desert?'0.12':volcanic?'0.16':'0.36'});
       vec3 finalSoil = soilSample * frontierTerrainsoilTint * mix(1.0, 0.70, terrainShore) * mix(1.0, 0.88, terrainRoad);${beachSoilGlsl}
       vec3 terrainColor = lushGrass * terrainBlend.x + finalSoil * terrainBlend.y + finalRock * terrainBlend.z;
       // Real 1k CC0 medieval flagstone cobblestone plazas around settlements.
@@ -300,7 +307,7 @@ export function applyTerrainShading(material,land,quality,surfaces,dimensions,at
       }
       vec3 terrainNormal = normalWeightSum > 0.001 ? accumNormal / normalWeightSum : vec3(0.5, 0.5, 1.0);
       terrainNormal = terrainNormal * 2.0 - 1.0;
-      terrainNormal.xy *= mix(0.52, 0.96, terrainBlend.z) * (1.0 - terrainPaving * 0.55);
+      terrainNormal.xy *= mix(0.68, 1.0, terrainBlend.z) * (1.0 - terrainPaving * 0.55);
       vec2 pavingBump = vec2(dFdx(pavingLuma), dFdy(pavingLuma)) * 10.0;
       terrainNormal.xy += clamp(pavingBump, vec2(-0.48), vec2(0.48)) * smoothstep(0.08, 0.38, terrainPaving);
       normal = normalize(tbn * terrainNormal);
@@ -335,7 +342,7 @@ export function applyTerrainShading(material,land,quality,surfaces,dimensions,at
       roughnessFactor = clamp(mix(roughnessFactor, 0.22, wetSurface * 0.74), 0.16, 1.0);`);
     shader.fragmentShader=shader.fragmentShader.replace('#include <aomap_fragment>','#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= terrainAo;');
   };
-  material.customProgramCacheKey=()=>`frontier-terrain-v14:${land.map}:${land.renderSize}:${quality}`;
+  material.customProgramCacheKey=()=>`frontier-terrain-v16:${land.map}:${land.renderSize}:${quality}`;
   material.userData.surface='Locally bundled biome-authentic PBR grass, snow, sand, basalt, cobblestone and rocky terrain';
   material.needsUpdate=true;
 }

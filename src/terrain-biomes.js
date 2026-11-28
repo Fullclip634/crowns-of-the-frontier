@@ -11,17 +11,17 @@ const styles={
   desert:{ground:['#6a8e4e','#8ca967','#4e793d'],grassTint:0x9bc986,grass:[0x6c9449,0x8eae62,0x567e3e],map:'#60834c',plaza:0xa69d88,cliff:0x8e8878},
   canyon:{ground:['#607f53','#829777','#466c42'],grassTint:0x97bf88,grass:[0x638948,0x86a464,0x4e773e],map:'#5c7951',plaza:0x9e9585,cliff:0x8a8274},
   coast:{ground:['#59884f','#79a36b','#427340'],grassTint:0x96c98a,grass:[0x628f49,0x83aa63,0x4d7b40],map:'#507c4c',plaza:0xa29e90,cliff:0x888980},
-  winter:{ground:['#c5d0c3','#e1e3d5','#95ac9a'],grassTint:0xffffff,grass:[0xb7c6a7,0xc6c9aa,0x9cae83],map:'#b8c5b8',plaza:0xb8c2c4,cliff:0x94a0a6},
+  winter:{ground:['#d4e1dc','#eef5f2','#9eb7b6'],grassTint:0xffffff,grass:[0xc2d3b9,0xd4dcbe,0xa2b895],map:'#c2d1c8',plaza:0xbdc9ce,cliff:0x8fa0ab},
 
   // New terrain kinds. Each palette has a different dominant channel so the
   // minimap and the ground read as a different place from the first frame.
-  arid:{ground:['#c9a468','#e2c68d','#977a49'],grassTint:0xd6b87c,grass:[0xc3a269,0xd9bc84,0xa18650],map:'#c4a066',plaza:0xcbb183,cliff:0xb38b59,sand:true},
-  tundra:{ground:['#c6d5dc','#e7eef1','#93aeb8'],grassTint:0xd9e8ec,grass:[0xb3c8ce,0xd3e1e4,0x8fa9b1],map:'#b7cad2',plaza:0xb5c5cc,cliff:0x8296a1,snow:true},
-  volcanic:{ground:['#4c4340','#6d5c52','#2d2928'],grassTint:0x8b8073,grass:[0x6b5d53,0x847266,0x494039],map:'#4e4541',plaza:0x5e5652,cliff:0x4a423e,ash:true},
+  arid:{ground:['#cfa666','#ebd096','#9b7745'],grassTint:0xe2c282,grass:[0xc8a66a,0xe2c388,0xa3854e],map:'#c8a264',plaza:0xd0b688,cliff:0xc09056,sand:true},
+  tundra:{ground:['#d6e5ee','#f2f8fc','#9fb9c8'],grassTint:0xebf5fb,grass:[0xc1d5dc,0xdfedf2,0x99b3be],map:'#c2d6e0',plaza:0xbdcdd6,cliff:0x7e95a4,snow:true},
+  volcanic:{ground:['#2b2b30','#434045','#17171a'],grassTint:0x64646b,grass:[0x48464c,0x605c62,0x2a292e],map:'#2e2d32',plaza:0x44444a,cliff:0x323137,ash:true},
   highland:{ground:['#84917b','#a8b299','#5d6b5b'],grassTint:0xa8b899,grass:[0x859674,0xa2ae8b,0x687762],map:'#7d8c73',plaza:0x96988e,cliff:0x787b72,rocky:true},
   woodland:{ground:['#3c6540','#5b8250','#26492d'],grassTint:0x79b46c,grass:[0x4a7641,0x699052,0x355934],map:'#3c6238',plaza:0x8d8c7e,cliff:0x6e7368,dense:true},
   riverland:{ground:['#548e88','#83b3a0','#376e68'],grassTint:0x8fc6b4,grass:[0x568e84,0x7fae99,0x3c7067],map:'#568c84',plaza:0x929e98,cliff:0x6d7f7a,lush:true},
-  archipelago:{ground:['#b5b489','#d2cca2','#8b9a7d'],grassTint:0xb8c89a,grass:[0xa6b083,0xc5c59b,0x849975],map:'#a8b792',plaza:0xbcb69c,cliff:0x94927e,shore:true},
+  archipelago:{ground:['#6ea656','#96c26c','#497d3e'],grassTint:0x9ad278,grass:[0x6ea652,0x94c26a,0x497e3e],map:'#669e50',plaza:0xc8bc9c,cliff:0x8e8d7a,shore:true},
   ironpass:{ground:['#6e7d63','#929f81','#4d5c49'],grassTint:0x9bb088,grass:[0x6c8258,0x8ca073,0x526546],map:'#6a7b5f',plaza:0x97968a,cliff:0x6d7068,rocky:true},
   blackwood:{ground:['#335938','#4f7546','#203f27'],grassTint:0x6ea862,grass:[0x3e6939,0x5a8148,0x2b4d2c],map:'#325632',plaza:0x868576,cliff:0x63695f,dense:true},
   timbervale:{ground:['#5c8745','#84aa5e','#3b6735'],grassTint:0x97ca80,grass:[0x5d8c42,0x81ab5a,0x457337],map:'#507a40',plaza:0x9a9787,cliff:0x777c72,dense:true},
@@ -30,14 +30,14 @@ const styles={
   sunderedpass:{ground:['#628056','#87a174','#436140'],grassTint:0x95b884,grass:[0x608450,0x83a16c,0x47683e],map:'#5b7950',plaza:0x98968b,cliff:0x73766e,rocky:true},
   oakhold:{ground:['#45723c','#6d9652','#2c532e'],grassTint:0x86bc73,grass:[0x4f7e3d,0x739c54,0x396132],map:'#3f6a37',plaza:0x929081,cliff:0x6d7369,dense:true},
   threecrowns:{ground:['#558650','#7ba569','#3c6b41'],grassTint:0x92c48c,grass:[0x5a8c4b,0x7da761,0x467640],map:'#4d7d4d',plaza:0x99988d,cliff:0x7c8078,lush:true},
-  emberroad:{ground:['#493f3c','#6b584e','#2a2625'],grassTint:0x887b6e,grass:[0x68594f,0x826f63,0x463d36],map:'#4a403c',plaza:0x5b534f,cliff:0x473f3b,ash:true},
-  frostvale:{ground:['#c1d2da','#e4edf1','#8da9b5'],grassTint:0xd6e6ec,grass:[0xafc5cc,0xd0dfe3,0x8ba6ae],map:'#b1c6d0',plaza:0xb3c3ca,cliff:0x7e939e,snow:true},
+  emberroad:{ground:['#28282d','#403d42','#151518'],grassTint:0x606067,grass:[0x454349,0x5d595f,0x27262b],map:'#2b2a2f',plaza:0x424248,cliff:0x2f2e34,ash:true},
+  frostvale:{ground:['#d4e4ee','#f0f7fb','#9ab6c6'],grassTint:0xe9f4fa,grass:[0xbed2da,0xdcebf0,0x95b1bc],map:'#bed4de',plaza:0xbbcdd6,cliff:0x7b92a1,snow:true},
   // Epic Frontier maps — sunlit AoE:DE emerald meadows, glacial gorges, forest ravines, coral jungle lagoon & Ironfall Pass.
-  waterfallgorge:{ground:['#67a148','#96c660','#447c39'],grassTint:0xa8dc88,grass:[0x6ea649,0x97c562,0x4e863c],map:'#599344',plaza:0xaca490,cliff:0x868a7e,lush:true,waterfall:true},
-  frostfallsiege:{ground:['#c9dbe6','#eef6fa','#91aebf'],grassTint:0xe2f0f6,grass:[0xbad0d8,0xdcebf0,0x93aeb8],map:'#bcd2dc',plaza:0xbdc9d0,cliff:0x8298a4,snow:true,waterfall:true},
-  deepwoodravine:{ground:['#4e853c','#7db054','#32612d'],grassTint:0x95ca74,grass:[0x588e40,0x82b258,0x3c6b32],map:'#477a38',plaza:0x9a9685,cliff:0x787e70,dense:true,rocky:true},
-  templelagoon:{ground:['#5ca84e','#95cf66','#387f3d'],grassTint:0x9ae07c,grass:[0x5aa448,0x8bc95c,0x3a7d3a],map:'#4d994c',plaza:0xccb993,cliff:0x7d8a74,jungle:true,shore:true,waterfall:true},
-  ironfall:{ground:['#6b9654','#99bd72','#4a7140'],grassTint:0xa6d08a,grass:[0x6b984f,0x95ba6c,0x4f7840],map:'#628d4f',plaza:0xa7a18f,cliff:0x7e8378,rocky:true,waterfall:true},
+  waterfallgorge:{ground:['#5d9642','#92c25c','#396c30'],grassTint:0x9ed47e,grass:[0x649d44,0x92c25e,0x457c35],map:'#528b3e',plaza:0xaca490,cliff:0x84887c,lush:true,waterfall:true},
+  frostfallsiege:{ground:['#d9e8f2','#f5fafe','#a1bdd0'],grassTint:0xeef7fc,grass:[0xc6dae2,0xe5f2f7,0x9db8c4],map:'#c6dce6',plaza:0xc3d0d8,cliff:0x7d96a6,snow:true,waterfall:true},
+  deepwoodravine:{ground:['#497f39','#78aa50','#2c5928'],grassTint:0x8fc46e,grass:[0x52883c,0x7dac54,0x36652d],map:'#437434',plaza:0x9a9685,cliff:0x767c6e,dense:true,rocky:true},
+  templelagoon:{ground:['#509944','#8cc65e','#2c6b31'],grassTint:0x8fd672,grass:[0x529b42,0x85c457,0x337334],map:'#458f44',plaza:0xcfb991,cliff:0x7a8870,jungle:true,shore:true,waterfall:true},
+  ironfall:{ground:['#668f4f','#95b96d','#44693a'],grassTint:0x9fca84,grass:[0x65924a,0x91b668,0x49713b],map:'#5c874a',plaza:0xa7a18f,cliff:0x7c8176,rocky:true,waterfall:true},
 };
 for(const style of Object.values(styles)){Object.freeze(style.ground);Object.freeze(style.grass);Object.freeze(style);}
 Object.freeze(styles);
@@ -124,5 +124,5 @@ export function isAridBiome(map){return !!styles[map]?.sand||!!styles[map]?.ash;
 export function isRockyBiome(map){return !!styles[map]?.rocky||!!styles[map]?.ash;}
 export function isJungleBiome(map){return !!styles[map]?.jungle;}
 export function hasWaterfallBiome(map){return !!styles[map]?.waterfall;}
-export function treeBiome(map){return isSnowBiome(map)?'winter':isJungleBiome(map)?'jungle':'highlands';}
+export function treeBiome(map){return isSnowBiome(map)?'winter':isJungleBiome(map)?'jungle':map==='arid'?'desert':'highlands';}
 export function treePalette(map){return TREE_PALETTES[map]||TREE_PALETTES.highlands;}

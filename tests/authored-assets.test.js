@@ -382,12 +382,12 @@ test('each age gives a building a taller, steeper roof that stays attached to it
   }finally{clearAuthoredAssets();}
 });
 
-test('every map uses an evergreen template at both camera distances',async()=>{
+test('every map uses its biome-matched authored tree template at both camera distances',async()=>{
   try{
     const assets=await catalogue('high'),view=fixture(assets);
     for(const map of Object.keys(MAPS))for(let variant=0;variant<4;variant++)for(const far of [false,true]){
       const tree=treeModel(view,map,variant,far);
-      const family=isSnowBiome(map)?'winter':'highlands';
+      const family=isSnowBiome(map)?'winter':map==='arid'?'desert':'highlands';
       const detail=far?'far':'near';
       assert.equal(tree.userData.assetKey,['tree',family,variant,detail].join(':'),map);
     }

@@ -51,7 +51,11 @@ export class Landscape {
         }
         h=bed;
       }
-      else if(d<channel.width+6)h=.08+(Math.max(.3,h)-.08)*smooth(channel.width,channel.width+6,d);
+      else{
+        const side=x>=channel.center+Math.sin(z*channel.frequency)*channel.bend?1:-1;
+        const bankSpan=Math.max(6.0,7.6+Math.sin(z*.095*side+channel.center*.7+side*1.1)*1.9+Math.cos(z*.21-side*.8)*1.0);
+        if(d<channel.width+bankSpan)h=.08+(Math.max(.3,h)-.08)*smooth(channel.width,channel.width+bankSpan,d);
+      }
       for(const span of bridgeSpans(this.map)){
         if(Math.abs(span.center-channel.center)>10)continue;
         const cz=spanZ(span),roadW=spanRoadHalfWidth(span);
@@ -178,7 +182,7 @@ function groundMap(landscape,quality='high'){
   // Natural feathered biome mottling (sunlit clover clearings, mossy woodland glades,
   // warm dune drifts, glacial snowbanks & dark volcanic ash pockets) for organic realism!
   const patchPalette=winter?['rgba(238,246,252,0.16)','rgba(148,176,188,0.14)']
-    :volcanicGround?['rgba(128,88,66,0.14)','rgba(32,26,24,0.18)']
+    :volcanicGround?['rgba(72,72,80,0.16)','rgba(16,16,20,0.22)']
     :arid?['rgba(236,204,142,0.17)','rgba(156,118,68,0.14)']
     :rocky?['rgba(154,174,126,0.14)','rgba(92,108,82,0.13)']
     :['rgba(154,202,98,0.13)','rgba(46,94,44,0.12)'];
@@ -196,29 +200,30 @@ function groundMap(landscape,quality='high'){
     ctx.lineCap='round';ctx.lineJoin='round';
     // Warm sunlit AoE2:DE golden sandy riverbanks & coastal coves across all temperate/tropical waterways!
     const bankBands=winter
-      ? [[11,'#a8b6b4'],[6.5,'#cfdcd8']]
+      ? [[12,'#b8c8cc',.50],[7.2,'#ddeaf0',.92]]
       : volcanicGround
-        ? [[10,'#544a44'],[5.5,'#6b5e54']]
+        ? [[11,'#463c38',.55],[5.8,'#5d5048',.90]]
         : arid
-          ? [[12,'#b89862'],[7.0,'#dfc58e']]
+          ? [[13,'#c4a068',.50],[7.4,'#e4ca90',.90]]
           : shore
-            ? (jungle?[[17,'#dcc480'],[11.5,'#f7ecc0'],[5.0,'#e2cd96']]:[[15.5,'#d4bd82'],[10.2,'#f2e4b6'],[4.4,'#dcc894']])
-            : [[12.5,'#c8b57c'],[8.0,'#eee0b2'],[3.6,'#d8c490']];
-    for(const [extra,color] of bankBands){
+            ? (jungle?[[18,'#e0ca88',.42],[12.0,'#f7ecc2',.86],[5.2,'#e5d098',1]]:[[16.5,'#d8c288',.42],[10.8,'#f3e6ba',.86],[4.6,'#decb96',1]])
+            : [[13.5,'#ccb882',.40],[8.4,'#efe2b6',.82],[3.8,'#dac692',1]];
+    for(const [extra,color,alpha] of bankBands){
       ctx.beginPath();
       for(let z=-half;z<=half;z+=3){
         const cx=channel.center+Math.sin(z*channel.frequency)*channel.bend;
-        const cove=Math.sin(z*.11+channel.center*.7)*2.0+Math.cos(z*.23-channel.center*.4)*1.0+Math.sin(z*.15+1.3)*.65;
+        const cove=Math.sin(z*.11+channel.center*.7)*2.2+Math.cos(z*.23-channel.center*.4)*1.1+Math.sin(z*.15+1.3)*.75;
         const px=(cx+channel.width+extra*.5+cove+half)/size*mapSize,py=(z+half)/size*mapSize;
         if(z===-half)ctx.moveTo(px,py);else ctx.lineTo(px,py);
       }
       for(let z=half;z>=-half;z-=3){
         const cx=channel.center+Math.sin(z*channel.frequency)*channel.bend;
-        const cove=Math.sin(z*.11+channel.center*.7)*2.0+Math.cos(z*.23-channel.center*.4)*1.0-Math.sin(z*.15-1.3)*.65;
+        const cove=Math.sin(z*.11+channel.center*.7)*2.2+Math.cos(z*.23-channel.center*.4)*1.1-Math.sin(z*.15-1.3)*.75;
         ctx.lineTo((cx-channel.width-extra*.5-cove+half)/size*mapSize,(z+half)/size*mapSize);
       }
-      ctx.closePath();ctx.fillStyle=color;ctx.fill();
+      ctx.closePath();ctx.globalAlpha=alpha;ctx.fillStyle=color;ctx.fill();
     }
+    ctx.globalAlpha=1;
   }
   // Paint bright sandy/pebbly shallow river fords clearly across walkable crossings!
   for(const ford of waterFords(landscape.map)){
@@ -226,8 +231,8 @@ function groundMap(landscape,quality='high'){
     const mid=ch?ch.center+Math.sin(ford.z*ch.frequency)*ch.bend:ford.center;
     const fx=(mid+half)*scale,fz=(ford.z+half)*scale,fw=ford.halfLength*1.15*scale,fh=ford.halfWidth*1.05*scale;
     const grad=ctx.createRadialGradient(fx,fz,fh*.15,fx,fz,Math.max(fw,fh));
-    grad.addColorStop(0,winter?'rgba(202,216,214,0.88)':jungle?'rgba(238,228,182,0.92)':'rgba(226,210,164,0.92)');
-    grad.addColorStop(.68,winter?'rgba(176,196,198,0.62)':jungle?'rgba(202,222,180,0.62)':'rgba(194,184,142,0.60)');
+    grad.addColorStop(0,winter?'rgba(220,234,242,0.92)':jungle?'rgba(246,234,186,0.96)':'rgba(238,220,170,0.96)');
+    grad.addColorStop(.68,winter?'rgba(186,208,218,0.68)':jungle?'rgba(210,228,184,0.66)':'rgba(206,194,148,0.66)');
     grad.addColorStop(1,'rgba(180,170,132,0)');
     ctx.save();ctx.translate(fx,fz);ctx.scale(fw/Math.max(fw,fh),fh/Math.max(fw,fh));
     ctx.fillStyle=grad;ctx.beginPath();ctx.arc(0,0,Math.max(fw,fh),0,Math.PI*2);ctx.fill();ctx.restore();

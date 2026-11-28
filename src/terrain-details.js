@@ -4,7 +4,7 @@ import {seededRandom} from './data.js';
 import {roadDistance,terrainRoadPaths} from './terrain-layout.js';
 import {nearViewport,markInstancePrefix} from './render-batches.js';
 import {bridgeFootprint} from './bridge-layout.js';
-import {isSnowBiome,isAridBiome,isRockyBiome,isVolcanicBiome,terrainBiome} from './terrain-biomes.js';
+import {isSnowBiome,isAridBiome,isRockyBiome,isVolcanicBiome,isJungleBiome,terrainBiome} from './terrain-biomes.js';
 import {buildingSiteKey} from './ground-cover.js';
 import {biomeCliffGeometry,biomeCliffWallGeometry,biomeCliffCapGeometry,biomeMountainGeometry,biomeBushGeometry,biomeRuinGeometry,biomeWaystoneGeometry,biomeFallenLogGeometry,biomeSpireGeometry} from './biome-art.js';
 import {terrainTurfMaps} from './surface-assets.js';
@@ -130,14 +130,24 @@ export class TerrainDetails{
       const brng=seededRandom((b.seed||1)*7919+land.seed);
       const y=land.surfaceHeightAt(b.x,b.z);
       if(b.kind==='mountain'){
-        const sx=Math.max(1.1,(b.r||4.0)/1.75);
-        const sy=Math.max(1.0,(b.height||6.4)/5.2);
-        this.mountainEntries.push({x:b.x,y,z:b.z,angle:Number.isFinite(b.angle)?b.angle:brng()*Math.PI*2,sx,sy,sz:sx*(.92+brng()*.18),shade:.92+brng()*.14});
+        const sx=Math.max(1.1,(b.r||4.0)/1.75)*(.90+brng()*.24);
+        const sy=Math.max(1.0,(b.height||6.4)/5.2)*(.88+brng()*.30);
+        this.mountainEntries.push({
+          x:b.x,y,z:b.z,
+          angle:(Number.isFinite(b.angle)?b.angle:brng()*Math.PI*2)+(brng()<.5?0:Math.PI)+(brng()-.5)*.38,
+          rx:(brng()-.5)*.08,rz:(brng()-.5)*.08,sink:.42,
+          sx,sy,sz:sx*(.84+brng()*.30),shade:.88+brng()*.18,
+        });
       }else{
-        const sx=Math.max(.95,(b.r||3.1)/1.45);
-        const sy=Math.max(.95,(b.height||4.2)/3.15);
-        const sz=Math.max(.95,(b.r||3.1)/1.12);
-        this.cliffEntries.push({x:b.x,y,z:b.z,angle:Number.isFinite(b.angle)?b.angle:brng()*Math.PI*2,sx,sy,sz,shade:.90+brng()*.16});
+        const sx=Math.max(.92,(b.r||3.1)/1.45)*(.86+brng()*.30);
+        const sy=Math.max(.90,(b.height||4.2)/3.15)*(.84+brng()*.32);
+        const sz=Math.max(.90,(b.r||3.1)/1.12)*(.84+brng()*.30);
+        this.cliffEntries.push({
+          x:b.x,y,z:b.z,
+          angle:(Number.isFinite(b.angle)?b.angle:brng()*Math.PI*2)+(brng()<.5?0:Math.PI)+(brng()-.5)*.42,
+          rx:(brng()-.5)*.08,rz:(brng()-.5)*.08,sink:.34,
+          sx,sy,sz,shade:.88+brng()*.18,
+        });
       }
     }
 
@@ -154,12 +164,16 @@ export class TerrainDetails{
       const capGeo=biomeCliffCapGeometry(land.map);
       if(capGeo){
         const turf=terrainTurfMaps(land.map);
+        const snowCap=isSnowBiome(land.map),aridCap=isAridBiome(land.map)&&!isVolcanicBiome(land.map),volcanicCap=isVolcanicBiome(land.map);
         const biomeTint=new THREE.Color(terrainBiome(land.map).grassTint||0x88b058);
         const textured=Boolean(turf?.color);
-        const fallbackTint=isSnowBiome(land.map)?new THREE.Color(0xe6edf2):isAridBiome(land.map)?new THREE.Color(0xc4a26a):isVolcanicBiome(land.map)?new THREE.Color(0x524b45):new THREE.Color(0x4b7434).lerp(biomeTint,.35);
-        const capTint=textured?(isSnowBiome(land.map)?new THREE.Color(0xffffff):isVolcanicBiome(land.map)?new THREE.Color(0x6c625b):new THREE.Color(0xffffff).lerp(biomeTint,.42)):fallbackTint;
-        const capMat=standardMaterial({color:capTint,map:turf?.color||null,normalMap:low?null:(turf?.normal||null),roughness:.92,vertexColors:Boolean(capGeo.attributes?.color)});
-        if(capMat.normalScale&&capMat.normalMap)capMat.normalScale.setScalar(.35);
+        const fallbackTint=snowCap?new THREE.Color(0xf4f9fd):aridCap?new THREE.Color(0xdcb472):volcanicCap?new THREE.Color(0x4a423e):new THREE.Color(0x4b7434).lerp(biomeTint,.35);
+        const groundCol=new THREE.Color(terrainBiome(land.map).ground[0]||0x5d864c);
+        const capTint=textured
+          ?(snowCap?new THREE.Color(0xf8fcff):aridCap?new THREE.Color(0xf0ba6e):volcanicCap?new THREE.Color(0x4a4a50):groundCol.clone().lerp(new THREE.Color(0xffffff),.26))
+          :fallbackTint;
+        const capMat=standardMaterial({color:capTint,map:turf?.color||null,normalMap:low?null:(turf?.normal||null),roughness:snowCap?.82:.92,vertexColors:Boolean(capGeo.attributes?.color)});
+        if(capMat.normalScale&&capMat.normalMap)capMat.normalScale.setScalar(.38);
         this.cliffCapMesh=new THREE.InstancedMesh(capGeo,capMat,this.cliffEntries.length);
         this.cliffCapMesh.name='Blender grass-capped cliff plateaus';this.cliffCapMesh.count=0;this.cliffCapMesh.frustumCulled=false;
         this.cliffCapMesh.castShadow=false;this.cliffCapMesh.receiveShadow=true;
@@ -181,38 +195,51 @@ export class TerrainDetails{
       this.fogMaterials.push(mat);
     }else this.mountainMesh=null;
 
-    // Blender 4.5 LTS Sculpted Medieval Woodland Bushes (around cliff feet, forest edges & hills across the whole continent)
+    // Blender 4.5 LTS Sculpted Medieval Woodland Bushes (around cliff feet, forest edges & riverbanks across the whole continent)
     const bushGeo=biomeBushGeometry(land.map);
     this.bushEntries=[];
     if(bushGeo&&!view.settings.reduceFoliage){
       const sizeScale=Math.max(1,land.worldSize/160);
-      const bushCap=Math.round((low?110:high?480:260)*Math.min(1.6,sizeScale));
+      const jungleBoost=isJungleBiome(land.map)?1.25:1;
+      const bushCap=Math.round((low?110:high?480:260)*Math.min(1.6,sizeScale)*jungleBoost);
       const brng=seededRandom(land.seed+6781);
-      const plantBush=(x,z,scale=1)=>{
+      const plantBush=(x,z,scale=1,minY=.24)=>{
         if(this.bushEntries.length>=bushCap)return;
-        if(Math.abs(x)>mapEdge||Math.abs(z)>mapEdge||roadDistance(x,z,land,2.2)<2.2||bridgeFootprint(land.map,x,z,3))return;
+        if(Math.abs(x)>mapEdge||Math.abs(z)>mapEdge||roadDistance(x,z,land,2.2)<2.2||bridgeFootprint(land.map,x,z,3.4))return;
         if(view.sim?.isWater?.(x,z))return;
         const y=land.surfaceHeightAt(x,z);
-        if(y<.24)return;
+        if(y<minY)return;
         this.bushEntries.push({x,y,z,angle:brng()*Math.PI*2,sx:scale*(.85+brng()*.45),sy:scale*(.75+brng()*.42),sz:scale*(.85+brng()*.45),shade:.86+brng()*.24});
       };
       // 1. Natural fern & bramble undergrowth hugging cliff bases & mountain feet
-      const cliffBudget=Math.floor(bushCap*.56);
+      const cliffBudget=Math.floor(bushCap*.46);
       const bStride=Math.max(1,Math.floor(barriers.length/Math.max(1,Math.floor(cliffBudget/2))));
       for(let i=0;i<barriers.length&&this.bushEntries.length<cliffBudget;i+=bStride){
-        const b=barriers[i],count=b.kind==='mountain'?2:2;
+        const b=barriers[i],count=2;
         for(let k=0;k<count&&this.bushEntries.length<cliffBudget;k++){
           const a=brng()*Math.PI*2,d=(b.r||3.0)+.55+brng()*1.25;
           plantBush(b.x+Math.cos(a)*d,b.z+Math.sin(a)*d,.75+brng()*.42);
         }
       }
-      // 2. Woodland fern undergrowth tucked closely along natural timber lines (never floating in open town grass!)
+      // 2. Organic riverside reeds & shoreline fern clusters softening water edges
+      if(channels.length&&!isVolcanicBiome(land.map)&&!isAridBiome(land.map)){
+        const shoreBudget=Math.min(bushCap,this.bushEntries.length+Math.floor(bushCap*.22));
+        const clumps=Math.max(10,Math.ceil((shoreBudget-this.bushEntries.length)/(channels.length*2)));
+        for(const channel of channels)for(const side of [-1,1])for(let i=0;i<clumps&&this.bushEntries.length<shoreBudget;i++){
+          const z=((i+.15+brng()*.7)/clumps-.5)*(land.worldSize-20);
+          const mid=channel.center+Math.sin(z*channel.frequency)*channel.bend;
+          const bx=mid+side*(channel.width+1.05+brng()*2.6);
+          if(townDistance(bx,z)<16)continue;
+          plantBush(bx,z,.68+brng()*.46,.16);
+        }
+      }
+      // 3. Woodland fern undergrowth tucked closely along natural timber lines (never floating in open town grass!)
       const trees=(view.sim?.entities||[]).filter(e=>e.hp>0&&e.kind==='resource'&&e.type==='wood');
-      const stride=Math.max(1,Math.floor(trees.length/Math.max(1,Math.floor(bushCap*.44))));
+      const stride=Math.max(1,Math.floor(trees.length/Math.max(1,bushCap-this.bushEntries.length)));
       for(let i=0;i<trees.length&&this.bushEntries.length<bushCap;i+=stride){
         const tr=trees[i],a=brng()*Math.PI*2,d=1.05+brng()*1.15;
         if(townDistance(tr.x+Math.cos(a)*d,tr.z+Math.sin(a)*d)<18)continue;
-        plantBush(tr.x+Math.cos(a)*d,tr.z+Math.sin(a)*d,.68+brng()*.36);
+        plantBush(tr.x+Math.cos(a)*d,tr.z+Math.sin(a)*d,.68+brng()*.38);
       }
       if(this.bushEntries.length){
         const bmat=standardMaterial({color:0xffffff,roughness:.92,vertexColors:Boolean(bushGeo.attributes?.color)});
@@ -406,8 +433,8 @@ export class TerrainDetails{
     for(const e of entries){
       if(!nearViewport(v,e.x,e.y,e.z,pad)||(!menu&&v.settings.fog!==false&&!v.sim.isExplored(e.x,e.z)))continue;
       if(prevVisible[count]!==e){
-        this.dummy.position.set(e.x,e.y-.2,e.z);
-        this.dummy.rotation.set(0,e.angle,0);
+        this.dummy.position.set(e.x,e.y-(e.sink??.2),e.z);
+        this.dummy.rotation.set(e.rx||0,e.angle,e.rz||0);
         this.dummy.scale.set(e.sx,e.sy,e.sz);
         this.dummy.updateMatrix();
         mesh.setMatrixAt(count,this.dummy.matrix);

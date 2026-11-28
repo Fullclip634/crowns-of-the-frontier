@@ -5,7 +5,7 @@ import {SurfaceResidency,surfaceKeys,surfacePins} from './surface-residency.js';
 import {loadCompressedSurface,surfaceCodecState} from './surface-codecs.js';
 import {characterSurfaceKinds} from './character-surfaces.js';
 import {ensureAtmosphereUniforms,applyAnalyticIblToMaterial} from './atmosphere-uniforms.js';
-import {isSnowBiome} from './terrain-biomes.js';
+import {isSnowBiome,isVolcanicBiome,isRockyBiome} from './terrain-biomes.js';
 import {nodeRuntime} from './render-runtime.js';
 
 const files={
@@ -46,7 +46,7 @@ async function texture(role,kind,renderer){
 const SHARED_SURFACE_ROLES=Object.freeze(['stone','wood','plaster','boulder','roof']);
 const ALL_SURFACE_ROLES=Object.freeze(Object.keys(files));
 function mapSurfaceSelection(map){
-  const name=map||'highlands',snow=isSnowBiome(name),arid=name==='arid',volcanic=name==='volcanic',shore=name==='coast'||name==='archipelago',crag=name==='highland'||name==='canyon'||snow||arid||volcanic;
+  const name=map||'highlands',snow=isSnowBiome(name),arid=name==='arid',volcanic=isVolcanicBiome(name),shore=name==='coast'||name==='archipelago'||name==='templelagoon',crag=isRockyBiome(name)||name==='canyon'||snow||arid||volcanic;
   return {
     primaryRole:snow?'snow':arid?'sand':volcanic?'volcanic':'grass',
     soilRole:shore?'sand':'soil',
@@ -84,7 +84,7 @@ export function surfaceAssetState(){const maps=[...cache.textures()];return {sou
 export function characterSurfaceMaps(){return surfaces.character||{};}
 export function roofSurfaceMaps(){return surfaces.roof||{};}
 export function terrainTurfMaps(mapName='highlands'){
-  const key=isSnowBiome(mapName)?'snow':mapName==='arid'?'sand':'grass';
+  const key=isSnowBiome(mapName)?'snow':mapName==='arid'?'sand':isVolcanicBiome(mapName)?'volcanic':'grass';
   return surfaces[key]||surfaces.grass||{};
 }
 

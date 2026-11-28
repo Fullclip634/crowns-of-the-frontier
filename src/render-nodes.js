@@ -175,9 +175,9 @@ export function terrain(material,u){
   const mixed=mix(baseMix,vec3(0,1,0),clamp(terrainRoad.mul(.78).add(shoreMix.mul(.68)),0,.94));
   const lowDetail=!!u.lowDetail;
   const grassRaw=lowDetail
-    ? sample(u.grass,coords[0].mul(.48)).rgb
-    : mix(sample(u.grass,coords[0]).rgb,sample(u.grass,rotUv(coords[0].mul(.17)).add(vec2(.19,.43))).rgb,.46);
-  const grassSample=clamp(grassRaw.sub(.5).mul(1.28).add(.5),.05,1.35);
+    ? sample(u.grass,coords[0].mul(.52)).rgb
+    : mix(sample(u.grass,coords[0].mul(1.18)).rgb,sample(u.grass,rotUv(coords[0].mul(.21)).add(vec2(.19,.43))).rgb,.42);
+  const grassSample=clamp(grassRaw.sub(.5).mul(1.44).add(.5),.05,1.42);
   const soilSample=lowDetail
     ? sample(u.soil,coords[1].mul(.55)).rgb
     : mix(sample(u.soil,coords[1]).rgb,sample(u.soil,rotUv(coords[1].mul(.19)).add(vec2(.31,.17))).rgb,.44);
@@ -202,21 +202,27 @@ export function terrain(material,u){
   const macro=mix(vec3(1),clamp(materialColor.rgb.div(value(u.macroReference,'color')),vec3(.68),vec3(1.26)),value(u.macroStrength));
   let grassCol;
   if(isSnow){
-    const driftWave=sin(worldPos.x.mul(.36).sub(worldPos.z.mul(.18)).add(sin(worldPos.z.mul(.13)).mul(1.4)));
-    const snowSparkle=sin(worldPos.x.mul(5.1).add(worldPos.z.mul(4.3))).mul(cos(worldPos.z.mul(4.7).sub(worldPos.x.mul(3.8))));
-    const snowTint=mix(vec3(.84,.91,.98),vec3(1.03,1.04,1.06),smoothstep(-.65,.65,driftWave));
-    grassCol=grassSample.mul(snowTint).mul(float(.97).add(snowSparkle.mul(.04))).mul(mix(vec3(1),macro,.65));
+    const driftWave=sin(worldPos.x.mul(.34).sub(worldPos.z.mul(.17)).add(sin(worldPos.z.mul(.12)).mul(1.5)));
+    const snowSparkle=sin(worldPos.x.mul(5.6).add(worldPos.z.mul(4.8))).mul(cos(worldPos.z.mul(5.2).sub(worldPos.x.mul(4.3))));
+    const snowTint=mix(vec3(.84,.93,1.04),vec3(1.13,1.15,1.18),smoothstep(-.60,.60,driftWave));
+    grassCol=grassSample.mul(snowTint).mul(float(.98).add(snowSparkle.mul(.055))).mul(mix(vec3(1),macro,.45));
   }else if(isArid){
-    const sandRipple=sin(worldPos.x.mul(2.8).add(worldPos.z.mul(1.15)).add(sin(worldPos.z.mul(.45)).mul(1.6)));
-    const duneShade=mix(vec3(.92,.80,.62),vec3(1.10,.99,.80),smoothstep(-.7,.7,sandRipple));
-    grassCol=grassSample.mul(mix(vec3(1),value(u.grassTint,'color').mul(1.18),.48)).mul(duneShade).mul(macro);
+    const sandRipple=sin(worldPos.x.mul(2.9).add(worldPos.z.mul(1.2)).add(sin(worldPos.z.mul(.42)).mul(1.7)));
+    const duneCrest=sin(worldPos.x.mul(.16).sub(worldPos.z.mul(.11)).add(sin(worldPos.z.mul(.08)).mul(1.4)));
+    const duneShade=mix(vec3(.88,.74,.54),vec3(1.14,1.02,.80),smoothstep(-.68,.68,sandRipple.mul(.68).add(duneCrest.mul(.42))));
+    grassCol=grassSample.mul(mix(vec3(1),value(u.grassTint,'color').mul(1.20),.52)).mul(duneShade).mul(macro);
   }else if(isVolcanic){
-    const ashDrift=sin(worldPos.x.mul(.52).sub(worldPos.z.mul(.39)).add(sin(worldPos.z.mul(.25)).mul(1.5)));
-    grassCol=mix(grassSample,soilSample.mul(.85),.30).mul(value(u.grassTint,'color')).mul(mix(vec3(.76,.72,.70),vec3(1.06,.99,.94),smoothstep(-.55,.55,ashDrift))).mul(macro);
+    const ashDrift=sin(worldPos.x.mul(.48).sub(worldPos.z.mul(.36)).add(sin(worldPos.z.mul(.22)).mul(1.6)));
+    const basaltGrit=sin(worldPos.x.mul(4.8).add(worldPos.z.mul(3.9))).mul(cos(worldPos.z.mul(4.3).sub(worldPos.x.mul(5.1))));
+    const basaltMono=mix(vec3(dot(grassSample,lumaWeights)),grassSample,.38);
+    grassCol=mix(basaltMono,soilSample.mul(.58),.14).mul(value(u.grassTint,'color')).mul(mix(vec3(.46,.48,.53),vec3(.84,.82,.86),smoothstep(-.52,.52,ashDrift))).mul(float(.94).add(basaltGrit.mul(.08))).mul(macro);
   }else{
-    const cloverDapple=sin(worldPos.x.mul(.42).add(worldPos.z.mul(.36))).mul(cos(worldPos.x.mul(.29).sub(worldPos.z.mul(.48))));
-    const tuftGrain=sin(worldPos.x.mul(2.8).add(cos(worldPos.z.mul(2.1)))).mul(cos(worldPos.z.mul(2.6).sub(sin(worldPos.x.mul(1.9)))));
-    grassCol=grassSample.mul(value(u.grassTint,'color')).mul(macro).mul(mix(vec3(.88,.94,.84),vec3(1.08,1.12,.94),smoothstep(-.42,.48,cloverDapple))).mul(float(.96).add(tuftGrain.mul(.09)));
+    const cloverDapple=sin(worldPos.x.mul(.38).add(worldPos.z.mul(.31))).mul(cos(worldPos.x.mul(.27).sub(worldPos.z.mul(.44))));
+    const gladeTone=sin(worldPos.x.mul(.11).sub(worldPos.z.mul(.14)).add(sin(worldPos.x.mul(.06)).mul(1.6)));
+    const tuftGrain=sin(worldPos.x.mul(3.1).add(cos(worldPos.z.mul(2.4)))).mul(cos(worldPos.z.mul(2.9).sub(sin(worldPos.x.mul(2.2)))));
+    const fineGrain=sin(worldPos.x.mul(7.6).sub(worldPos.z.mul(6.8))).mul(cos(worldPos.z.mul(7.1).add(worldPos.x.mul(5.9))));
+    const meadowPalette=mix(vec3(.82,.92,.80),vec3(1.10,1.14,.88),smoothstep(-.48,.52,cloverDapple.mul(.72).add(gladeTone.mul(.34))));
+    grassCol=grassSample.mul(value(u.grassTint,'color')).mul(macro).mul(meadowPalette).mul(float(.95).add(tuftGrain.mul(.10)).add(fineGrain.mul(.045)));
   }
   const soilTint=u.soilTint?value(u.soilTint,'color'):vec3(.78,.74,.65);
   const baseSoilCol=soilSample.mul(soilTint).mul(mix(1,.70,shore)).mul(mix(1,.88,terrainRoad));
@@ -238,13 +244,14 @@ export function terrain(material,u){
     const jag=sin(fw.x.mul(5.7).sub(fw.y.mul(4.9))).mul(.16).add(cos(fw.x.mul(8.3).add(fw.y.mul(7.1))).mul(.09));
     const ridgeA=abs(sin(fw.x.mul(1.65).add(fw.y.mul(1.05)).add(jag)).add(cos(fw.x.mul(.92).sub(fw.y.mul(1.75)).sub(jag))));
     const ridgeB=abs(sin(fw.x.mul(3.4).sub(fw.y.mul(2.5)).add(jag.mul(1.4))).add(cos(fw.y.mul(3.1).add(fw.x.mul(2.2)))));
-    const pocket=smoothstep(.18,.72,sin(worldPos.x.mul(.085).add(cos(worldPos.z.mul(.072)).mul(1.8))).mul(cos(worldPos.z.mul(.081).sub(sin(worldPos.x.mul(.068)).mul(1.5)))).mul(.5).add(.5));
-    const crevice=clamp(max(float(1).sub(smoothstep(.015,.15,ridgeA)),float(1).sub(smoothstep(.015,.12,ridgeB)).mul(.50)).mul(pocket),0,1);
-    const slopeCrag=float(1).sub(smoothstep(.76,.96,worldNormalY));
-    const emberMask=smoothstep(.28,.86,crevice).mul(smoothstep(.32,.78,weights.z)).mul(float(.22).add(slopeCrag.mul(.78)));
-    const coreHot=smoothstep(.62,.95,crevice).mul(emberMask);
-    const lavaGlow=vec3(1.65,.34,.04).mul(emberMask).mul(.78).add(vec3(2.1,1.05,.30).mul(coreHot).mul(.75));
-    rawRock=rockSample.mul(value(u.cliffTint,'color')).mul(strata).mul(float(1).sub(crevice.mul(.42))).mul(vec3(.74,.72,.74)).add(lavaGlow);
+    const pocket=smoothstep(.42,.84,sin(worldPos.x.mul(.085).add(cos(worldPos.z.mul(.072)).mul(1.8))).mul(cos(worldPos.z.mul(.081).sub(sin(worldPos.x.mul(.068)).mul(1.5)))).mul(.5).add(.5));
+    const crevice=clamp(max(float(1).sub(smoothstep(.015,.17,ridgeA)),float(1).sub(smoothstep(.014,.12,ridgeB)).mul(.50)).mul(pocket),0,1);
+    const slopeCrag=float(1).sub(smoothstep(.80,.96,worldNormalY));
+    const emberMask=smoothstep(.36,.88,crevice).mul(smoothstep(.46,.84,weights.z)).mul(float(.06).add(slopeCrag.mul(.94)));
+    const coreHot=smoothstep(.64,.95,crevice).mul(emberMask);
+    const lavaGlow=vec3(1.85,.36,.04).mul(emberMask).mul(.82).add(vec3(2.30,1.18,.30).mul(coreHot).mul(.80));
+    const obsidianRock=mix(vec3(dot(rockSample,lumaWeights)),rockSample,.35);
+    rawRock=obsidianRock.mul(value(u.cliffTint,'color')).mul(strata).mul(float(1).sub(crevice.mul(.48))).mul(vec3(.56,.58,.64)).add(lavaGlow);
   }else{
     const creviceA=smoothstep(.34,.88,abs(sin(worldPos.x.mul(1.65).sub(worldPos.y.mul(2.8))).mul(cos(worldPos.z.mul(1.65).add(worldPos.y.mul(2.5))))));
     const vertFissure=float(1).sub(smoothstep(.05,.34,abs(sin(worldPos.x.mul(1.15).add(worldPos.z.mul(.95)).add(sin(worldPos.y.mul(1.2)).mul(.45))))));
@@ -253,7 +260,7 @@ export function terrain(material,u){
     const baseRock=rockSample.mul(value(u.cliffTint,'color')).mul(strata).mul(float(1).sub(crevice.mul(.50)));
     rawRock=mix(baseRock,baseRock.mul(vec3(1.16,1.12,1.01)).add(vec3(.06,.05,.03)),rimHighlight.mul(.65));
   }
-  const rockCol=mix(rawRock,grassCol.mul(.90),ledgeDust.mul(isSnow?.58:.34));
+  const rockCol=mix(rawRock,grassCol.mul(.90),ledgeDust.mul(isSnow?.68:isArid?.12:isVolcanic?.16:.36));
   const baseTerrainColor=grassCol.mul(weights.x).add(soilCol.mul(weights.y)).add(rockCol.mul(weights.z));
   const pavingHolder=u.paving||u.rock;
   const pavingUv=worldPos.xz.mul(.36);
@@ -281,7 +288,7 @@ export function terrain(material,u){
     const rockNormX=sample(u.rockNormal,worldPos.zy.mul(.088),flat).rgb;
     const rockNormZ=sample(u.rockNormal,worldPos.xy.mul(.088).add(vec2(.37,.19)),flat).rgb;
     const rockNorm=rockNormX.mul(triW.x).add(rockNormTop.mul(triW.y)).add(rockNormZ.mul(triW.z));
-    material.normalNode=normalMap(grassNorm.mul(weights.x).add(soilNorm.mul(weights.y)).add(rockNorm.mul(weights.z)),vec2(mix(.52,.86,weights.z).mul(float(1).sub(terrainPaving.mul(.45)))));
+    material.normalNode=normalMap(grassNorm.mul(weights.x).add(soilNorm.mul(weights.y)).add(rockNorm.mul(weights.z)),vec2(mix(.68,.96,weights.z).mul(float(1).sub(terrainPaving.mul(.45)))));
   }else material.normalNode=null;
   if(u.grassArm.value){
     const grassArmSample=sample(u.grassArm,coords[0].mul(.17));

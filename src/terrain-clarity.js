@@ -2,6 +2,7 @@
 // green wash. A directional hillshade plus slope-driven stone exposure makes
 // plateaus, ridges and valley floors legible at every zoom level while the
 // ground texture stays a single CanvasTexture (zero extra draw calls).
+import {isSnowBiome,isVolcanicBiome} from './terrain-biomes.js';
 const clamp=(value,low,high)=>Math.max(low,Math.min(high,value));
 const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 
@@ -39,14 +40,18 @@ export function terrainReliefSamples(land,resolution=CLARITY_RESOLUTION){
 export function terrainClarityPixels(land,resolution=CLARITY_RESOLUTION){
   const {shade,stone,diagnostics}=terrainReliefSamples(land,resolution),count=resolution*resolution;
   const relief=new Uint8ClampedArray(count*4),rock=new Uint8ClampedArray(count*4);
+  const snow=isSnowBiome(land.map),volcanic=isVolcanicBiome(land.map);
+  const shadowRgb=snow?[44,72,108]:volcanic?[16,14,16]:[20,30,44];
+  const lightRgb=snow?[244,250,255]:volcanic?[196,178,162]:[236,231,208];
+  const rockRgb=snow?[132,150,168]:volcanic?[62,54,52]:[142,128,100];
   for(let i=0;i<count;i++){
     const s=shade[i],dark=Math.max(0,1-s),light=Math.max(0,s-1),offset=i*4;
     if(dark>=light){
-      relief[offset]=20;relief[offset+1]=30;relief[offset+2]=44;relief[offset+3]=Math.round(clamp(dark*.62,0,.62)*255);
+      relief[offset]=shadowRgb[0];relief[offset+1]=shadowRgb[1];relief[offset+2]=shadowRgb[2];relief[offset+3]=Math.round(clamp(dark*(snow?.44:.62),0,.62)*255);
     }else{
-      relief[offset]=236;relief[offset+1]=231;relief[offset+2]=208;relief[offset+3]=Math.round(clamp(light*.75,0,.18)*255);
+      relief[offset]=lightRgb[0];relief[offset+1]=lightRgb[1];relief[offset+2]=lightRgb[2];relief[offset+3]=Math.round(clamp(light*.75,0,.18)*255);
     }
-    rock[offset]=142;rock[offset+1]=128;rock[offset+2]=100;rock[offset+3]=Math.round(stone[i]*255);
+    rock[offset]=rockRgb[0];rock[offset+1]=rockRgb[1];rock[offset+2]=rockRgb[2];rock[offset+3]=Math.round(stone[i]*(snow?.65:1)*255);
   }
   return {resolution,relief,rock,diagnostics};
 }

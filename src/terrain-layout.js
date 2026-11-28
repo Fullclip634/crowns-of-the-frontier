@@ -30,7 +30,7 @@ function cartRoad(land,town,end,local=false,connected=false){
 
 function defaultRoadEnd(land,town){
   if(land.map==='coast')return {x:Math.sign(town.x)*20,z:town.z};
-  return {x:land.map==='deepwoodravine'?0:town.x*.2,z:0};
+  return {x:0,z:0};
 }
 
 function dryRoad(land,road){
@@ -47,19 +47,21 @@ function dryRoad(land,road){
 
 export function terrainRoadPaths(land){
   if(land.roadPaths)return land.roadPaths;
+  const dryHub=land.map!=='coast'&&!(land.channels?.()?.length);
   if(!land.startingSites)return land.roadPaths=land.settlements
-    .map(town=>cartRoad(land,town,defaultRoadEnd(land,town))).filter(Boolean);
+    .map(town=>cartRoad(land,town,defaultRoadEnd(land,town),false,dryHub)).filter(Boolean);
   const roads=[],spans=bridgeSpans(land.map),fords=waterFords(land.map);
   for(const town of land.startingSites.filter(site=>site.type==='towncenter')){
     const approaches=[
       ...spans.map(span=>({x:span.center+Math.sign(town.x-span.center)*(span.halfLength+1.5),z:spanZ(span)})),
-      ...fords.map(ford=>({x:ford.center+Math.sign(town.x-ford.center)*(ford.halfLength+2),z:ford.z})),
+      ...fords.map(ford=>({x:ford.center+Math.sign(town.x-ford.center)*Math.max(2,ford.halfLength-.8),z:ford.z})),
     ];
     approaches.sort((a,b)=>Math.hypot(a.x-town.x,a.z-town.z)-Math.hypot(b.x-town.x,b.z-town.z));
     if(!approaches.length&&land.map!=='coast')approaches.push(defaultRoadEnd(land,town));
     let connected=0;
+    const isConnected=spans.length>0||fords.length>0||dryHub;
     for(const end of approaches){
-      const outlet=cartRoad(land,town,end,false,spans.length>0||fords.length>0);
+      const outlet=cartRoad(land,town,end,false,isConnected);
       if(dryRoad(land,outlet)){roads.push(outlet);connected++;if(connected>=2)break;}
     }
     for(const site of land.startingSites){
@@ -136,15 +138,15 @@ export function strokeTaperedRoad(ctx,points,{half,size,canvasSize,layers,gravel
       }
     }
   }
-  if(gravelColor){
+  if(gravelColor&&!connected){
     ctx.lineCap='round';
     const tail=points[points.length-1],prev=points[points.length-2],[ex,ey]=toPx(tail),[nx,ny]=toPx(prev);
     const dx=ex-nx,dy=ey-ny,len=Math.hypot(dx,dy)||1;
-    for(let d=0;d<9;d++){
+    for(let d=0;d<6;d++){
       const h=Math.sin((tail.x+d*3.1)*17.3+(tail.z-d*2.7)*31.7)*43758.5453,r=h-Math.floor(h);
-      const gx=ex-(dx/len)*(r*5.5)*scale+(r-.5)*4.2*scale,gy=ey-(dy/len)*(r*5.5)*scale+(Math.cos(d*2.1)-.5)*3.4*scale;
-      ctx.strokeStyle=gravelColor(.16+r*.28);ctx.lineWidth=(.75+r*.85)*scale;
-      ctx.beginPath();ctx.moveTo(gx,gy);ctx.lineTo(gx+.18*scale,gy+.18*scale);ctx.stroke();
+      const gx=ex-(dx/len)*(r*4.2)*scale+(r-.5)*2.8*scale,gy=ey-(dy/len)*(r*4.2)*scale+(Math.cos(d*2.1)-.5)*2.4*scale;
+      ctx.strokeStyle=gravelColor(.10+r*.16);ctx.lineWidth=(.34+r*.38)*scale;
+      ctx.beginPath();ctx.moveTo(gx,gy);ctx.lineTo(gx+.12*scale,gy+.12*scale);ctx.stroke();
     }
   }
   ctx.lineCap=prevCap;ctx.lineJoin=prevJoin;

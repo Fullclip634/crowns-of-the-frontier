@@ -262,51 +262,50 @@ def add_stratified_rock_block(bm, center, rx, ry, height, rings, sides, seed, fl
 
 
 def build_cliffwall_mesh(name, style, seed, mat):
-    """Builds an AoE2:DE chiseled vertical columnar limestone/granite cliff wall with deep fracture clefts & sunlit rim brow."""
+    """Builds an asymmetric interlocking AoE2:DE stratified rock escarpment with jagged crag spurs (no stamped circular pancakes!)."""
     bm = bmesh.new()
-    # Broad interlocking vertical fluted stone escarpments (flat rocky plateaus — separate inset cliffcap handles turf!)
-    add_stratified_rock_block(bm, Vector((0.0, 0.0, 0.0)), rx=1.64, ry=1.18, height=3.08, rings=10, sides=24, seed=seed, flat_top=True, taper_top=0.86)
-    add_stratified_rock_block(bm, Vector((-1.22, 0.10, 0.0)), rx=1.04, ry=0.92, height=2.58, rings=9, sides=18, seed=seed + 17, flat_top=True, taper_top=0.84)
-    add_stratified_rock_block(bm, Vector((1.24, -0.10, 0.0)), rx=1.06, ry=0.90, height=2.70, rings=9, sides=18, seed=seed + 31, flat_top=True, taper_top=0.84)
-    # Angular faceted talus / scree rock shelves wedged cleanly at the cliff foot
-    add_stratified_rock_block(bm, Vector((-0.62, -0.92, 0.0)), rx=0.68, ry=0.52, height=0.82, rings=5, sides=9, seed=seed + 47, flat_top=True, taper_top=0.68)
-    add_stratified_rock_block(bm, Vector((0.72, 0.86, 0.0)), rx=0.66, ry=0.50, height=0.76, rings=5, sides=9, seed=seed + 63, flat_top=True, taper_top=0.68)
-    add_stratified_rock_block(bm, Vector((0.28, -1.04, 0.0)), rx=0.46, ry=0.38, height=0.56, rings=4, sides=8, seed=seed + 89, flat_top=True, taper_top=0.62)
+    # Asymmetric multi-tiered escarpment massing: tall jagged spine + offset stepped flank bastions + sloping scree spurs
+    add_stratified_rock_block(bm, Vector((0.08, -0.06, 0.0)), rx=1.78, ry=1.10, height=3.24, rings=10, sides=22, seed=seed, flat_top=True, taper_top=0.84)
+    add_stratified_rock_block(bm, Vector((-1.32, 0.28, 0.0)), rx=1.14, ry=0.88, height=2.48, rings=9, sides=16, seed=seed + 19, flat_top=True, taper_top=0.80)
+    add_stratified_rock_block(bm, Vector((1.28, -0.32, 0.0)), rx=1.18, ry=0.84, height=2.84, rings=9, sides=16, seed=seed + 37, flat_top=True, taper_top=0.82)
+    add_stratified_rock_block(bm, Vector((-0.55, 0.72, 0.0)), rx=0.84, ry=0.66, height=1.82, rings=7, sides=12, seed=seed + 53, flat_top=True, taper_top=0.74)
+    # Irregular fractured foreground talus shelves & sloping scree buttresses that feather cliff feet cleanly into hills
+    add_stratified_rock_block(bm, Vector((-0.82, -0.94, 0.0)), rx=0.78, ry=0.56, height=0.92, rings=5, sides=10, seed=seed + 67, flat_top=True, taper_top=0.62)
+    add_stratified_rock_block(bm, Vector((0.88, 0.84, 0.0)), rx=0.76, ry=0.52, height=0.84, rings=5, sides=10, seed=seed + 83, flat_top=True, taper_top=0.62)
+    add_stratified_rock_block(bm, Vector((0.36, -1.06, 0.0)), rx=0.58, ry=0.44, height=0.60, rings=4, sides=8, seed=seed + 97, flat_top=True, taper_top=0.58)
+    add_stratified_rock_block(bm, Vector((-1.88, -0.18, 0.0)), rx=0.62, ry=0.52, height=1.18, rings=5, sides=9, seed=seed + 113, flat_top=True, taper_top=0.64)
 
     def wall_vc(co, n):
-        h = max(0.0, min(1.0, co.z / 3.12))
+        h = max(0.0, min(1.0, co.z / 3.28))
         ang = math.atan2(co.y, co.x)
-        # High-contrast vertical V-cleft AO & stepped horizontal strata shading (iconic AoE2:DE cliff readability!)
-        rib_a = abs(math.sin(ang * 5.0 + seed * 1.3))
-        rib_b = abs(math.sin(ang * 9.0 - seed * 0.8 + 0.65))
-        cleft_mask = 1.0 - max(0.0, min(1.0, math.pow(rib_a, 0.45) * 0.72 + math.pow(rib_b, 0.55) * 0.28))
-        # Darken vertical fracture cracks & cliff foot deeply while sunlit limestone ledges & upper rim glow crisply
+        # Organic geological strata + deep fractured vertical clefts (broken up across lobes, zero barcode striping!)
+        rib_a = abs(math.sin(ang * 4.0 + seed * 1.3 + co.x * 0.65))
+        rib_b = abs(math.sin(ang * 7.0 - seed * 0.8 + co.y * 0.85))
+        cleft_mask = 1.0 - max(0.0, min(1.0, math.pow(rib_a, 0.50) * 0.68 + math.pow(rib_b, 0.60) * 0.32))
         vert_face = 1.0 - max(0.0, min(1.0, n.z))
-        foot_dark = max(0.0, min(1.0, (0.28 - h) / 0.28))
-        strata_step = 0.84 + 0.18 * math.sin(co.z * 9.5 + co.x * 1.35) + 0.08 * math.cos(co.z * 19.0 - co.y * 1.6)
-        ao = (0.42 + 0.54 * (h * 0.58 + max(0.0, n.z) * 0.42)) * (1.0 - cleft_mask * 0.50 * vert_face) * (1.0 - foot_dark * 0.26)
+        foot_dark = max(0.0, min(1.0, (0.30 - h) / 0.30))
+        strata_step = 0.85 + 0.17 * math.sin(co.z * 8.8 + co.x * 1.15 - co.y * 0.65) + 0.07 * math.cos(co.z * 17.5 - co.y * 1.4)
+        ao = (0.44 + 0.52 * (h * 0.58 + max(0.0, n.z) * 0.42)) * (1.0 - cleft_mask * 0.46 * vert_face) * (1.0 - foot_dark * 0.28)
         ao = max(0.28, min(1.06, ao))
-        # Sun-bleached pale limestone/granite rim along the upper cliff lip (0.76 < h <= 1.0)
         rim_lip = max(0.0, min(1.0, (h - 0.74) / 0.20)) * (0.45 + 0.55 * max(0.0, n.z))
 
         if style == "volcanic":
-            rock = (0.48 * ao * strata_step, 0.44 * ao * strata_step, 0.43 * ao * strata_step)
-            rim = (0.64 * ao, 0.57 * ao, 0.52 * ao)
+            rock = (0.42 * ao * strata_step, 0.39 * ao * strata_step, 0.40 * ao * strata_step)
+            rim = (0.58 * ao, 0.52 * ao, 0.49 * ao)
             return (rock[0]*(1-rim_lip)+rim[0]*rim_lip, rock[1]*(1-rim_lip)+rim[1]*rim_lip, rock[2]*(1-rim_lip)+rim[2]*rim_lip)
         if style == "arid":
-            rock = (0.98 * ao * strata_step, 0.80 * ao * strata_step, 0.56 * ao * strata_step)
-            rim = (1.04 * ao, 0.92 * ao, 0.70 * ao)
+            rock = (0.98 * ao * strata_step, 0.78 * ao * strata_step, 0.52 * ao * strata_step)
+            rim = (1.04 * ao, 0.90 * ao, 0.66 * ao)
             return (rock[0]*(1-rim_lip)+rim[0]*rim_lip, rock[1]*(1-rim_lip)+rim[1]*rim_lip, rock[2]*(1-rim_lip)+rim[2]*rim_lip)
         if style == "snow":
-            rock = (0.70 * ao * strata_step, 0.78 * ao * strata_step, 0.88 * ao * strata_step)
+            rock = (0.64 * ao * strata_step, 0.74 * ao * strata_step, 0.86 * ao * strata_step)
             rim = (0.98 * ao, 0.99 * ao, 1.00 * ao)
             return (rock[0]*(1-rim_lip)+rim[0]*rim_lip, rock[1]*(1-rim_lip)+rim[1]*rim_lip, rock[2]*(1-rim_lip)+rim[2]*rim_lip)
 
-        # AoE2:DE cool-slate vertical crevices transitioning to sunlit warm pale-tan weathered limestone rim (ZERO neon green on rocks!)
-        cool_cleft = cleft_mask * 0.35 * vert_face
-        rock_r = (0.86 - cool_cleft * 0.22) * ao * strata_step
-        rock_g = (0.83 - cool_cleft * 0.16) * ao * strata_step
-        rock_b = (0.76 + cool_cleft * 0.04) * ao * strata_step
+        cool_cleft = cleft_mask * 0.34 * vert_face
+        rock_r = (0.86 - cool_cleft * 0.20) * ao * strata_step
+        rock_g = (0.83 - cool_cleft * 0.14) * ao * strata_step
+        rock_b = (0.76 + cool_cleft * 0.05) * ao * strata_step
         rim_r, rim_g, rim_b = 1.02 * ao, 0.97 * ao, 0.84 * ao
         return (
             rock_r * (1.0 - rim_lip) + rim_r * rim_lip,
@@ -322,13 +321,13 @@ def build_cliffwall_mesh(name, style, seed, mat):
 
 
 def build_cliffcap_mesh(name, style, seed, mat):
-    """Builds a crisp inset grassy/snowy/sandy plateau turf cap sitting cleanly INSIDE the sunlit limestone cliff rim
-    (so the pale exposed stone brow frames every cliff edge like AoE2:DE, with zero puffy overhanging cushions!)."""
+    """Builds a crisp inset grassy/snowy/sandstone plateau cap matching the asymmetric escarpment shelves."""
     bm = bmesh.new()
     shelves = [
-        (Vector((0.0, 0.0, 3.04)), 1.18, 0.84, 0.13, 20, seed),
-        (Vector((-1.22, 0.10, 2.54)), 0.74, 0.64, 0.11, 16, seed + 17),
-        (Vector((1.24, -0.10, 2.66)), 0.76, 0.63, 0.11, 16, seed + 31),
+        (Vector((0.08, -0.06, 3.20)), 1.26, 0.78, 0.13, 18, seed),
+        (Vector((-1.32, 0.28, 2.44)), 0.78, 0.60, 0.11, 14, seed + 19),
+        (Vector((1.28, -0.32, 2.80)), 0.82, 0.58, 0.11, 14, seed + 37),
+        (Vector((-0.55, 0.72, 1.78)), 0.54, 0.42, 0.09, 12, seed + 53),
     ]
     for center, rx, ry, thick, sides, sd in shelves:
         bot_ring, mid_ring, top_ring = [], [], []
@@ -351,14 +350,21 @@ def build_cliffcap_mesh(name, style, seed, mat):
             bm.faces.new((top_ring[s], top_ring[sn], top_c))
 
     def cap_vc(co, n):
-        sun = max(0.0, min(1.0, n.z * 0.30 + 0.70))
+        sun = max(0.0, min(1.0, n.z * 0.25 + 0.75))
         dapple = 0.92 + 0.10 * math.sin(co.x * 2.8 + co.y * 2.4 + seed)
-        # Neutral-warm AO multiplier so Poly Haven grass/snow/sand textures blend 1:1 with terrain!
+        # Soft stone/moss rim blending near outer cap skirt so adjacent cliff plateaus merge organically (zero oval cookies!)
+        rim_blend = max(0.0, min(1.0, 1.0 - n.z))
         if style == "snow":
-            return (0.94 * sun, 0.96 * sun, 0.99 * sun)
+            return (0.98 * sun, 0.99 * sun, 1.00 * sun)
         if style == "arid":
-            return (0.96 * sun * dapple, 0.88 * sun * dapple, 0.72 * sun * dapple)
-        return (0.85 * sun * dapple, 0.92 * sun * dapple, 0.76 * sun * dapple)
+            return (1.00 * sun * dapple, 0.78 * sun * dapple, 0.48 * sun * dapple)
+        turf = (0.76 * sun * dapple, 0.86 * sun * dapple, 0.68 * sun * dapple)
+        edge = (0.78 * sun, 0.76 * sun, 0.68 * sun)
+        return (
+            turf[0] * (1.0 - rim_blend * 0.55) + edge[0] * (rim_blend * 0.55),
+            turf[1] * (1.0 - rim_blend * 0.55) + edge[1] * (rim_blend * 0.55),
+            turf[2] * (1.0 - rim_blend * 0.55) + edge[2] * (rim_blend * 0.55),
+        )
 
     mesh = finalize_mesh(bm, name, mat, cap_vc, uv_scale=0.34, smooth=False)
     obj = bpy.data.objects.new(name, mesh)
@@ -368,40 +374,43 @@ def build_cliffcap_mesh(name, style, seed, mat):
 
 
 def build_mountain_mesh(name, style, seed, mat):
-    """Builds a chiseled AoE2:DE alpine granite massif with crisp faceted crag ridges and deep shadow ravines."""
+    """Builds a rugged asymmetric alpine/volcanic granite massif with natural ridge-lines and zero vertical polygon striping."""
     bm = bmesh.new()
-    # Chiseled faceted central crag + interlocking stepped limestone/granite ridges + flat rocky shoulders
-    add_stratified_rock_block(bm, Vector((0.0, 0.0, 0.0)), rx=2.08, ry=1.82, height=5.5, rings=11, sides=20, seed=seed, flat_top=False, taper_top=0.14)
-    add_stratified_rock_block(bm, Vector((-1.26, 0.56, 0.0)), rx=1.44, ry=1.24, height=3.85, rings=9, sides=16, seed=seed + 23, flat_top=False, taper_top=0.18)
-    add_stratified_rock_block(bm, Vector((1.24, -0.52, 0.0)), rx=1.42, ry=1.22, height=3.45, rings=9, sides=16, seed=seed + 41, flat_top=False, taper_top=0.20)
-    add_stratified_rock_block(bm, Vector((0.20, 1.24, 0.0)), rx=1.24, ry=1.00, height=2.10, rings=7, sides=14, seed=seed + 59, flat_top=True, taper_top=0.76)
-    add_stratified_rock_block(bm, Vector((-0.34, -1.24, 0.0)), rx=1.20, ry=0.96, height=1.85, rings=7, sides=14, seed=seed + 71, flat_top=True, taper_top=0.76)
+    # Asymmetric multi-peak ridge massif with varied heights & broad buttress aprons
+    add_stratified_rock_block(bm, Vector((0.12, -0.08, 0.0)), rx=2.24, ry=1.74, height=5.85, rings=11, sides=18, seed=seed, flat_top=False, taper_top=0.12)
+    add_stratified_rock_block(bm, Vector((-1.42, 0.62, 0.0)), rx=1.52, ry=1.22, height=4.10, rings=9, sides=15, seed=seed + 23, flat_top=False, taper_top=0.16)
+    add_stratified_rock_block(bm, Vector((1.38, -0.58, 0.0)), rx=1.46, ry=1.18, height=3.35, rings=9, sides=15, seed=seed + 41, flat_top=False, taper_top=0.18)
+    add_stratified_rock_block(bm, Vector((0.28, 1.32, 0.0)), rx=1.34, ry=1.02, height=2.28, rings=7, sides=13, seed=seed + 59, flat_top=True, taper_top=0.72)
+    add_stratified_rock_block(bm, Vector((-0.44, -1.30, 0.0)), rx=1.28, ry=0.98, height=1.75, rings=7, sides=13, seed=seed + 71, flat_top=True, taper_top=0.70)
 
     def mtn_vc(co, n):
-        h = max(0.0, min(1.0, co.z / 5.5))
-        ang = math.atan2(co.y, co.x)
-        rib = 1.0 - math.pow(abs(math.sin(ang * 2.5 + seed)), 0.55)
-        vert_face = 1.0 - max(0.0, min(1.0, n.z))
-        ao = (0.44 + 0.52 * (h * 0.65 + max(0.0, n.z) * 0.35)) * (1.0 - rib * 0.36 * vert_face)
-        ao = max(0.30, min(1.05, ao))
-        strata = 0.86 + 0.16 * math.sin(co.z * 6.4 - co.x * 0.95)
+        h = max(0.0, min(1.0, co.z / 5.85))
+        # Natural geological bedding & facet lighting — avoid periodic angular ribs that cause dark vertical stripes!
+        strata = 0.87 + 0.13 * math.sin(co.z * 5.2 + co.x * 0.72 - co.y * 0.58) + 0.06 * math.cos(co.z * 11.4 + co.y * 0.9)
+        sun_side = max(0.0, min(1.0, n.x * 0.35 + n.y * 0.25 + n.z * 0.65 + 0.45))
+        ao = max(0.34, min(1.05, 0.46 + 0.50 * (h * 0.55 + sun_side * 0.45)))
         if style == "volcanic":
-            return (0.46 * ao * strata, 0.42 * ao * strata, 0.42 * ao * strata)
+            # Deep obsidian charcoal peaks with subtle ember-warm mineral tint near basal fissures
+            warm_foot = max(0.0, min(1.0, (0.28 - h) / 0.28)) * 0.14
+            return (
+                (0.38 + warm_foot) * ao * strata,
+                (0.34 + warm_foot * 0.35) * ao * strata,
+                0.36 * ao * strata,
+            )
         if style == "snow":
-            snow = max(0.0, min(1.0, (h - 0.28) * 2.1 + max(0.0, n.z - 0.34)))
-            r = 0.68 * ao * strata * (1.0 - snow) + 0.99 * ao * snow
-            g = 0.76 * ao * strata * (1.0 - snow) + 1.00 * ao * snow
-            b = 0.86 * ao * strata * (1.0 - snow) + 1.00 * ao * snow
+            snow = max(0.0, min(1.0, (h - 0.22) * 2.2 + max(0.0, n.z - 0.30) * 1.15))
+            r = 0.62 * ao * strata * (1.0 - snow) + 0.99 * ao * snow
+            g = 0.72 * ao * strata * (1.0 - snow) + 1.00 * ao * snow
+            b = 0.84 * ao * strata * (1.0 - snow) + 1.00 * ao * snow
             return (r, g, b)
-        # Authentic AoE2:DE weathered slate-limestone crags with pale sunlit granite ridges (no fake neon green paint!)
-        peak = max(0.0, min(1.0, (h - 0.64) * 2.4)) * max(0.0, n.z * 0.65 + 0.35)
-        base_r, base_g, base_b = 0.88 * ao * strata, 0.85 * ao * strata, 0.78 * ao * strata
+        peak = max(0.0, min(1.0, (h - 0.60) * 2.3)) * max(0.0, n.z * 0.65 + 0.35)
+        base_r, base_g, base_b = 0.86 * ao * strata, 0.83 * ao * strata, 0.76 * ao * strata
         r = base_r * (1.0 - peak) + 0.98 * ao * peak
         g = base_g * (1.0 - peak) + 0.97 * ao * peak
-        b = base_b * (1.0 - peak) + 0.91 * ao * peak
+        b = base_b * (1.0 - peak) + 0.92 * ao * peak
         return (r, g, b)
 
-    mesh = finalize_mesh(bm, name, mat, mtn_vc, uv_scale=0.22, smooth=False)
+    mesh = finalize_mesh(bm, name, mat, mtn_vc, uv_scale=0.22, smooth=(style == "volcanic"))
     obj = bpy.data.objects.new(name, mesh)
     obj["assetKey"] = name
     obj["assetMaterial"] = "rock"

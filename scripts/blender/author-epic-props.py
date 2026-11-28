@@ -389,34 +389,37 @@ def build_waterfall(mats, tiered=False):
     key = "waterfall:tiered" if tiered else "waterfall:single"
     root = make_root(key)
 
-    # A. Stratified vertical canyon gorge cliffs with lush mossy tops flanking the cascade
+    # A. Tapered organic granite gorge cliffs that flare smoothly down into riverbanks (no blocky cylinders!)
     bm_rock = bmesh.new()
     if not tiered:
-        # Back cliff wall & highland gorge cheeks (vertical striated columns, flat grassy tops!)
-        add_canyon_pillar(bm_rock, (0.0, 2.3, 0.0), 5.6, 2.5, 6.2, seed=11, flat_top=True, sides=14)
-        add_canyon_pillar(bm_rock, (-5.6, 0.5, 0.0), 2.9, 2.8, 6.6, seed=21, flat_top=True, sides=14)
-        add_canyon_pillar(bm_rock, (5.6, 0.5, 0.0), 2.9, 2.8, 6.5, seed=29, flat_top=True, sides=14)
-        add_canyon_pillar(bm_rock, (-7.8, -0.7, 0.0), 2.6, 2.4, 4.1, seed=37, flat_top=True, sides=12)
-        add_canyon_pillar(bm_rock, (7.8, -0.7, 0.0), 2.6, 2.4, 4.0, seed=43, flat_top=True, sides=12)
-        # Wet plunge-pool boulders
-        add_sculpted_rock(bm_rock, (-4.5, -2.5, 0.55), (1.6, 1.4, 0.95), seed=51, subdiv=2)
-        add_sculpted_rock(bm_rock, (4.6, -2.4, 0.55), (1.7, 1.3, 1.00), seed=57, subdiv=2)
-        add_sculpted_rock(bm_rock, (-2.3, -2.9, 0.30), (0.9, 0.8, 0.52), seed=63, subdiv=1)
-        add_sculpted_rock(bm_rock, (2.5, -3.0, 0.30), (1.0, 0.8, 0.52), seed=67, subdiv=1)
+        add_canyon_pillar(bm_rock, (0.0, 2.5, 0.0), 5.8, 2.6, 6.2, seed=11, flat_top=True, sides=16)
+        add_canyon_pillar(bm_rock, (-5.5, 0.8, 0.0), 3.1, 2.9, 6.4, seed=21, flat_top=False, sides=16)
+        add_canyon_pillar(bm_rock, (5.5, 0.6, 0.0), 3.0, 2.9, 6.1, seed=29, flat_top=False, sides=16)
+        # Stepped wing buttresses tapering smoothly down into the valley banks
+        add_canyon_pillar(bm_rock, (-7.9, -0.5, 0.0), 2.9, 2.5, 3.6, seed=37, flat_top=False, sides=14)
+        add_canyon_pillar(bm_rock, (8.0, -0.6, 0.0), 2.8, 2.5, 3.4, seed=43, flat_top=False, sides=14)
+        add_sculpted_rock(bm_rock, (-9.8, -1.6, 0.85), (2.4, 2.0, 1.35), seed=45, subdiv=2)
+        add_sculpted_rock(bm_rock, (9.8, -1.5, 0.80), (2.3, 1.9, 1.25), seed=49, subdiv=2)
+        # Wet mossy plunge-pool boulders flanking the cascade
+        add_sculpted_rock(bm_rock, (-4.7, -2.5, 0.52), (1.75, 1.45, 0.92), seed=51, subdiv=2)
+        add_sculpted_rock(bm_rock, (4.8, -2.3, 0.54), (1.85, 1.35, 0.98), seed=57, subdiv=2)
+        add_sculpted_rock(bm_rock, (-2.5, -3.1, 0.26), (1.0, 0.85, 0.46), seed=63, subdiv=2)
+        add_sculpted_rock(bm_rock, (2.7, -3.2, 0.28), (1.1, 0.82, 0.48), seed=67, subdiv=2)
     else:
-        # Tall upper highland gorge + wide rocky mid-shelf + lower flanking striated basalt cheeks!
-        add_canyon_pillar(bm_rock, (0.0, 3.8, 0.0), 6.2, 2.7, 8.6, seed=101, flat_top=True, sides=14)
-        add_canyon_pillar(bm_rock, (0.0, 0.5, 0.0), 5.8, 2.4, 4.5, seed=109, flat_top=True, sides=14)
-        add_canyon_pillar(bm_rock, (-6.0, 2.3, 0.0), 3.0, 2.9, 9.0, seed=113, flat_top=True, sides=14)
-        add_canyon_pillar(bm_rock, (6.0, 2.3, 0.0), 3.0, 2.9, 8.9, seed=119, flat_top=True, sides=14)
-        add_canyon_pillar(bm_rock, (-6.6, -1.1, 0.0), 2.9, 2.7, 5.2, seed=127, flat_top=True, sides=12)
-        add_canyon_pillar(bm_rock, (6.6, -1.1, 0.0), 2.9, 2.7, 5.1, seed=131, flat_top=True, sides=12)
-        add_canyon_pillar(bm_rock, (-8.8, -2.2, 0.0), 2.4, 2.2, 3.1, seed=133, flat_top=True, sides=10)
-        add_canyon_pillar(bm_rock, (8.8, -2.2, 0.0), 2.4, 2.2, 3.0, seed=135, flat_top=True, sides=10)
-        add_sculpted_rock(bm_rock, (-5.1, -4.1, 0.60), (1.8, 1.5, 1.05), seed=137, subdiv=2)
-        add_sculpted_rock(bm_rock, (5.2, -4.0, 0.60), (1.8, 1.5, 1.05), seed=141, subdiv=2)
+        add_canyon_pillar(bm_rock, (0.0, 3.9, 0.0), 6.4, 2.8, 8.6, seed=101, flat_top=True, sides=16)
+        add_canyon_pillar(bm_rock, (0.0, 0.6, 0.0), 6.0, 2.5, 4.5, seed=109, flat_top=True, sides=16)
+        add_canyon_pillar(bm_rock, (-5.9, 2.4, 0.0), 3.2, 3.0, 8.8, seed=113, flat_top=False, sides=16)
+        add_canyon_pillar(bm_rock, (5.9, 2.2, 0.0), 3.1, 3.0, 8.5, seed=119, flat_top=False, sides=16)
+        add_canyon_pillar(bm_rock, (-6.8, -0.9, 0.0), 3.1, 2.8, 4.9, seed=127, flat_top=False, sides=14)
+        add_canyon_pillar(bm_rock, (6.8, -1.0, 0.0), 3.0, 2.8, 4.7, seed=131, flat_top=False, sides=14)
+        add_canyon_pillar(bm_rock, (-9.1, -2.1, 0.0), 2.7, 2.4, 2.8, seed=133, flat_top=False, sides=12)
+        add_canyon_pillar(bm_rock, (9.1, -2.2, 0.0), 2.7, 2.3, 2.6, seed=135, flat_top=False, sides=12)
+        add_sculpted_rock(bm_rock, (-11.0, -3.1, 0.72), (2.4, 2.0, 1.15), seed=136, subdiv=2)
+        add_sculpted_rock(bm_rock, (11.0, -3.1, 0.70), (2.3, 1.9, 1.10), seed=138, subdiv=2)
+        add_sculpted_rock(bm_rock, (-5.2, -4.1, 0.58), (1.9, 1.5, 1.02), seed=137, subdiv=2)
+        add_sculpted_rock(bm_rock, (5.3, -3.9, 0.56), (1.9, 1.5, 1.00), seed=141, subdiv=2)
 
-    mesh_rock = finalize_mesh(bm_rock, f"{key}_rock", mats["rock"], lambda co, fn: rock_color_fn(co, fn, moss=True, wet_z=1.8), smooth=False)
+    mesh_rock = finalize_mesh(bm_rock, f"{key}_rock", mats["rock"], lambda co, fn: rock_color_fn(co, fn, moss=True, wet_z=1.8), smooth=True)
     attach_mesh(root, "CliffRock", mesh_rock, "rock")
 
     # B. Smooth luminous pouring water sheet + upper highland river headwaters lip!
@@ -475,18 +478,24 @@ def build_waterfall(mats, tiered=False):
     mesh_water = finalize_mesh(bm_water, f"{key}_sheet", mats["waterSheet"], water_sheet_color, preserve_uv=True, recalc_normals=False, smooth=True)
     attach_mesh(root, "WaterSheet", mesh_water, "waterSheet")
 
-    # C. Smooth organic churning plunge-pool whitewater foam cushions (NO uniform bead row!)
+    # C. Multi-scale billowing plunge-pool whitewater froth + trailing downstream foam streaks (no uniform sausage!)
     bm_foam = bmesh.new()
     base_y = -3.45 if tiered else -2.25
-    foam_span = 4.95 if tiered else 4.05
-    for i in range(10):
-        u = (i / 9.0) * 2.0 - 1.0
-        fx = u * foam_span + math.sin(i * 3.7) * 0.22
-        fy = base_y - (1.0 - u * u) * 0.88 + math.cos(i * 2.3) * 0.28
-        rad = (1.12 - abs(u) * 0.30) * (1.15 if tiered else 1.0) * (0.86 + 0.28 * hash3(i, 2.0, 3.0))
-        add_foliage_lobe(bm_foam, (fx, fy, 0.34), (rad * 1.18, rad * 0.94, rad * 0.50), seed=200 + i * 7, subdiv=2)
+    foam_span = 4.65 if tiered else 3.85
+    for i in range(9):
+        u = (i / 8.0) * 2.0 - 1.0
+        fx = u * foam_span + math.sin(i * 4.1) * 0.38
+        fy = base_y - (1.0 - u * u) * 1.05 + math.cos(i * 2.7) * 0.42
+        rad = (0.98 - abs(u) * 0.34) * (1.14 if tiered else 1.0) * (0.76 + 0.44 * hash3(i, 2.0, 3.0))
+        add_foliage_lobe(bm_foam, (fx, fy, 0.22), (rad * 1.12, rad * 0.86, rad * 0.34), seed=200 + i * 7, subdiv=2)
+    # Low trailing downstream froth ripples spreading naturally into the river current
+    for j in range(5):
+        u = (j / 4.0) * 2.0 - 1.0
+        fx = u * (foam_span * 0.78) + math.sin(j * 3.1) * 0.28
+        fy = base_y - 1.45 - (1.0 - abs(u)) * 1.15 + math.cos(j * 2.1) * 0.30
+        add_foliage_lobe(bm_foam, (fx, fy, 0.06), (0.85, 1.15, 0.10), seed=280 + j * 11, subdiv=2)
 
-    mesh_foam = finalize_mesh(bm_foam, f"{key}_foam", mats["foam"], lambda co, fn: lerp3((0.82, 0.95, 0.99), (1.0, 1.0, 1.0), clamp(fn.z * 0.6 + 0.4)), smooth=True)
+    mesh_foam = finalize_mesh(bm_foam, f"{key}_foam", mats["foam"], lambda co, fn: lerp3((0.76, 0.93, 0.99), (1.0, 1.0, 1.0), clamp(fn.z * 0.55 + clamp(co.z * 1.6) * 0.45)), smooth=True)
     attach_mesh(root, "SplashFoam", mesh_foam, "foam")
     return root
 
@@ -497,18 +506,24 @@ def build_waterfall(mats, tiered=False):
 def build_rapid_rock(mats):
     root = make_root("rapid:rock")
     bm_r = bmesh.new()
-    add_sculpted_rock(bm_r, (0.0, 0.0, 0.32), (1.05, 0.92, 0.62), seed=401, subdiv=2)
-    add_sculpted_rock(bm_r, (0.85, -0.45, 0.22), (0.62, 0.55, 0.42), seed=409, subdiv=1)
-    add_sculpted_rock(bm_r, (-0.75, 0.35, 0.18), (0.55, 0.48, 0.36), seed=419, subdiv=1)
-    attach_mesh(root, "RapidBoulders", finalize_mesh(bm_r, "rapid_rock", mats["rock"], lambda co, fn: rock_color_fn(co, fn, moss=True, wet_z=0.55)), "rock")
+    # Smooth river-worn mossy boulders with darkened wet waterline bases
+    add_sculpted_rock(bm_r, (0.0, 0.0, 0.28), (1.02, 0.88, 0.56), seed=401, subdiv=2)
+    add_sculpted_rock(bm_r, (0.82, -0.40, 0.18), (0.62, 0.52, 0.36), seed=409, subdiv=2)
+    add_sculpted_rock(bm_r, (-0.72, 0.32, 0.15), (0.54, 0.46, 0.30), seed=419, subdiv=2)
+    attach_mesh(root, "RapidBoulders", finalize_mesh(bm_r, "rapid_rock", mats["rock"], lambda co, fn: rock_color_fn(co, fn, moss=True, wet_z=0.52), smooth=True), "rock")
 
+    # Sleek, low-profile organic waterline swirl & downstream V-wake froth (ZERO faceted pentagon petals!)
     bm_f = bmesh.new()
-    # Sculpted V-shaped whitewater collar around boulders
-    for i in range(6):
-        a = (i / 6.0) * math.tau
-        fx, fy = math.cos(a) * 1.12, math.sin(a) * 1.02 - 0.18
-        add_foliage_lobe(bm_f, (fx, fy, 0.07), (0.48, 0.42, 0.11), seed=430 + i * 5, subdiv=1)
-    attach_mesh(root, "RapidFoam", finalize_mesh(bm_f, "rapid_foam", mats["foam"], lambda co, fn: lerp3((0.72, 0.90, 0.96), (0.98, 1.0, 1.0), clamp(fn.z * 0.5 + 0.5))), "foam")
+    wake_lobes = [
+        (0.0, 0.72, 0.03, (0.62, 0.32, 0.055), 431),
+        (-0.76, 0.22, 0.025, (0.48, 0.56, 0.048), 437),
+        (0.84, 0.06, 0.025, (0.50, 0.58, 0.048), 443),
+        (-0.48, -0.68, 0.022, (0.42, 0.72, 0.042), 449),
+        (0.56, -0.78, 0.022, (0.44, 0.76, 0.042), 457),
+    ]
+    for fx, fy, fz, rads, sd in wake_lobes:
+        add_foliage_lobe(bm_f, (fx, fy, fz), rads, seed=sd, subdiv=2)
+    attach_mesh(root, "RapidFoam", finalize_mesh(bm_f, "rapid_foam", mats["foam"], lambda co, fn: lerp3((0.66, 0.88, 0.96), (0.98, 1.0, 1.0), clamp(fn.z * 0.45 + 0.45)), smooth=True), "foam")
     return root
 
 
