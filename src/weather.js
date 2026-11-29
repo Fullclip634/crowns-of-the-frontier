@@ -7,7 +7,6 @@ import {isSnowBiome,isAridBiome} from './terrain-biomes.js';
 import {biomeAtmosphere} from './sky-atmosphere.js';
 import {ensureAtmosphereUniforms} from './atmosphere-uniforms.js';
 import {NightAtmosphere} from './night-atmosphere.js';
-import {LivingWorld} from './living-world.js';
 import {markInstancePrefix} from './render-batches.js';
 
 export const WEATHER_NAMES={clear:'Clear skies',cloudy:'Cloudy',rain:'Rain',storm:'Storm',snow:'Snowfall'};
@@ -136,7 +135,6 @@ export class WeatherRenderer {
     this.cloudSeeds=Array.from({length:36},()=>({x:(rng()-.5)*220,z:(rng()-.5)*220,y:62+rng()*24,scale:9+rng()*11}));
     this.daylight=new DayNightLighting(view);
     this.nightAtmosphere=new NightAtmosphere(view,this.group);
-    this.livingWorld=new LivingWorld(view,this.group);
   }
   instances(geometry,material,capacity){const mesh=new THREE.InstancedMesh(geometry,material,capacity);mesh.count=0;mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.userData.weather3d=true;this.group.add(mesh);return mesh;}
   updateRoofs(){
@@ -208,10 +206,9 @@ export class WeatherRenderer {
       this.clouds.setColorAt(i,this.cloudTint);
     }if(this.clouds.count>0){markInstancePrefix(this.clouds,this.clouds.count);if(this.clouds.instanceColor){this.clouds.instanceColor.clearUpdateRanges();this.clouds.instanceColor.addUpdateRange(0,this.clouds.count*3);this.clouds.instanceColor.needsUpdate=true;}}
     this.nightAtmosphere.update(time,night,windX,windZ,menu);
-    this.livingWorld.update(time,night,windX,windZ,menu);
-    v.weatherDiagnostics={type:state.type,rain:this.rain.count,snow:this.snow.count,ripples:this.ripples.count,clouds:this.clouds.count,wetness:this.wetness,nightGlows:this.nightAtmosphere.groundGlows.count,chimneySmoke:this.nightAtmosphere.chimneySmoke.count,hearthSparks:this.nightAtmosphere.hearthSparks.count,settlementAprons:this.livingWorld.aprons.count,farmWheat:this.livingWorld.farmWheat.count,birds:this.livingWorld.birds.count,ambientMotes:this.livingWorld.motes.count,drawCalls:[this.rain,this.snow,this.ripples,this.clouds,this.nightAtmosphere.groundGlows,this.nightAtmosphere.chimneySmoke,this.nightAtmosphere.hearthSparks,this.livingWorld.aprons,this.livingWorld.farmWheat,this.livingWorld.birds,this.livingWorld.motes].filter(mesh=>mesh.count>0).length};
+    v.weatherDiagnostics={type:state.type,rain:this.rain.count,snow:this.snow.count,ripples:this.ripples.count,clouds:this.clouds.count,wetness:this.wetness,nightGlows:this.nightAtmosphere.groundGlows.count,chimneySmoke:this.nightAtmosphere.chimneySmoke.count,hearthSparks:this.nightAtmosphere.hearthSparks.count,drawCalls:[this.rain,this.snow,this.ripples,this.clouds,this.nightAtmosphere.groundGlows,this.nightAtmosphere.chimneySmoke,this.nightAtmosphere.hearthSparks].filter(mesh=>mesh.count>0).length};
   }
-  dispose(){const v=this.view;this.livingWorld.dispose();this.nightAtmosphere.dispose();this.daylight.dispose();v.scene.background.copy(this.base.background);v.scene.fog.color.copy(this.base.fog);v.scene.fog.near=this.base.near;v.scene.fog.far=this.base.far;v.sun.color.copy(this.base.sun);v.sun.intensity=this.base.key;v.hemi.color.copy(this.base.hemi);v.hemi.intensity=this.base.fill;for(const mesh of [...this.group.children]){mesh.geometry.dispose();mesh.material.dispose();mesh.dispose();}this.rainTex.dispose();this.snowTex.dispose();this.rippleTex.dispose();this.group.removeFromParent();}
+  dispose(){const v=this.view;this.nightAtmosphere.dispose();this.daylight.dispose();v.scene.background.copy(this.base.background);v.scene.fog.color.copy(this.base.fog);v.scene.fog.near=this.base.near;v.scene.fog.far=this.base.far;v.sun.color.copy(this.base.sun);v.sun.intensity=this.base.key;v.hemi.color.copy(this.base.hemi);v.hemi.intensity=this.base.fill;for(const mesh of [...this.group.children]){mesh.geometry.dispose();mesh.material.dispose();mesh.dispose();}this.rainTex.dispose();this.snowTex.dispose();this.rippleTex.dispose();this.group.removeFromParent();}
 }
 
 export function installWeather(WorldView){const p=WorldView.prototype,attach=p.attach,render=p.render;

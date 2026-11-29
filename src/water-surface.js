@@ -176,20 +176,19 @@ export function configureWaterSurface(material){
       float frontierSunAlign = max(dot(frontierReflection, normalize(frontierWaterSunDir)), 0.0);
       float frontierGlint = pow(frontierSunAlign, 96.0) * 1.45 + pow(frontierSunAlign, 20.0) * 0.22;
       outgoingLight += frontierWaterSunColor * frontierGlint * frontierWaterLight * smoothstep(0.0, 0.32, frontierShore);
-      // Animate frothy shoreline lap & surf bands along BOTH shallow shoals and steep river/gorge banks!
-      if (frontierShore < 2.65) {
-        vec2 frontierDrift = vec2(frontierWaterTime * 0.18, -frontierWaterTime * 0.22);
-        float frontierCells = frontierWaterNoise(vFrontierWaterXZ * 1.85 + frontierDrift);
-        float frontierLace = frontierWaterDetail > 0.5 ? frontierWaterNoise(vFrontierWaterXZ * 4.6 - frontierDrift * 1.45) : frontierCells;
-        float frontierFoamNoise = mix(frontierCells, frontierLace, 0.46);
-        float frontierSurfPhase = sin(frontierShore * 3.4 - frontierWaterTime * 2.0 + frontierCells * 2.8 + dot(vFrontierWaterXZ, vec2(0.18, 0.28)));
-        float frontierSurfBand = smoothstep(0.24, 0.86, frontierSurfPhase) * (1.0 - smoothstep(0.32, 2.45, frontierShore));
-        float frontierWash = 0.24 * sin(dot(vFrontierWaterXZ, vec2(0.27, 0.62)) + frontierWaterTime * 1.35) + (frontierCells - 0.5) * 0.42;
-        float frontierBankLap = (1.0 - smoothstep(0.12, 1.32, frontierShore + frontierWash)) * smoothstep(0.02, 0.22, frontierShore);
-        float frontierShallowFoam = (1.0 - smoothstep(0.14, 0.62, frontierDepth + frontierWash * 0.5)) * (1.0 - smoothstep(0.75, 2.15, frontierShore));
-        float frontierLacing = smoothstep(0.24, 0.72, frontierFoamNoise + frontierBankLap * 0.24) * smoothstep(0.03, 0.18, frontierShore);
-        float frontierFoamMask = clamp((max(frontierBankLap, frontierShallowFoam) * 0.96 + frontierSurfBand * 0.68) * frontierLacing * frontierWaterFoam, 0.0, 0.94);
-        vec3 frontierFoamColor = mix(vec3(0.88, 0.96, 0.98), vec3(0.99, 1.0, 1.0), max(frontierSurfBand, frontierBankLap)) * frontierWaterLight;
+      if (frontierShore < 2.20 && frontierDepth < 0.96) {
+        vec2 frontierDrift = vec2(frontierWaterTime * 0.16, -frontierWaterTime * 0.12);
+        float frontierCells = frontierWaterNoise(vFrontierWaterXZ * 1.75 + frontierDrift);
+        float frontierLace = frontierWaterDetail > 0.5 ? frontierWaterNoise(vFrontierWaterXZ * 4.4 - frontierDrift * 1.45) : frontierCells;
+        float frontierFoamNoise = mix(frontierCells, frontierLace, 0.44);
+        // Advancing & receding rhythmic surf band plus tight shoreline edge froth.
+        float frontierSurfPhase = sin(frontierDepth * 6.8 - frontierWaterTime * 1.9 + frontierCells * 2.6 + dot(vFrontierWaterXZ, vec2(0.18, 0.24)));
+        float frontierSurfBand = smoothstep(0.28, 0.88, frontierSurfPhase) * (1.0 - smoothstep(0.18, 0.86, frontierDepth)) * (1.0 - smoothstep(0.85, 2.20, frontierShore));
+        float frontierWash = 0.12 * sin(dot(vFrontierWaterXZ, vec2(0.27, 0.58)) + frontierWaterTime * 1.15) + (frontierCells - 0.5) * 0.20;
+        float frontierWaterline = (1.0 - smoothstep(0.14, 0.58, frontierDepth + frontierWash)) * (1.0 - smoothstep(0.55, 1.55, frontierShore));
+        float frontierLacing = smoothstep(0.30, 0.76, frontierFoamNoise) * smoothstep(0.04, 0.20, frontierShore);
+        float frontierFoamMask = clamp((frontierWaterline * 0.94 + frontierSurfBand * 0.64) * frontierLacing * frontierWaterFoam, 0.0, 0.95);
+        vec3 frontierFoamColor = mix(vec3(0.88, 0.95, 0.97), vec3(0.99, 1.0, 1.0), frontierSurfBand) * frontierWaterLight;
         outgoingLight = mix(outgoingLight, frontierFoamColor, frontierFoamMask);
       }
       if (vFrontierWaterBank.z > 0.02) {
@@ -201,7 +200,7 @@ export function configureWaterSurface(material){
       }
       #include <opaque_fragment>`);
   };
-  material.customProgramCacheKey=()=> 'frontier-water-depth-weather-v14';material.needsUpdate=true;
+  material.customProgramCacheKey=()=> 'frontier-water-depth-weather-v15';material.needsUpdate=true;
 }
 
 export function animateWaterSurface(view){

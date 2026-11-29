@@ -572,19 +572,18 @@ export function water(material){
     const sunAlign=max(dot(reflection,sunDir),0);
     const glint=pow(sunAlign,96).mul(1.45).add(pow(sunAlign,20).mul(.22));
     const color=mix(output.rgb,skyGradient,reflBlend).add(sunColor.mul(glint).mul(light).mul(smoothstep(0,.32,bank.y))).toVar();
-    If(bank.y.lessThan(2.65),()=>{
-      const drift=vec2(time.mul(.18),time.mul(-.22));
-      const cells=noise(xz.mul(1.85).add(drift));
+    If(bank.y.lessThan(2.20).and(depth.lessThan(.96)),()=>{
+      const drift=vec2(time.mul(.16),time.mul(-.12));
+      const cells=noise(xz.mul(1.75).add(drift));
       const foamNoise=float(cells).toVar();
-      If(detail.greaterThan(.5),()=>{foamNoise.assign(mix(cells,noise(xz.mul(4.6).sub(drift.mul(1.45))),.46));});
-      const surfPhase=sin(bank.y.mul(3.4).sub(time.mul(2.0)).add(cells.mul(2.8)).add(dot(xz,vec2(.18,.28))));
-      const surfBand=smoothstep(.24,.86,surfPhase).mul(float(1).sub(smoothstep(.32,2.45,bank.y)));
-      const wash=sin(dot(xz,vec2(.27,.62)).add(time.mul(1.35))).mul(.24).add(cells.sub(.5).mul(.42));
-      const bankLap=float(1).sub(smoothstep(.12,1.32,bank.y.add(wash))).mul(smoothstep(.02,.22,bank.y));
-      const shallowFoam=float(1).sub(smoothstep(.14,.62,depth.add(wash.mul(.5)))).mul(float(1).sub(smoothstep(.75,2.15,bank.y)));
-      const lacing=smoothstep(.24,.72,foamNoise.add(bankLap.mul(.24))).mul(smoothstep(.03,.18,bank.y));
-      const foamMask=clamp(max(bankLap,shallowFoam).mul(.96).add(surfBand.mul(.68)).mul(lacing).mul(foamStrength),0,.94);
-      const foamCol=mix(vec3(.88,.96,.98),vec3(.99,1,1),max(surfBand,bankLap)).mul(light);
+      If(detail.greaterThan(.5),()=>{foamNoise.assign(mix(cells,noise(xz.mul(4.4).sub(drift.mul(1.45))),.44));});
+      const surfPhase=sin(depth.mul(6.8).sub(time.mul(1.9)).add(cells.mul(2.6)).add(dot(xz,vec2(.18,.24))));
+      const surfBand=smoothstep(.28,.88,surfPhase).mul(float(1).sub(smoothstep(.18,.86,depth))).mul(float(1).sub(smoothstep(.85,2.20,bank.y)));
+      const wash=sin(dot(xz,vec2(.27,.58)).add(time.mul(1.15))).mul(.12).add(cells.sub(.5).mul(.2));
+      const waterline=float(1).sub(smoothstep(.14,.58,depth.add(wash))).mul(float(1).sub(smoothstep(.55,1.55,bank.y)));
+      const lacing=smoothstep(.30,.76,foamNoise).mul(smoothstep(.04,.20,bank.y));
+      const foamMask=clamp(waterline.mul(.94).add(surfBand.mul(.64)).mul(lacing).mul(foamStrength),0,.95);
+      const foamCol=mix(vec3(.88,.95,.97),vec3(.99,1,1),surfBand).mul(light);
       color.assign(mix(color,foamCol,foamMask));
     });
     If(pierWake.greaterThan(.02),()=>{
