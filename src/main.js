@@ -571,7 +571,6 @@ function onEvent(e){if(['notice','research','sound'].includes(e.type)&&e.owner!=
   if(e.type==='notice'){toast(e.message,e.tone);if(e.tone==='warning')audio.playNoticeWarn?.();}
   if(e.type==='kingdom-defeated')toast(`${e.name} has been eliminated.${e.owner===0&&!isAISpectator()?' You can watch your allies continue.':''}`);
   if(e.type==='remnants-revealed')toast(`${e.name}: the last buildings are marked on the radar.`);
-  if(e.type==='ally-support'&&sim.allied(0,e.ally))toast(`${sim.players[e.owner]?.name||'Your ally'} is sending ${e.count} reinforcements to ${e.ally===0?'your base':sim.players[e.ally]?.name||'an allied base'}.`);
   if(e.type==='donation'&&(e.from===0||e.to===0)){toast(e.from===0?`Sent ${e.amount} ${e.resource} to ${sim.players[e.to].name}.`:`${sim.players[e.from].name} sent you ${e.amount} ${e.resource}.`);audio.play('tribute');renderHUD();refreshAllianceModal(modal==='alliance'?$('#modal-root'):null,sim,allianceRecipient);}
   if(e.type==='complete'){if(e.entity){tacticalAlerts.record(e.entity.x,e.entity.z,'info',`${wallDisplayName(sim,e.entity)} completed`);view?.celebrateBuild?.(e.entity);}toast(`${wallDisplayName(sim,e.entity)} completed.`);audio.play('complete');renderSelection();}
   if(e.type==='trained'&&e.entity.owner===0){audio.play('complete');}
