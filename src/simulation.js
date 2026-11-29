@@ -1,4 +1,4 @@
-import {LIMESTONE_VALE,valeCliffAt,valeBuildBlocked} from './limestone-vale.js';
+import {LIMESTONE_VALE,LEGACY_VALE,LEGACY_VALE_SIZE,isLimestoneVale,valeCliffAt,valeBuildBlocked} from './limestone-vale.js';
 import {buildLimestoneScenario} from './limestone-scenario.js';
 import {EPIC_TERRAIN_RULES_VERSION,SIMULATION_RULES_VERSION} from './replay.js';
 import {retireDeadUnits} from './dead-unit-cleanup.js';
@@ -53,10 +53,10 @@ function baseLandGrid(sim){
   const key=custom?null:`${sim.options.map}:${size}:${sim.halfWorld}`;
   if(key&&landGrids.has(key))return landGrids.get(key);
   const base=new Uint8Array(size*size);
-  const limestone=sim.options.map===LIMESTONE_VALE;
+  const limestone=isLimestoneVale(sim.options.map);
   for(let z=0;z<size;z++)for(let x=0;x<size;x++){
     const wx=x*CELL-sim.halfWorld+1,wz=z*CELL-sim.halfWorld+1;
-    if(sim.isWater(wx,wz)||limestone&&valeCliffAt(wx,wz,.8))base[z*size+x]=1;
+    if(sim.isWater(wx,wz)||limestone&&valeCliffAt(wx,wz,.8,sim.options.map))base[z*size+x]=1;
   }
   blockBridgeNavigation(sim,base);
   if(key)landGrids.set(key,base);
@@ -91,6 +91,7 @@ export class Simulation {
   constructor(options={},restoring=false) {
     this.options={mode:'skirmish',faction:'alder',difficulty:'normal',map:'highlands',seed:2026,...options};
     this.mission=MISSIONS.find(m=>m.id===this.options.mode);if(this.mission?.map)this.options.map=this.mission.map;
+    if(this.options.map===LIMESTONE_VALE&&(restoring||options.replay)&&options.map!==LIMESTONE_VALE)this.options.map=LEGACY_VALE;
     if(this.options.mode==='siege')this.options.map='ironpass';
     if(this.options.mode==='custom')this.options=normalizeBattle(this.options);
     if(!restoring&&this.options.mode!=='custom'&&usesSkirmishRules(this))this.options.skirmishSimulation=1;
@@ -99,7 +100,7 @@ export class Simulation {
     this.battlefieldLayout=restoring||this.options.replay?(this.options.battlefieldLayout??0):BATTLEFIELD_LAYOUT_VERSION;
     if(this.battlefieldLayout>0)this.options.battlefieldLayout=this.battlefieldLayout;
     const defaultMapSize=['timbervale','bastion','ironpass','blackwood','ironring','sunderedpass','oakhold','threecrowns','emberroad','frostvale',...EPIC_FRONTIER_MAPS].includes(this.options.map)?240:WORLD;
-    const requestedSize=this.mission?(this.mission.worldSize||WORLD):(Number(this.options.worldSize)||BATTLE_SIZES[this.options.mapSize]?.size||defaultMapSize);
+    const requestedSize=this.options.map===LEGACY_VALE?LEGACY_VALE_SIZE:this.mission?(this.mission.worldSize||WORLD):(Number(this.options.worldSize)||BATTLE_SIZES[this.options.mapSize]?.size||defaultMapSize);
     this.worldSize=this.options.mode==='custom'?this.options.worldSize:requestedSize;this.halfWorld=this.worldSize/2;this.gridSize=this.worldSize/CELL;
     this.rng=seededRandom(this.options.seed);this.entities=[];this.barriers=[];this.battlefieldProps=[];this.nextId=1;this.time=0;this.revision=0;
     this.listeners=[];this.events=[];this.ended=null;this.wave=0;this.nextWave=90;this.hold=0;this.enemyHold=0;this.wonderTime=[0,0];
@@ -352,7 +353,7 @@ export class Simulation {
   buildValid(type,x,z,owner=0,ignored){const d=BUILDINGS[type];if(!d)return false;
     if(type==='gate'&&ignored===undefined)return gatePlacementPlan(this,x,z,owner).valid;
     if(Math.abs(x)>this.halfWorld-d.r-2||Math.abs(z)>this.halfWorld-d.r-2||this.isWater(x,z)||bridgeFootprint(this.options.map,x,z,d.r)||fordAt(this.options.map,x,z,d.r))return false;
-    if(this.options.map===LIMESTONE_VALE&&valeBuildBlocked(x,z,d.r))return false;
+    if(isLimestoneVale(this.options.map)&&valeBuildBlocked(x,z,d.r,this.options.map))return false;
     const edge=d.r;for(const dx of [-edge,0,edge])for(const dz of [-edge,0,edge])if(this.isWater(x+dx,z+dz))return false;
     if(owner===0&&!this.isVisible(x,z))return false;
     if(barrierCollision(this,type,x,z,d.r))return false;

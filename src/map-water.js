@@ -1,10 +1,11 @@
-import {LIMESTONE_VALE,VALE_FORD} from './limestone-vale.js';
+import {LIMESTONE_VALE,LEGACY_VALE,VALE_FORD} from './limestone-vale.js';
 // Single source of truth for water channels. Landscape (mesh, water, bridges)
 // and Simulation (navigation, placement, water detection) must agree exactly,
 // or players walk on invisible rivers. Legacy definitions are preserved byte
 // for byte; new map kinds get their own channel layout.
 const CHANNELS=Object.freeze({
-  [LIMESTONE_VALE]:Object.freeze([{center:0,width:7,frequency:.042,bend:3.8}]),
+  [LIMESTONE_VALE]:Object.freeze([{center:0,width:7,frequency:.028,bend:11}]),
+  [LEGACY_VALE]:Object.freeze([{center:0,width:7,frequency:.042,bend:3.8}]),
   coast:Object.freeze([{center:0,width:14,frequency:.03,bend:2}]),
   valley:Object.freeze([{center:0,width:5,frequency:.045,bend:4}]),
   rivers:Object.freeze([{center:-19,width:4,frequency:.045,bend:3},{center:19,width:4,frequency:.045,bend:3}]),
@@ -20,6 +21,7 @@ const CHANNELS=Object.freeze({
 // can wade across alongside stone & timber bridges; never blocks visual water).
 const FORDS=Object.freeze({
   [LIMESTONE_VALE]:Object.freeze([VALE_FORD]),
+  [LEGACY_VALE]:Object.freeze([VALE_FORD]),
   waterfallgorge:Object.freeze([{center:0,z:-44,halfLength:12,halfWidth:7.5}]),
   frostfallsiege:Object.freeze([{center:-6,z:-48,halfLength:12,halfWidth:7.0}]),
   templelagoon:Object.freeze([{center:24,z:-44,halfLength:12,halfWidth:7.5}]),

@@ -1,4 +1,4 @@
-import {LIMESTONE_VALE,VALE_HOME,VALE_FORD_Z} from './limestone-vale.js';
+import {LIMESTONE_VALE,LEGACY_VALE,VALE_ROAD,VALE_HOME,VALE_FORD_Z} from './limestone-vale.js';
 import {terrainMeadow,terrainNoise} from './terrain-fields.js';
 import {isSnowBiome,isAridBiome,isRockyBiome,terrainBiome} from './terrain-biomes.js';
 import {bridgeSpans,spanZ} from './bridge-layout.js';
@@ -48,9 +48,14 @@ function dryRoad(land,road){
 
 export function terrainRoadPaths(land){
   if(land.roadPaths)return land.roadPaths;
-  if(land.map===LIMESTONE_VALE){
-    const start={x:-VALE_HOME,z:VALE_FORD_Z},end={x:VALE_HOME,z:VALE_FORD_Z},dx=end.x-start.x;
-    return land.roadPaths=[{start,end,points:[start,end],segments:[{a:start,b:end,dx,dz:0,length:dx*dx}],local:false,connected:true}];
+  if(land.map===LIMESTONE_VALE||land.map===LEGACY_VALE){
+    const coordinates=land.map===LIMESTONE_VALE?VALE_ROAD:[[-VALE_HOME,VALE_FORD_Z],[VALE_HOME,VALE_FORD_Z]];
+    const points=coordinates.map(([x,z])=>({x,z}));
+    const segments=points.slice(0,-1).map(({x,z},i)=>{
+      const dx=points[i+1].x-x,dz=points[i+1].z-z;
+      return {x,z,dx,dz,length:dx*dx+dz*dz};
+    });
+    return land.roadPaths=[{start:points[0],end:points.at(-1),points,segments,local:false,connected:true}];
   }
   const dryHub=land.map!=='coast'&&!(land.channels?.()?.length);
   if(!land.startingSites)return land.roadPaths=land.settlements

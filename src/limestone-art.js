@@ -3,7 +3,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {standardMaterial} from './render-runtime.js';
 import {shadeBattlefieldFog} from './fog-surface.js';
-import {VALE_ART} from './limestone-vale.js';
+import {VALE_ART,LEGACY_VALE_ART,LEGACY_VALE} from './limestone-vale.js';
 
 const source=new URL('./assets3d/limestone-vale.glb',import.meta.url).href;
 
@@ -14,6 +14,14 @@ function fitPiece(model,site,land){
   const base=follow?0:Math.min(land.heightAt(site.x,site.z),land.heightAt(site.x-5,site.z),land.heightAt(site.x+5,site.z),
     land.heightAt(site.x,site.z-5),land.heightAt(site.x,site.z+5))-.45;
   geometry.scale(site.width/size.x,(site.height||.28)/size.y,site.depth/size.z);
+  if(follow&&land.map!==LEGACY_VALE){
+    // Bury the manufactured outer edges so the road surface tapers into soil.
+    for(let i=0;i<position.count;i++){
+      const edge=Math.max(Math.abs(position.getX(i))/(site.width*.5),Math.abs(position.getZ(i))/(site.depth*.5));
+      const fade=THREE.MathUtils.smoothstep(edge,.51,.89);
+      position.setY(i,position.getY(i)-.23*fade);
+    }
+  }
   geometry.rotateY(site.angle||0);
   geometry.translate(site.x,base,site.z);
   if(follow){
@@ -29,6 +37,7 @@ function fitPiece(model,site,land){
 
 export async function addLimestoneArt(view){
   const land=view.landscape;
+  const placements=land.map===LEGACY_VALE?LEGACY_VALE_ART:VALE_ART;
   try{
     const gltf=await new GLTFLoader().loadAsync(source);
     const models=new Map(),materials=new Set();
@@ -41,9 +50,9 @@ export async function addLimestoneArt(view){
     const map=models.values().next().value?.material.map;
     try{
       if(view.landscape!==land||view.renderingReleased||view.graphicsFatal)return false;
-      if(!map||VALE_ART.some(site=>!models.has(site.model)))throw new Error('Limestone Vale models are incomplete.');
+      if(!map||placements.some(site=>!models.has(site.model)))throw new Error('Limestone Vale models are incomplete.');
       const batches=new Map();
-      for(const site of VALE_ART){
+      for(const site of placements){
         const key=site.follow?'road':(site.x<0?'west':'east')+(site.z<0?' north':' south');
         if(!batches.has(key))batches.set(key,[]);
         batches.get(key).push(fitPiece(models.get(site.model),site,land));

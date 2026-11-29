@@ -1,4 +1,4 @@
-import {LIMESTONE_VALE} from './limestone-vale.js';
+import {isLimestoneVale} from './limestone-vale.js';
 import {UNITS,BUILDINGS,DIFFICULTIES,TECHS} from './data.js';
 import {disembarkSlots} from './disembark.js';
 import {bridgeFootprint} from './bridge-layout.js';
@@ -93,7 +93,7 @@ export function installFrontiers(Simulation){
     return data;
   };
   p.buildValid=function(type,x,z,owner=0,ignored){if(type!=='dock')return original.buildValid.call(this,type,x,z,owner,ignored);
-    if(this.options.map===LIMESTONE_VALE)return false;
+    if(isLimestoneVale(this.options.map))return false;
     if(Math.abs(x)>this.halfWorld-6||Math.abs(z)>this.halfWorld-6||this.isWater(x,z)||bridgeFootprint(this.options.map,x,z,BUILDINGS.dock.r)||owner===0&&!this.isVisible(x,z))return false;
     let shore=false;for(let i=0;i<16;i++)if(this.isWater(x+Math.cos(i*Math.PI/8)*7,z+Math.sin(i*Math.PI/8)*7))shore=true;
     return shore&&!this.entities.some(e=>e.hp>0&&(e.kind==='building'||e.kind==='resource'&&!e.water&&['wood','gold','stone'].includes(e.type))&&distance(e,{x,z})<e.r+BUILDINGS.dock.r+.8);

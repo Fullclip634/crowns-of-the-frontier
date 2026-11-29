@@ -1,4 +1,4 @@
-import {LIMESTONE_VALE,valeHeight} from './limestone-vale.js';
+import {isLimestoneVale,valeHeight} from './limestone-vale.js';
 import {terrainNoise} from './terrain-fields.js';
 import {seededRandom} from './data.js';
 import {biomeProfile,NEW_BIOME_MAPS,CLASSIC_TACTICAL_MAPS,CAMPAIGN_BATTLEFIELD_MAPS,EPIC_FRONTIER_MAPS} from './terrain-biomes.js';
@@ -11,7 +11,7 @@ export function terrainPhase(seed){return seededRandom(seed+751)()*Math.PI*2;}
 // Broad forms plus smooth mesa terraces. This is both the render base and the
 // tactical elevation, so a visible plateau is a real combat advantage.
 export function broadRelief(map,x,z,phase){
-  if(map===LIMESTONE_VALE)return valeHeight(x,z);
+  if(isLimestoneVale(map))return valeHeight(x,z,map);
   const profile=biomeProfile(map),frequency=map==='canyon'?.85:1,xx=x*frequency,zz=z*frequency,seed=Math.floor(phase*1048576);
   const broad=terrainNoise(xx*.014+phase*2,zz*.014-phase,seed)*3.45;
   const shoulders=terrainNoise(xx*.032+zz*.012+7,zz*.029-xx*.01-5,seed^0x51d2)*.72;
@@ -32,7 +32,7 @@ export function broadRelief(map,x,z,phase){
 }
 
 export function terrainRelief(map,x,z,phase){
-  if(map===LIMESTONE_VALE)return valeHeight(x,z);
+  if(isLimestoneVale(map))return valeHeight(x,z,map);
   const seed=Math.floor(phase*1048576),frequency=map==='canyon'?.85:1,xx=x*frequency,zz=z*frequency;
   // Fine detail stays wider than Low's largest cells; it never decides combat.
   const detail=terrainNoise(xx*.045-zz*.014-9,zz*.043+xx*.015+13,seed^0x713a)*.09;
@@ -46,7 +46,7 @@ export function tacticalHeight(map,seed,x,z,phase=terrainPhase(seed)){return bro
 // maps keep their published, regression-tested combat, fog and speed numbers.
 export const HIGH_GROUND_THRESHOLD=1.1;
 export function tacticalTerrainEnabled(map,includeEpic=true){
-  return map===LIMESTONE_VALE||NEW_BIOME_MAPS.includes(map)||CLASSIC_TACTICAL_MAPS.includes(map)||CAMPAIGN_BATTLEFIELD_MAPS.includes(map)||(includeEpic&&EPIC_FRONTIER_MAPS.includes(map));
+  return isLimestoneVale(map)||NEW_BIOME_MAPS.includes(map)||CLASSIC_TACTICAL_MAPS.includes(map)||CAMPAIGN_BATTLEFIELD_MAPS.includes(map)||(includeEpic&&EPIC_FRONTIER_MAPS.includes(map));
 }
 
 // Age of Empires style high-ground advantage, bounded so it can never become

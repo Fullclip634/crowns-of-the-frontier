@@ -1,4 +1,4 @@
-import {LIMESTONE_VALE} from './limestone-vale.js';
+import {LIMESTONE_VALE,isLimestoneVale} from './limestone-vale.js';
 import * as THREE from 'three';
 import {standardMaterial,nodeRuntime} from './render-runtime.js';
 import {seededRandom} from './data.js';
@@ -35,7 +35,7 @@ export class Landscape {
         settleBlend=Math.min(settleBlend,smooth(12,48,d*warp));
       }
     }
-    if(this.map!==LIMESTONE_VALE)h=.65+(h-.65)*settleBlend;
+    if(!isLimestoneVale(this.map))h=.65+(h-.65)*settleBlend;
     for(const channel of this.channels()){
       const d=Math.abs(x-channel.center-Math.sin(z*channel.frequency)*channel.bend);
       // The water mesh and naval navigation end at the same channel width.
@@ -48,14 +48,19 @@ export class Landscape {
         const ford=fordAt(this.map,x,z,3.5);
         if(ford){
           const fBlend=1-smooth(ford.halfWidth*.55,ford.halfWidth+3.5,Math.abs(z-ford.z));
-          bed=bed+(-0.11-bed)*fBlend;
+          const shoal=this.map===LIMESTONE_VALE ? .24+.018*Math.cos(x*.67) : -.11;
+          bed+=(shoal-bed)*fBlend;
         }
         h=bed;
       }
       else{
         const side=x>=channel.center+Math.sin(z*channel.frequency)*channel.bend?1:-1;
         const bankSpan=Math.max(6.0,7.6+Math.sin(z*.095*side+channel.center*.7+side*1.1)*1.9+Math.cos(z*.21-side*.8)*1.0);
-        if(d<channel.width+bankSpan)h=.08+(Math.max(.3,h)-.08)*smooth(channel.width,channel.width+bankSpan,d);
+        if(d<channel.width+bankSpan){
+          const ford=this.map===LIMESTONE_VALE?fordAt(this.map,x,z,3.5):null;
+          const bank=ford ? .08+.16*(1-smooth(ford.halfWidth*.55,ford.halfWidth+3.5,Math.abs(z-ford.z))) : .08;
+          h=bank+(Math.max(.3,h)-bank)*smooth(channel.width,channel.width+bankSpan,d);
+        }
       }
       for(const span of bridgeSpans(this.map)){
         if(Math.abs(span.center-channel.center)>10)continue;
@@ -238,6 +243,17 @@ function groundMap(landscape,quality='high',barriers=null){
     grad.addColorStop(1,'rgba(180,170,132,0)');
     ctx.save();ctx.translate(fx,fz);ctx.scale(fw/Math.max(fw,fh),fh/Math.max(fw,fh));
     ctx.fillStyle=grad;ctx.beginPath();ctx.arc(0,0,Math.max(fw,fh),0,Math.PI*2);ctx.fill();ctx.restore();
+    if(landscape.map===LIMESTONE_VALE){
+      const gravel=seededRandom(landscape.seed+917);
+      for(let i=0;i<460;i++){
+        const x=(gravel()-.5)*36,z=(gravel()-.5)*19;
+        const edge=6.6+1.45*Math.sin(x*.35)+.65*Math.cos(x*.62);
+        if(Math.abs(z)>edge||(x/19)**2+(z/9)**2>1)continue;
+        const r=.17+gravel()*.40;
+        ctx.fillStyle=i%3===0?'rgba(93,80,60,.55)':'rgba(228,215,186,.62)';
+        ctx.beginPath();ctx.ellipse(fx+x*scale,fz+z*scale,r*1.5*scale,r*scale,x*.11,0,Math.PI*2);ctx.fill();
+      }
+    }
   }
   // Organic worn cart trails tinted to match each biome with tapered wilderness ends.
   const volcanic=isVolcanicBiome(landscape.map);
@@ -312,7 +328,7 @@ export function buildLandscape(view){
   view.terrainDetails=new TerrainDetails(view);
   for(const mat of view.terrainDetails.fogMaterials||[view.terrainDetails.mesh.material])shadeBattlefieldFog(mat,view);
   buildFrontierFeatures(view);
-  if(land.map===LIMESTONE_VALE&&typeof window!=='undefined'){
+  if(isLimestoneVale(land.map)&&typeof window!=='undefined'){
     view.limestoneArtReady=import('./limestone-art.js')
       .then(({addLimestoneArt})=>view.landscape===land&&!view.renderingReleased&&addLimestoneArt(view))
       .catch(error=>{console.warn('Limestone Vale artwork could not load:',error.message);return false;});

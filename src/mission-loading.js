@@ -237,7 +237,7 @@ export const MISSION_CHRONICLES=Object.freeze({
     ],
     startingBase:'Western hilltop settlement · Castle Age',
     enemyIntel:'Warden Corvin · fortified eastern hilltop',
-    terrainIntel:'Two limestone terraces, two ramps, and one shallow ford',
+    terrainIntel:'A broad western shelf, Corvin’s northern ridge, and a winding river with one shallow ford',
     tip:'Build a Siege Workshop before leaving the western hill. Siege engines can use both ramps and the ford.',
   },
   campaign19:{

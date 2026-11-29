@@ -1,4 +1,4 @@
-import {LIMESTONE_VALE} from './limestone-vale.js';
+import {LIMESTONE_VALE,LEGACY_VALE} from './limestone-vale.js';
 // Biome authority for both rendering and gameplay. The seven legacy maps keep
 // their green meadow identity (save/network compatibility); the new map kinds
 // deliver genuinely distinct palettes, relief, vegetation and resources in the
@@ -41,6 +41,7 @@ const styles={
   templelagoon:{ground:['#509944','#8cc65e','#2c6b31'],grassTint:0x8fd672,grass:[0x529b42,0x85c457,0x337334],map:'#458f44',plaza:0xcfb991,cliff:0x7a8870,jungle:true,shore:true,waterfall:true},
   ironfall:{ground:['#668f4f','#95b96d','#44693a'],grassTint:0x9fca84,grass:[0x65924a,0x91b668,0x49713b],map:'#5c874a',plaza:0xa7a18f,cliff:0x7c8176,rocky:true,waterfall:true},
 };
+styles[LEGACY_VALE]=styles[LIMESTONE_VALE];
 for(const style of Object.values(styles)){Object.freeze(style.ground);Object.freeze(style.grass);Object.freeze(style);}
 Object.freeze(styles);
 

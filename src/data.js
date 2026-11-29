@@ -1,4 +1,4 @@
-import {LIMESTONE_VALE,VALE_SIZE} from './limestone-vale.js';
+import {LIMESTONE_VALE,isLimestoneVale,VALE_SIZE} from './limestone-vale.js';
 export const WORLD = 160;
 export const AGES = ['Frontier Age', 'Feudal Age', 'Castle Age', 'Imperial Age'];
 export const RESOURCE = { food: 'Food', wood: 'Timber', gold: 'Gold', stone: 'Stone' };
@@ -146,7 +146,7 @@ FACTIONS.iron.desc+=' Unique ironbreakers crush armor and walls; Master siegecra
 FACTIONS.jade.desc+=' Unique repeating crossbowmen, fire lancers, and Imperial gunpowder dominate ranged and siege warfare.';
 
 export function mapDefinition(id){
-  if(id===LIMESTONE_VALE)return {name:'Limestone Vale',desc:'Two cliff-ringed hilltops face each other across a shallow river ford.'};
+  if(isLimestoneVale(id))return {name:'Limestone Vale',desc:'A wooded village shelf faces Corvin’s high ridge across a shallow river ford.'};
   return MAPS[id];
 }
 MAPS.coast={name:'The divided coast',desc:'Two kingdoms separated by a wide sea channel. Fish, fight, and land troops across the water.'};

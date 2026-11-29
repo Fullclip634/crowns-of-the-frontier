@@ -1,4 +1,4 @@
-import {VALE_HOLD_SECONDS,VALE_SUPPLIES,VALE_MUSTER} from './limestone-vale.js';
+import {LIMESTONE_VALE,VALE_HOLD_SECONDS,VALE_SUPPLIES,valeMuster} from './limestone-vale.js';
 import {UNITS} from './data.js';
 import {CAMPAIGN_BOSSES,CAMPAIGN_SIDE_QUESTS,applyCampaignRelic,campaignSideQuestBaseline,campaignSideQuestDone,ironVanguardUnit} from './campaign-relics.js';
 import {applyCampaignScenario,triggerWesternReliefArrival,triggerOakholdLiberation} from './campaign-scenarios.js';
@@ -281,8 +281,11 @@ export const CAMPAIGN_SCRIPTS={
       {title:'Hold the western hill',text:'Protect your town center for 2 minutes 15 seconds and gather 300 resources.',seconds:VALE_HOLD_SECONDS,
         done:(s,q)=>q.elapsed>=VALE_HOLD_SECONDS&&s.stats.gathered>=VALE_SUPPLIES,
         dialogue:'The town stands and the stores are full. Lead three soldiers across the ford to secure a foothold.'},
-      {title:'Secure the eastern bank',text:'Bring three soldiers to the marked area beyond the ford. Scouts do not count.',marker:VALE_MUSTER,
-        done:s=>army(s).filter(e=>Math.hypot(e.x-VALE_MUSTER.x,e.z-VALE_MUSTER.z)<9&&e.x>8).length>=3,
+      {title:'Secure the eastern bank',text:'Bring three soldiers to the marked area beyond the ford. Scouts do not count.',marker:valeMuster(LIMESTONE_VALE),
+        done:s=>{
+          const {x,z}=valeMuster(s.options.map);
+          return army(s).filter(e=>Math.hypot(e.x-x,e.z-z)<9&&e.x>8).length>=3;
+        },
         dialogue:'The eastern bank is ours. Take your siege engines up the ramp and destroy Corvin’s keep and town center.'},
       {title:'Take Corvin’s stronghold',text:'Destroy Corvin’s keep and town center.',targetOwners:[1],
         done:s=>!s.count(1,'building','keep')&&!s.count(1,'building','towncenter'),
@@ -342,6 +345,7 @@ const campaignBuildingTargets={
 
 function campaignMarker(sim,q,stage){
   const mode=sim.options.mode;
+  if(mode==='campaign20'&&q.stage===1)return valeMuster(sim.options.map);
   if(mode==='campaign4'&&q.stage<2||mode==='campaign18'&&q.stage===0){
     const shrine=sim.entities.find(e=>e.kind==='shrine'&&!sim.allied(0,e.owner));
     if(shrine)return {x:shrine.x,z:shrine.z};
