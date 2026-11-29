@@ -1,4 +1,4 @@
-import {SIMULATION_RULES_VERSION} from './replay.js';
+import {EPIC_TERRAIN_RULES_VERSION,SIMULATION_RULES_VERSION} from './replay.js';
 import {retireDeadUnits} from './dead-unit-cleanup.js';
 import {revealVisionCircle} from './vision-circle.js';
 import {takeFromResource,revealResourceChanges,serializeResourceMemory,restoreResourceMemory} from './resource-vision.js';
@@ -278,7 +278,7 @@ export class Simulation {
     // New biomes carry their own economy: arid/volcanic/highland worlds are
     // mineral rich and timber poor, woodlands and valleys reverse that. The
     // amounts use the same seeded RNG, so replays and saves stay deterministic.
-    if(tacticalTerrainEnabled(this.options.map)){
+    if(this.mapSupportsTacticalTerrain()){
       const profile=biomeProfile(this.options.map);
       for(const [type,factor]of [['wood',profile.wood],['food',profile.food],['gold',profile.gold],['stone',profile.stone]]){
         const extra=Math.round(Math.max(0,factor-1)*26)-Math.round(Math.max(0,1-factor)*10);
@@ -586,7 +586,8 @@ export class Simulation {
   // Tactical elevation is opt-in per map kind: the new cliff biomes get real
   // high-ground combat, while legacy maps keep their calibrated balance.
   tacticalPhase(){return this.tacticalPhaseValue??=terrainPhase(this.options.seed);}
-  tacticalEnabled(){return this.options.tacticalTerrain===true||this.options.tacticalTerrain!==false&&tacticalTerrainEnabled(this.options.map);}
+  mapSupportsTacticalTerrain(){return tacticalTerrainEnabled(this.options.map,this.simulationRules>=EPIC_TERRAIN_RULES_VERSION);}
+  tacticalEnabled(){return this.options.tacticalTerrain===true||this.options.tacticalTerrain!==false&&this.mapSupportsTacticalTerrain();}
   terrainCombatMultiplier(e,target,role){
     if(!this.tacticalEnabled()||!e||!target)return 1;
     const phase=this.tacticalPhase(),a=tacticalHeight(this.options.map,this.options.seed,e.x,e.z,phase),b=tacticalHeight(this.options.map,this.options.seed,target.x,target.z,phase);

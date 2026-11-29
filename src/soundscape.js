@@ -228,7 +228,7 @@ export function installSoundscape(AudioEngine){
     o.start(t);o.stop(t+duration+.03);
   };
 
-  p.impact=function(frequency,duration,gain,pan=0){
+  p.impact=function(frequency,duration,gain,pan=0,bus=this.sfxBus){
     if(!this.context||this.settings.volume<=0||this.voices>=20)return;
     this.voices++;
     const ctx=this.context,t=ctx.currentTime||0,source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),envelope=ctx.createGain();
@@ -237,7 +237,7 @@ export function installSoundscape(AudioEngine){
     envelope.gain.setValueAtTime?.(gain,t);
     envelope.gain.exponentialRampToValueAtTime?.(.001,t+duration);
     source.connect(filter);filter.connect(envelope);
-    const outBus=this.sfxBus||this.master;
+    const outBus=bus||this.master;
     if(ctx.createStereoPanner){
       const stereo=ctx.createStereoPanner();stereo.pan.value=clamp(pan,-1,1);
       envelope.connect(stereo);stereo.connect(outBus);
@@ -387,6 +387,41 @@ export function installSoundscape(AudioEngine){
     }
   };
 
+  p.tickBiomeAmbience=function(dt,stage,now){
+    const map=this.currentMap||'highlands';
+    const isVolc=map==='volcanic'||map==='emberroad';
+    const isSnow=['tundra','winter','frostvale','frostfallsiege'].includes(map);
+    const isJungle=map==='templelagoon';
+    const meadow=!isVolc&&!isSnow&&!['arid','canyon','desert'].includes(map);
+    this.birdTimer-=dt;
+    if(this.birdTimer<0){
+      this.birdTimer=isJungle?7+Math.random()*6:12+Math.random()*11;
+      if(isJungle&&!this.isNight&&!this.isStormy){
+        const base=2280+Math.random()*580;
+        this.busTone(this.ambienceBus,base,.07,'sine',.015,0,true);
+        this.busTone(this.ambienceBus,base*1.32,.08,'sine',.013,.08,true);
+        this.busTone(this.ambienceBus,base*.92,.11,'triangle',.011,.17,true);
+      }else if(meadow&&stage==='peace'&&!this.isNight&&!this.isStormy){
+        const base=1950+Math.random()*420;
+        this.busTone(this.ambienceBus,base,.09,'sine',.016,0,true);
+        this.busTone(this.ambienceBus,base*1.24,.11,'sine',.014,.11,true);
+        this.busTone(this.ambienceBus,base*1.12,.10,'sine',.012,.25,true);
+      }
+    }
+    this.biomeAmbTimer=(this.biomeAmbTimer??6)-dt;
+    if(this.biomeAmbTimer<=0){
+      this.biomeAmbTimer=isVolc?9+Math.random()*7:isSnow?8+Math.random()*7:14;
+      if(isVolc){
+        // Deep subterranean basalt tremor + distant magma fissure pop
+        this.busTone(this.ambienceBus,50+Math.random()*10,.95,'sine',.032,0,true);
+        this.impact(145,.42,.028,(Math.random()-.5)*1.2,this.ambienceBus);
+      }else if(isSnow&&this.windFilter){
+        // Crisp arctic alpine wind gust sweeping briefly across snowy ridges
+        setParamSmooth(this.windFilter.frequency,760+Math.random()*220,now,.4);
+      }
+    }
+  };
+
   p.tick=function(dt){
     if(!this.context)return;
     this.master.gain.value=this.settings.volume*.24;
@@ -403,14 +438,16 @@ export function installSoundscape(AudioEngine){
       setParamSmooth(this.musicBus.gain,this.settings.music?mv:0,now,.35);
     }
     if(this.windGain&&!this.sampleLoops?.size)this.windGain.gain.value=(this.settings.weatherSounds!==false&&this.settings.volume>0)?.024:0;
-    if(!this.settings.music||this.settings.volume<=0)return;
+    if(this.settings.volume<=0)return;
+    const stage=this.scoreStage();
+    if(this.settings.weatherSounds!==false&&this.context.state==='running')this.tickBiomeAmbience(dt,stage,now);
+    if(!this.settings.music||(this.settings.musicVolume??1)<=0)return;
     // When real recorded CC0 medieval music stems are decoded and crossfading,
     // skip the procedural D-Dorian oscillator synth so keys never clash.
     if(this.hasSampledMusic)return;
 
     // Dynamic Siege Music: Faction-themed modal melodies + pounding siege timpani,
     // marching snare rolls & heroic brass fanfares swelling seamlessly with combat intensity!
-    const stage=this.scoreStage();
     const faction=this.currentFaction||'alder';
     const scale=FACTION_SCALES[faction]||FACTION_SCALES.alder;
     const rootFreq=scale[0];
@@ -441,43 +478,6 @@ export function installSoundscape(AudioEngine){
         this.busTone(this.musicBus,rootFreq*2,1.25,'triangle',.038,.06,true);
         if(faction==='jade')this.busTone(this.musicBus,rootFreq*.5,2.4,'sine',.052,0,true);
         else if(faction==='iron')this.busTone(this.musicBus,1160,.24,'sine',.018,.04,true);
-      }
-    }
-
-    // Natural daylight meadow songbirds, tropical jungle canopy chorus, volcanic low rumble & arctic alpine gusts!
-    const map=this.currentMap||'highlands';
-    const isVolc=map==='volcanic'||map==='emberroad';
-    const isSnow=['tundra','winter','frostvale','frostfallsiege'].includes(map);
-    const isJungle=map==='templelagoon';
-    const meadow=!isVolc&&!isSnow&&!['arid','canyon','desert'].includes(map);
-    this.birdTimer-=dt;
-    if(this.birdTimer<0){
-      this.birdTimer=isJungle?7+Math.random()*6:12+Math.random()*11;
-      if(isJungle&&!this.isNight&&!this.isStormy&&this.settings.weatherSounds!==false){
-        const base=2280+Math.random()*580;
-        this.busTone(this.ambienceBus,base,.07,'sine',.015,0,true);
-        this.busTone(this.ambienceBus,base*1.32,.08,'sine',.013,.08,true);
-        this.busTone(this.ambienceBus,base*.92,.11,'triangle',.011,.17,true);
-      }else if(meadow&&stage==='peace'&&!this.isNight&&!this.isStormy&&this.settings.weatherSounds!==false){
-        const base=1950+Math.random()*420;
-        this.busTone(this.ambienceBus,base,.09,'sine',.016,0,true);
-        this.busTone(this.ambienceBus,base*1.24,.11,'sine',.014,.11,true);
-        this.busTone(this.ambienceBus,base*1.12,.10,'sine',.012,.25,true);
-      }
-    }
-    this.biomeAmbTimer=(this.biomeAmbTimer??6)-dt;
-    if(this.biomeAmbTimer<=0){
-      this.biomeAmbTimer=isVolc?9+Math.random()*7:isSnow?8+Math.random()*7:14;
-      if(this.settings.weatherSounds!==false){
-        if(isVolc){
-          // Deep subterranean basalt tremor + distant magma fissure pop
-          this.busTone(this.ambienceBus,50+Math.random()*10,.95,'sine',.032,0,true);
-          this.impact(145,.42,.028,(Math.random()-.5)*1.2);
-        }else if(isSnow&&this.windFilter){
-          // Crisp arctic alpine wind gust sweeping briefly across snowy ridges
-          const nowT=this.context.currentTime||0;
-          setParamSmooth(this.windFilter.frequency,760+Math.random()*220,nowT,.4);
-        }
       }
     }
 

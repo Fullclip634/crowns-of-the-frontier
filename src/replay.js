@@ -5,16 +5,21 @@ const REPLAY_KEY='crowns-replays';
 const MAX_REPLAYS=5;
 const MAX_COMMANDS=4000;
 export const REPLAY_VERSION=1;
-export const SIMULATION_RULES_VERSION=3;
+export const EPIC_TERRAIN_RULES_VERSION=4;
+export const SIMULATION_RULES_VERSION=EPIC_TERRAIN_RULES_VERSION;
 
 // Recordings from the first campaign upgrade carried no rules version.
 const CAMPAIGN_UPGRADE_LIVE_AT=Date.parse('2026-11-28T19:50:23.744Z');
+// This terrain release still wrote version 3 in its replay options.
+const EPIC_TERRAIN_UPGRADE_LIVE_AT=Date.parse('2026-11-28T22:49:14.370Z');
 
 export function replaySimulationOptions(record){
   const options=record.options;
   const elapsed=(record.endTick??0)*SIMULATION_STEP||record.duration||0;
   const startedAt=record.recordedAt-elapsed*1000;
-  const simulationRules=options.simulationRules??(startedAt>=CAMPAIGN_UPGRADE_LIVE_AT?1:0);
+  let simulationRules=options.simulationRules;
+  if(simulationRules===3&&startedAt>=EPIC_TERRAIN_UPGRADE_LIVE_AT)simulationRules=EPIC_TERRAIN_RULES_VERSION;
+  simulationRules??=startedAt>=CAMPAIGN_UPGRADE_LIVE_AT?1:0;
   return {...options,replay:true,simulationRules};
 }
 

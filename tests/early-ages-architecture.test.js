@@ -625,6 +625,41 @@ test('automatic corner bastions form cleanly at 90-degree corners & junctions ac
   }
 });
 
+test('repeated wall-corner checks reuse the fortification index in large battles',()=>{
+  const sim=new Simulation({mode:'sandbox',map:'highlands',seed:512});
+  const walls=[];
+  for(let i=0;i<400;i++){
+    const wall={id:i+1,kind:'building',type:'wall',owner:0,x:(i%20)*WALL_SPACING,z:Math.floor(i/20)*WALL_SPACING,hp:400,wallLinks:[]};
+    if(i>0)wall.wallLinks.push(i);
+    if(i<399)wall.wallLinks.push(i+2);
+    walls.push(wall);
+  }
+  const villagers=Array.from({length:1600},(_,i)=>({id:1000+i,kind:'unit',type:'villager',owner:0,x:i,z:0,hp:50}));
+  let entityReads=0;
+  let buildingQueries=0;
+  sim.entities=new Proxy([...walls,...villagers],{
+    get(target,key,receiver){
+      if(typeof key==='string'&&/^\d+$/.test(key))entityReads++;
+      return Reflect.get(target,key,receiver);
+    },
+  });
+  const candidatesFor=sim.candidatesFor.bind(sim);
+  sim.candidatesFor=kind=>{
+    if(kind==='building')buildingQueries++;
+    return candidatesFor(kind);
+  };
+
+  assert.equal(isWallCorner(sim,walls[1]),false);
+  assert.equal(buildingQueries,1);
+  assert.ok(entityReads>0,'the first lookup indexes the battle');
+  entityReads=0;
+  let corners=0;
+  for(let frame=0;frame<10;frame++)for(const wall of walls)if(isWallCorner(sim,wall))corners++;
+  assert.ok(corners>0);
+  assert.equal(entityReads,0,'4,000 cached lookups never scan the entity list');
+  assert.equal(buildingQueries,1,'the building shortlist is reused');
+});
+
 test('destroyed siege & ships keep dark timber wreckage instead of turning white, Frontier Age works on Coast, and attack voice falls back when speechSynthesis is blocked',async()=>{
   // 1. Destroyed ships & siege engines must NEVER turn bright white when PBR wood.map sets wood.color to pale 0xe4d7bf.
   const woodMat=new THREE.MeshStandardMaterial({color:0xe4d7bf,map:new THREE.Texture()});
@@ -653,24 +688,6 @@ test('destroyed siege & ships keep dark timber wreckage instead of turning white
   }finally{
     pool.dispose();woodMat.map.dispose();woodMat.dispose();
   }
-
-  // 1b. Per-frame isWallCorner performance check: 400 walls + 2,000 entities stays O(1) (<5ms for 10 frames!).
-  const bigSim=new Simulation({mode:'sandbox',map:'highlands',seed:512});
-  bigSim.entities=[];bigSim.revision++;
-  const walls=[];
-  for(let i=0;i<400;i++){
-    const e={id:i+1,kind:'building',type:'wall',owner:0,x:(i%20)*WALL_SPACING,z:Math.floor(i/20)*WALL_SPACING,hp:400,maxHp:400,r:1.4,wallLinks:[]};
-    if(i>0)e.wallLinks.push(i);
-    if(i<399)e.wallLinks.push(i+2);
-    walls.push(e);bigSim.entities.push(e);
-  }
-  for(let i=0;i<1600;i++)bigSim.entities.push({id:1000+i,kind:'unit',type:'villager',owner:0,x:i,z:0,hp:50});
-  bigSim.revision++;
-  isWallCorner(bigSim,walls[0]); // warm revision cache
-  const t0=performance.now();
-  for(let frame=0;frame<10;frame++)for(const w of walls)isWallCorner(bigSim,w);
-  const elapsedMs=performance.now()-t0;
-  assert.ok(elapsedMs<15,`4,000 isWallCorner calls across 2,000 entities took ${elapsedMs.toFixed(2)}ms (<15ms O(1) lag-free)`);
 
   // 2. Frontier Age (startAge: 0) must stay selectable on Coast and every other map.
   for(const map of ['highlands','coast','rivers','winter','desert','archipelago']){

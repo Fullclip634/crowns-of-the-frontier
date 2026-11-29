@@ -128,3 +128,32 @@ test('Phase 5 ships real recorded CC0 OGG+MP3 biome ambience, Foley, voice, grun
     assert.equal(manifest.cues[stem].channels,2,`${stem} is stereo`);
   }
 });
+
+
+test('biome ambience follows weather and master volume independently of music',()=>{
+  for(const [music,hasSampledMusic,musicVolume] of [[false,false,1],[true,true,1],[true,false,0],[true,false,1]]){
+    const audio=new AudioEngine({volume:.8,music,musicVolume,weatherSounds:true});
+    const ambienceBus={gain:{value:1}}, tones=[], impacts=[];
+    Object.assign(audio,{
+      context:{state:'running',currentTime:10},master:{gain:{value:1}},musicBus:{gain:{value:1}},ambienceBus,
+      currentMap:'volcanic',hasSampledMusic,biomeAmbTimer:.01,drumTimer:10,birdTimer:10,modalTimer:10,
+      busTone(...args){tones.push(args);},
+      impact(...args){impacts.push(args);},
+    });
+
+    audio.tick(.1);
+    assert.equal(tones.length,1);
+    assert.equal(tones[0][0],ambienceBus);
+    assert.equal(impacts.length,1);
+    assert.equal(impacts[0][4],ambienceBus);
+
+    audio.biomeAmbTimer=.01;
+    audio.settings.weatherSounds=false;
+    audio.tick(.1);
+    audio.settings.weatherSounds=true;
+    audio.settings.volume=0;
+    audio.tick(.1);
+    assert.equal(tones.length,1,'weather or master mute stops new ambience');
+    assert.equal(impacts.length,1);
+  }
+});

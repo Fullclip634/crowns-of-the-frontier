@@ -434,3 +434,32 @@ test('overlapping hero buffs fall back to weaker effects at their own expiration
   assert.equal(heroAttackMultiplier(unit,loaded.time),1);
   assert.equal(loaded.unitArmor(unit),armor);
 });
+
+
+test('version-three Ironfall replays reconstruct the terrain that was live when they started',()=>{
+  const options={mode:'skirmish',map:'ironfall',mapSize:'spacious',seed:4402,faction:'alder',difficulty:'normal',battlefieldLayout:4,skirmishSimulation:1,simulationRules:3};
+  const oldRecord={options,recordedAt:Date.parse('2026-11-28T22:30:00Z'),version:1,endTick:0,commands:[
+    {tick:0,op:'smartCommand',a:[[6],{__eid:391},-87,71]},
+  ]};
+  const oldReplay=new Simulation(replaySimulationOptions(oldRecord));
+  const driver=new ReplayDriver(oldRecord);
+  assert.equal(driver.step(oldReplay),1);
+  assert.equal(driver.failed,false);
+  const target=oldReplay.get(oldReplay.get(6).order.target);
+  assert.deepEqual([target.type,target.x,target.z],['wood',-87,71]);
+  assert.equal(oldReplay.tacticalEnabled(),false);
+
+  const releasedAfterUpgrade={...oldRecord,recordedAt:Date.parse('2026-11-28T23:00:00Z')};
+  const epicReplay=new Simulation(replaySimulationOptions(releasedAfterUpgrade));
+  const tree=epicReplay.get(391);
+  assert.deepEqual([tree.type,tree.x,tree.z],['wood',-43,67]);
+  assert.equal(epicReplay.tacticalEnabled(),true);
+
+  const current=new Simulation(options);
+  assert.equal(current.tacticalEnabled(),true);
+  const recorder=new MatchReplayRecorder();
+  assert.equal(recorder.attach(current,current.options),true);
+  const recorded=recorder.buildRecord();
+  assert.equal(replaySimulationOptions({...recorded,recordedAt:0}).simulationRules,current.simulationRules);
+  recorder.detach();
+});
