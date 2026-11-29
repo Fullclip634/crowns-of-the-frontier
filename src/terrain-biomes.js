@@ -1,8 +1,10 @@
+import {LIMESTONE_VALE} from './limestone-vale.js';
 // Biome authority for both rendering and gameplay. The seven legacy maps keep
 // their green meadow identity (save/network compatibility); the new map kinds
 // deliver genuinely distinct palettes, relief, vegetation and resources in the
 // Age of Empires tradition of clearly readable terrain types.
 const styles={
+  [LIMESTONE_VALE]:{ground:['#739357','#a6ab66','#476443'],grassTint:0xa2bb78,grass:[0x759651,0xa1af67,0x597d44],map:'#6e8852',plaza:0xac9a7d,cliff:0x918978},
   // Legacy meadow frontier — verified green dominance, do not change.
   highlands:{ground:['#638453','#a0a66b','#3b6445'],grassTint:0x97d093,grass:[0x648c45,0x86a95f,0x507b3c],map:'#567a49',plaza:0x9d998c,cliff:0x86847c},
   valley:{ground:['#57844c','#78a363','#3f6d40'],grassTint:0x94c78b,grass:[0x608d49,0x7fa75c,0x4b793c],map:'#507849',plaza:0x9a988b,cliff:0x82847b},

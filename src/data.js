@@ -1,3 +1,4 @@
+import {LIMESTONE_VALE,VALE_SIZE} from './limestone-vale.js';
 export const WORLD = 160;
 export const AGES = ['Frontier Age', 'Feudal Age', 'Castle Age', 'Imperial Age'];
 export const RESOURCE = { food: 'Food', wood: 'Timber', gold: 'Gold', stone: 'Stone' };
@@ -144,6 +145,10 @@ FACTIONS.raven.desc+=' Unique outriders raid workers; Raiding parties reward cav
 FACTIONS.iron.desc+=' Unique ironbreakers crush armor and walls; Master siegecraft empowers siege engines.';
 FACTIONS.jade.desc+=' Unique repeating crossbowmen, fire lancers, and Imperial gunpowder dominate ranged and siege warfare.';
 
+export function mapDefinition(id){
+  if(id===LIMESTONE_VALE)return {name:'Limestone Vale',desc:'Two cliff-ringed hilltops face each other across a shallow river ford.'};
+  return MAPS[id];
+}
 MAPS.coast={name:'The divided coast',desc:'Two kingdoms separated by a wide sea channel. Fish, fight, and land troops across the water.'};
 Object.assign(ICONS,{dock:'⚓',fishingboat:'⚓',galley:'⛵',warship:'⛵',transport:'⚓',king:'♛'});
 BUILDINGS.dock={name:'Harbor',desc:'Build near the shore. Trains fishing boats, warships, and transports; receives fish.',cost:{wood:180},hp:1400,r:3.6,time:35,age:0,drop:['food'],shore:true};
@@ -173,6 +178,7 @@ MISSIONS.push({id:'campaign16',chapter:'XVI',name:'Bridge of embers',desc:'A roa
 MISSIONS.push({id:'campaign17',chapter:'XVII',name:'Frostfall siege',desc:'Snow-capped waterfall cliffs and an icy river of drifting glacial floes shelter your frozen bastion while three enemy war-camps close in. Fight beside Jarl Torin to hold the snowy bridges and wipe out every siege stockade.',objective:'Defend the frozen bastion with Jarl Torin and completely wipe out all three rival winter bases.',age:2,enemies:26,seed:4317,map:'frostfallsiege',worldSize:360,actFive:true});
 MISSIONS.push({id:'campaign18',chapter:'XVIII',name:'Emerald temple lagoon',desc:'Deep in the tropical jungle coast, ancient stepped stone temples overlook coral shallows and river delta bridges. March beside Admiral Iven to seize the sacred temple lagoon and wipe out both jungle warlords.',objective:'Claim the ancient temple valley beside Admiral Iven and completely wipe out both rival jungle bases.',age:2,enemies:22,seed:4318,map:'templelagoon',worldSize:360,actFive:true});
 MISSIONS.push({id:'campaign19',chapter:'XIX',name:'The grand clash of crowns',desc:'The ultimate 3v3 Imperial war across Deepwood Ravine. Command the allied coalition beside Queen Maren and Forgemaster Borin through the cliff passes and wipe out three enemy empires.',objective:'Lead the three-kingdom alliance to completely wipe out all three rival Imperial bases.',age:3,enemies:32,seed:4319,map:'deepwoodravine',worldSize:360,actFive:true});
+MISSIONS.push({id:'campaign20',chapter:'XX',name:'Limestone Vale',desc:'Build up your hilltop settlement, hold off Corvin’s raids, and lead your army across the ford to his stronghold.',objective:'Defend your town, cross the ford, and destroy Corvin’s stronghold.',age:2,seed:4320,map:LIMESTONE_VALE,worldSize:VALE_SIZE});
 for(const key of Object.keys(ICONS))ICONS[key]+='\uFE0E';
 
 MODES.push({id:'custom',name:'War of the kingdoms',label:'CUSTOM BATTLE',tag:'Custom',desc:'Choose civilizations, allied and enemy teams, independent AI difficulties, large battlefields, and the victory rule. Play solo or host friends.',objective:'Eliminate the opposing kingdoms using the selected victory condition.',time:'At your pace'});

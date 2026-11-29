@@ -177,6 +177,7 @@ export const CAMPAIGN_BOSSES=Object.freeze({
   campaign16:{name:'Lord Korr & General Syra',title:'Commanders of the Gorge Crossings',fortress:'Twin River Strongholds'},
   campaign17:{name:'Jarl Skald',title:'Warlord of the Glacial Siege',fortress:'Frostfall Cliff Citadel'},
   campaign18:{name:'Temple Warden Arak & Warlord Kael',title:'Lords of the Coral Lagoon',fortress:'Stepped Jungle Temples'},
+  campaign20:{name:'Warden Corvin',title:'Keeper of the Ford',fortress:'Eastern hilltop stronghold'},
   campaign19:{name:'Overlord Malrik, Khan Varek & Sultan Zafar',title:'The Three Imperial Warlords',fortress:'Deepwood Ravine Imperial Citadels'},
 });
 
@@ -307,6 +308,13 @@ export const CAMPAIGN_SIDE_QUESTS=Object.freeze({
     rewardText:'+350 Gold · +3 Archers reinforce',
     done:s=>completed(s,'keep').length>baseline(s,'keep')||completed(s,'bombard').length>baseline(s,'bombard'),
     reward(s,spawn){s.players[0].resources.gold+=350;spawn(s,{owner:0,type:'archer',count:3});},
+  },
+  campaign20:{
+    id:'sq-c20-workshop',title:'Build a Siege Workshop',
+    text:'Complete a Siege Workshop to prepare for the assault.',
+    rewardText:'+220 Wood · +160 Gold',
+    done:s=>completed(s,'workshop').length>baseline(s,'workshop'),
+    reward(s){s.players[0].resources.wood+=220;s.players[0].resources.gold+=160;},
   },
   campaign19:{
     id:'sq-c19-imperial',title:'Grand Siege Train',

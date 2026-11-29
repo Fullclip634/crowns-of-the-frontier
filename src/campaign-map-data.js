@@ -1,4 +1,4 @@
-import {AGES,MAPS,MISSIONS} from './data.js';
+import {AGES,mapDefinition,MISSIONS} from './data.js';
 import {CAMPAIGN_SCRIPTS} from './campaigns.js';
 
 /**
@@ -120,6 +120,11 @@ export const CAMPAIGN_NODES=Object.freeze([
     lore:'All five civilizations clash across forested cliff canyons and timber ravine bridges in a thunderous six-kingdom Imperial war.',
     unlockAfter:'campaign18',
   },
+  {
+    id:'campaign20',act:'act5',x:830,y:100,region:'Limestone Vale',archetype:'Hilltop Siege',
+    lore:'Two hilltop settlements share the only ford in the valley. Warden Corvin’s raids threaten the western town.',
+    unlockAfter:'campaign19',
+  },
 ]);
 
 export const ATLAS_LANDMARKS=Object.freeze([
@@ -195,7 +200,7 @@ export function campaignAtlasState(progress={},freeSelect=false){
       ageIndex:mission.age||0,
       ageName:AGES[mission.age||0]||AGES[0],
       mapId,
-      mapName:MAPS[mapId]?.name||'Frontier Highlands',
+      mapName:mapDefinition(mapId)?.name||'Frontier Highlands',
       speaker:script?.speaker||'Frontier Marshal',
       intro:script?.intro||mission.desc,
       stages:(script?.stages||[]).map(s=>({title:s.title,text:s.text})),

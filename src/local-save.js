@@ -1,4 +1,4 @@
-import {AGES,FACTIONS,MAPS,MISSIONS,MODES} from './data.js';
+import {AGES,FACTIONS,mapDefinition,MISSIONS,MODES} from './data.js';
 
 const AUTO_KEY='crowns-save';
 const META_KEY='crowns-save-meta';
@@ -42,7 +42,7 @@ function summarizeSnapshot(data,slotId,customLabel=''){
     faction,
     factionName:FACTIONS[faction]?.name||'The Alder Kingdom',
     map,
-    mapName:MAPS[map]?.name||'Emerald Highlands',
+    mapName:mapDefinition(map)?.name||'Emerald Highlands',
     age,
     ageName:AGES[age]||AGES[0],
     time:Number.isFinite(data.time)?data.time:0,

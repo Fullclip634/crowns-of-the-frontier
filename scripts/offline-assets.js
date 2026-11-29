@@ -1,4 +1,5 @@
 const RUNTIME_ONLY=[
+  /^limestone-vale-[^/]+\.glb$/i,
   /^frontier-(?:near|balanced|far)-[^/]+\.glb$/i,
   /\.ktx2$/i,
   /(?:^|[-_])(?:normal|arm)(?:[-_.]|$)/i,

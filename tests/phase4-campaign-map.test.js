@@ -44,7 +44,8 @@ test('campaignAtlasState maps every mission to decoupled map coordinates, acts, 
   assert.equal(nextChapterAfter('campaign1'),'campaign2');
   assert.equal(nextChapterAfter('campaign10'),'campaign11');
   assert.equal(nextChapterAfter('campaign14'),'campaign15');
-  assert.equal(nextChapterAfter('campaign19'),null);
+  assert.equal(nextChapterAfter('campaign19'),'campaign20');
+  assert.equal(nextChapterAfter('campaign20'),null);
 });
 
 test('mergeCampaignVictory preserves best completion time, optional crown, and highest difficulty medal',()=>{

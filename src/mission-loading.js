@@ -1,4 +1,4 @@
-import {AGES,DIFFICULTIES,FACTIONS,MAPS,MISSIONS,MODES} from './data.js';
+import {AGES,DIFFICULTIES,FACTIONS,mapDefinition,MISSIONS,MODES} from './data.js';
 import {CAMPAIGN_NODES} from './campaign-map-data.js';
 import {CAMPAIGN_BOSSES,CAMPAIGN_SIDE_QUESTS} from './campaign-relics.js';
 import {CAMPAIGN_SCRIPTS} from './campaigns.js';
@@ -228,6 +228,18 @@ export const MISSION_CHRONICLES=Object.freeze({
     terrainIntel:'Temple Lagoon (360×360) · Jungle Waterfall, Banyan & Palm Forests, Ancient Stone Temples & Coral Ford',
     tip:'Capturing the central Emerald Temple Shrine delivers +400 Gold immediately to accelerate your Imperial push.',
   },
+  campaign20:{
+    act:'CHAPTER XX · LIMESTONE VALE',
+    date:'The Last Toll',
+    chronicle:[
+      'Warden Corvin has shut the river crossing and sent raiders against the western settlement. Keep your villagers working while you defend the hilltop.',
+      'When your army is ready, take the eastern bank. Bring siege engines up the eastern ramp and destroy Corvin’s stronghold.',
+    ],
+    startingBase:'Western hilltop settlement · Castle Age',
+    enemyIntel:'Warden Corvin · fortified eastern hilltop',
+    terrainIntel:'Two limestone terraces, two ramps, and one shallow ford',
+    tip:'Build a Siege Workshop before leaving the western hill. Siege engines can use both ramps and the ford.',
+  },
   campaign19:{
     act:'ACT V · THE GREAT FRONTIER WAR',
     date:'The Reckoning of Deepwood Ravine',
@@ -308,7 +320,7 @@ export function missionLoadingMarkup(options={}){
   const sideQuest=mission?CAMPAIGN_SIDE_QUESTS[mode]:null;
   const modeDef=MODES.find(m=>m.id===mode)||MODES[0];
   const mapId=mission?.map||modeDef?.map||options.map||'highlands';
-  const mapDef=MAPS[mapId]||MAPS.highlands;
+  const mapDef=mapDefinition(mapId)||mapDefinition('highlands');
   const factionDef=FACTIONS[options.faction||'alder']||FACTIONS.alder;
   const diffDef=DIFFICULTIES[options.difficulty||'normal']||DIFFICULTIES.normal;
 

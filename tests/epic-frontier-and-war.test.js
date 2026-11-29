@@ -100,7 +100,7 @@ test('Roaming wildlife deer herds spawn, roam, pause when hunted, and grant +35%
 
 test('Act V Chapter XV (The Gates of Ironfall) creates 2 united walled bases behind a narrow pass vs 4 outer enemy bases',()=>{
   assert.ok(CAMPAIGN_ACTS.some(a=>a.id==='act5'),'Act V exists in Campaign Atlas');
-  assert.equal(CAMPAIGN_NODES.filter(n=>n.act==='act5').length,5,'Act V has 5 chapters');
+  assert.equal(CAMPAIGN_NODES.filter(n=>n.act==='act5').length,6,'Act V has six chapters');
   const atlas=campaignAtlasState({},false);
   const ch15Node=atlas.nodes.find(i=>i.id==='campaign15');
   assert.ok(ch15Node?.unlocked,'Chapter XV (The Gates of Ironfall) is immediately unlocked on the Campaign Atlas');

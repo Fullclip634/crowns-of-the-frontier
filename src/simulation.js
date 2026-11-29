@@ -1,3 +1,5 @@
+import {LIMESTONE_VALE,valeCliffAt,valeBuildBlocked} from './limestone-vale.js';
+import {buildLimestoneScenario} from './limestone-scenario.js';
 import {EPIC_TERRAIN_RULES_VERSION,SIMULATION_RULES_VERSION} from './replay.js';
 import {retireDeadUnits} from './dead-unit-cleanup.js';
 import {revealVisionCircle} from './vision-circle.js';
@@ -44,16 +46,20 @@ const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export const distance=(a,b)=>Math.sqrt((a.x-b.x)**2+(a.z-b.z)**2);
 const CELL=2, GRID=WORLD/CELL;
 const FIELD_RECOVERY_DELAY=8,FIELD_RECOVERY_RADIUS=18,FIELD_RECOVERY_RATE=.015;
-const waterGrids=new Map();
+const landGrids=new Map();
 
-function baseWaterGrid(sim){
+function baseLandGrid(sim){
   const size=sim.gridSize,custom=sim.isWater!==Simulation.prototype.isWater;
   const key=custom?null:`${sim.options.map}:${size}:${sim.halfWorld}`;
-  if(key&&waterGrids.has(key))return waterGrids.get(key);
+  if(key&&landGrids.has(key))return landGrids.get(key);
   const base=new Uint8Array(size*size);
-  for(let z=0;z<size;z++)for(let x=0;x<size;x++)if(sim.isWater(x*CELL-sim.halfWorld+1,z*CELL-sim.halfWorld+1))base[z*size+x]=1;
+  const limestone=sim.options.map===LIMESTONE_VALE;
+  for(let z=0;z<size;z++)for(let x=0;x<size;x++){
+    const wx=x*CELL-sim.halfWorld+1,wz=z*CELL-sim.halfWorld+1;
+    if(sim.isWater(wx,wz)||limestone&&valeCliffAt(wx,wz,.8))base[z*size+x]=1;
+  }
   blockBridgeNavigation(sim,base);
-  if(key)waterGrids.set(key,base);
+  if(key)landGrids.set(key,base);
   return base;
 }
 
@@ -172,6 +178,7 @@ export class Simulation {
     return custom?this.players.some(player=>player.start&&Math.hypot(x-Math.sin(player.start.z*.03)*2-Math.sign(player.start.x)*20,z-player.start.z)<8):Math.min(Math.hypot(x+19,z-25),Math.hypot(x-19,z+25),...(bases?[Math.hypot(x+19,z-(bases[0].z-5)),Math.hypot(x-19,z-(bases[1].z+9))]:[]))<8;
   }
   initialize(){
+    if(this.mission?.map===LIMESTONE_VALE)return buildLimestoneScenario(this);
     const m=this.options.mode,mission=this.mission, peaceful=m==='sandbox'||m==='tutorial', survival=m==='survival'||mission?.survival;
     const mapScale=this.worldSize/WORLD,scale=mission?1:mapScale,shift=!mission&&scale>1;
     // Grand 320x320 classic campaigns anchor Player 0 deep in the southwest frontier
@@ -345,6 +352,7 @@ export class Simulation {
   buildValid(type,x,z,owner=0,ignored){const d=BUILDINGS[type];if(!d)return false;
     if(type==='gate'&&ignored===undefined)return gatePlacementPlan(this,x,z,owner).valid;
     if(Math.abs(x)>this.halfWorld-d.r-2||Math.abs(z)>this.halfWorld-d.r-2||this.isWater(x,z)||bridgeFootprint(this.options.map,x,z,d.r)||fordAt(this.options.map,x,z,d.r))return false;
+    if(this.options.map===LIMESTONE_VALE&&valeBuildBlocked(x,z,d.r))return false;
     const edge=d.r;for(const dx of [-edge,0,edge])for(const dz of [-edge,0,edge])if(this.isWater(x+dx,z+dz))return false;
     if(owner===0&&!this.isVisible(x,z))return false;
     if(barrierCollision(this,type,x,z,d.r))return false;
@@ -487,7 +495,7 @@ export class Simulation {
         }
       }
       resHash=(Math.imul(resHash,31)+barrierHash(this.barriers))|0;
-      if(this.grids.landBase?.resHash!==resHash||this.grids.landBase?.resCount!==resCount||this.grids.landBase?.size!==size){const base=baseWaterGrid(this).slice();
+      if(this.grids.landBase?.resHash!==resHash||this.grids.landBase?.resCount!==resCount||this.grids.landBase?.size!==size){const base=baseLandGrid(this).slice();
         for(const e of this.entities)if(e.hp>0&&e.kind==='resource'&&!e.water&&['wood','gold','stone'].includes(e.type)){const a=this.cell(e.x-e.r-.2,e.z-e.r-.2),b=this.cell(e.x+e.r+.2,e.z+e.r+.2),center=this.cell(e.x,e.z);base[center.z*size+center.x]=1;for(let z=a.z;z<=b.z;z++)for(let x=a.x;x<=b.x;x++)if(Math.hypot(x*CELL-this.halfWorld+1-e.x,z*CELL-this.halfWorld+1-e.z)<e.r+.1)base[z*size+x]=1;}
         stampBarriersOnGrid(this,base);
         this.grids.landBase={revision:this.revision,resHash,resCount,size,data:base};

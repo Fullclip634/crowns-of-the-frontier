@@ -1,3 +1,4 @@
+import {LIMESTONE_VALE} from './limestone-vale.js';
 import * as THREE from 'three';
 import {standardMaterial,nodeRuntime} from './render-runtime.js';
 import {seededRandom} from './data.js';
@@ -34,7 +35,7 @@ export class Landscape {
         settleBlend=Math.min(settleBlend,smooth(12,48,d*warp));
       }
     }
-    h=.65+(h-.65)*settleBlend;
+    if(this.map!==LIMESTONE_VALE)h=.65+(h-.65)*settleBlend;
     for(const channel of this.channels()){
       const d=Math.abs(x-channel.center-Math.sin(z*channel.frequency)*channel.bend);
       // The water mesh and naval navigation end at the same channel width.
@@ -311,6 +312,11 @@ export function buildLandscape(view){
   view.terrainDetails=new TerrainDetails(view);
   for(const mat of view.terrainDetails.fogMaterials||[view.terrainDetails.mesh.material])shadeBattlefieldFog(mat,view);
   buildFrontierFeatures(view);
+  if(land.map===LIMESTONE_VALE&&typeof window!=='undefined'){
+    view.limestoneArtReady=import('./limestone-art.js')
+      .then(({addLimestoneArt})=>view.landscape===land&&!view.renderingReleased&&addLimestoneArt(view))
+      .catch(error=>{console.warn('Limestone Vale artwork could not load:',error.message);return false;});
+  }
 }
 
 export function animateWater(view){

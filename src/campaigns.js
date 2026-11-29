@@ -1,3 +1,4 @@
+import {VALE_HOLD_SECONDS,VALE_SUPPLIES,VALE_MUSTER} from './limestone-vale.js';
 import {UNITS} from './data.js';
 import {CAMPAIGN_BOSSES,CAMPAIGN_SIDE_QUESTS,applyCampaignRelic,campaignSideQuestBaseline,campaignSideQuestDone,ironVanguardUnit} from './campaign-relics.js';
 import {applyCampaignScenario,triggerWesternReliefArrival,triggerOakholdLiberation} from './campaign-scenarios.js';
@@ -275,6 +276,26 @@ export const CAMPAIGN_SCRIPTS={
       {at:80,id:'c18-kael-flank',speaker:'Warlord Kael',role:'enemy',text:'Outriders! Sweep through the shallow coral ford and raid their workers!',reinforce:{owner:1,type:'outrider',count:4}},
       {at:135,id:'c18-iven-aid',speaker:'Admiral Iven',role:'ally',text:'Fresh Sunward lancers landing to reinforce your temple push!',reinforce:{owner:3,type:'knight',count:3}},
     ]},
+  campaign20:{speaker:'Marshal Elian',intro:'Corvin is sending raiders over the ford. Keep the town center standing and stockpile supplies. When we hold the western hill, we march for his fortress.',
+    stages:[
+      {title:'Hold the western hill',text:'Protect your town center for 2 minutes 15 seconds and gather 300 resources.',seconds:VALE_HOLD_SECONDS,
+        done:(s,q)=>q.elapsed>=VALE_HOLD_SECONDS&&s.stats.gathered>=VALE_SUPPLIES,
+        dialogue:'The town stands and the stores are full. Lead three soldiers across the ford to secure a foothold.'},
+      {title:'Secure the eastern bank',text:'Bring three soldiers to the marked area beyond the ford. Scouts do not count.',marker:VALE_MUSTER,
+        done:s=>army(s).filter(e=>Math.hypot(e.x-VALE_MUSTER.x,e.z-VALE_MUSTER.z)<9&&e.x>8).length>=3,
+        dialogue:'The eastern bank is ours. Take your siege engines up the ramp and destroy Corvin’s keep and town center.'},
+      {title:'Take Corvin’s stronghold',text:'Destroy Corvin’s keep and town center.',targetOwners:[1],
+        done:s=>!s.count(1,'building','keep')&&!s.count(1,'building','towncenter'),
+        dialogue:'Corvin’s stronghold has fallen. The river crossing is open again.'},
+    ],
+    optional:{text:'Finish with at least eight villagers alive.',done:s=>s.count(0,'unit','villager')>=8},
+    events:[
+      {at:54,id:'c20-first-raid',speaker:'Warden Corvin',text:'Spearmen, take the ford. See how well they can hold that hill.',reinforce:{owner:1,type:'spearman',count:5}},
+      {at:107,id:'c20-second-raid',speaker:'Warden Corvin',text:'Archers, cover the climb. Keep them away from the ford.',reinforce:{owner:1,type:'archer',count:4}},
+      {at:122,id:'c20-hard-ram',minDifficulty:'hard',speaker:'Warden Corvin',text:'Bring up the ram. Break their defenses.',reinforce:{owner:1,type:'ram',count:1}},
+      {at:135,id:'c20-siege-aid',afterStage:1,text:'A ram has arrived at our town. Keep it behind your infantry until you reach the hill.',reinforce:{type:'ram',count:1}},
+      {at:135,id:'c20-mangonel-aid',afterStage:2,text:'Our mangonel is ready at the town. Use it to clear the defenders before bringing up the ram.',reinforce:{type:'catapult',count:1}},
+    ]},
   campaign19:{speaker:'Queen Maren',intro:'Every banner in the realm meets here at Deepwood Ravine! You hold the center alongside Forgemaster Borin and my Royal Guard. Three Imperial warlords stand beyond the central pass. Lead our coalition through the ravine and defeat them!',
     stages:[
       {title:'Wipe Out the First Enemy Empire',text:'Cross Deepwood Ravine with Queen Maren and Forgemaster Borin and wipe out every structure of any rival Imperial base.',marker:{x:124,z:0},targetOwners:[1,2,3],done:s=>[1,2,3].some(o=>baseWiped(s,o)),onDone:s=>{spawnReinforcements(s,{owner:4,type:'knight',count:4});spawnReinforcements(s,{owner:5,type:'trebuchet',count:1});},dialogue:'An entire enemy empire has been wiped out! Borin brings up fresh Trebuchets and my Royal Knights charge through the ravine!'},
@@ -310,6 +331,7 @@ function rememberObjectiveBuildings(sim,q,entities){
 // the actual building so adjustments to the map or a defended checkpoint
 // cannot leave the player following an old coordinate.
 const campaignBuildingTargets={
+  campaign20:[null,null,[['keep','towncenter'],1]],
   campaign1:[null,null,['towncenter',1]],campaign2:[null,null,['towncenter',1]],
   campaign5:[null,null,['towncenter',1]],campaign6:[null,null,['towncenter',1]],
   campaign7:[null,['barracks',1],['towncenter',1]],campaign8:[null,['barracks',1],['towncenter',1]],
@@ -348,6 +370,9 @@ export function campaignObjective(sim){
     if(gate)marker={x:gate.x,z:gate.z};
   }
   let progressText=sim.mission?.survival&&sim.wave>0?`Attackers still alive: ${sim.count(1,'unit')}`:'';
+  if(sim.options.mode==='campaign20'&&q.stage===0){
+    progressText=`Supplies gathered: ${Math.min(VALE_SUPPLIES,Math.floor(sim.stats.gathered))}/${VALE_SUPPLIES}`;
+  }
   if(sim.mission?.actFive){
     const targetOwners=stage.targetOwners||sim.players.map((p,i)=>i).filter(i=>i>0&&sim.hostile(0,i));
     const totalHostiles=sim.players.filter((p,i)=>i>0&&!sim.allied(0,i)).length;

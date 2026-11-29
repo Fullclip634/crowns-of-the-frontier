@@ -1,4 +1,4 @@
-import {AGES,FACTIONS,MAPS,MISSIONS,MODES} from './data.js';
+import {AGES,FACTIONS,mapDefinition,MISSIONS,MODES} from './data.js';
 import {SIMULATION_STEP} from './simulation-pacing.js';
 
 const REPLAY_KEY='crowns-replays';
@@ -138,7 +138,7 @@ export class MatchReplayRecorder {
       faction,
       factionName:FACTIONS[faction]?.name||'The Alder Kingdom',
       map,
-      mapName:MAPS[map]?.name||'Emerald Highlands',
+      mapName:mapDefinition(map)?.name||'Emerald Highlands',
       ageName:AGES[age]||AGES[0],
       options:this.options,
       commands:this.commands.slice(),

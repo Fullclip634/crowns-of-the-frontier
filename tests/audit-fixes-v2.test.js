@@ -27,7 +27,7 @@ function readGlbJson(rel){
 }
 
 test('#1 Zero campaign side quests auto-complete at match start and genuine completion triggers rewards',()=>{
-  for(let i=1;i<=19;i++){
+  for(let i=1;i<=20;i++){
     const mode=`campaign${i}`;
     const sim=new Simulation({mode,faction:'alder',difficulty:'normal',seed:4400+i});
     sim.tickAI=()=>{};
@@ -218,7 +218,7 @@ test('#11 Service Worker precache includes maskable PWA icons',()=>{
   assert.match(viteCfg,/\/icon-maskable-512\.png/);
 });
 
-test('#12 All 19 campaign chapters have zero non-wall building overlaps and zero unit-barrier grazes',()=>{
+test('#12 All 20 campaign chapters have zero non-wall building overlaps and zero unit-barrier grazes',()=>{
   for(let i=1;i<=19;i++){
     const mode=`campaign${i}`;
     const sim=new Simulation({mode,faction:'alder',difficulty:'normal',seed:4500+i});

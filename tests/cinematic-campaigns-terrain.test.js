@@ -119,7 +119,7 @@ describe('Blender 4.5 LTS Cliffs/Mountains/Bushes, Organic Fortified Valleys & C
     assert.doesNotMatch(html,/data-action="toggle-menu-backdrop"/);
     assert.doesNotMatch(html,/Live 3D Citadel/i);
     assert.doesNotMatch(html,/Fieldcraft/i);
-    assert.match(html,/19 campaign chapters/);
+    assert.match(html,/20 campaign chapters/);
     assert.match(html,/<footer class="landing-footer">For a wider view, turn your phone sideways\.<\/footer>/);
     assert.doesNotMatch(html,/SOLO & MULTIPLAYER|Made for mouse & touch/);
   });
@@ -144,7 +144,7 @@ describe('Blender 4.5 LTS Cliffs/Mountains/Bushes, Organic Fortified Valleys & C
   });
 
   it('renders Warcraft III / AoE2-style pre-mission chronicle loading screens for every campaign & skirmish mode',()=>{
-    assert.equal(MISSIONS.length,19);
+    assert.equal(MISSIONS.length,20);
     for(const m of MISSIONS){
       assert.ok(MISSION_CHRONICLES[m.id]);
       const html=missionLoadingMarkup({mode:m.id,faction:'alder',difficulty:'normal',map:m.map});

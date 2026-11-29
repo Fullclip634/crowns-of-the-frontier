@@ -224,8 +224,8 @@ test('#7 Part A & Icons: Briefing hover specificity, Act V boss/side-quest/portr
   assert.match(mapCss,/\.atlas-acts\{[^}]*flex-wrap:nowrap/,'Act tabs stay on a single desktop row');
   assert.match(mapCss,/\.atlas-legend>\.atlas-lore-note\{[^}]*display:block[^}]*text-overflow:ellipsis/,'legend lore note truncates cleanly with ellipsis');
 
-  // Every Act V chapter has Boss card, Side Quest, and non-default Commander portrait
-  for(const id of ['campaign15','campaign16','campaign17','campaign18','campaign19']){
+  // Every Act V chapter has a boss card and side quest.
+  for(const id of ['campaign15','campaign16','campaign17','campaign18','campaign19','campaign20']){
     assert.ok(CAMPAIGN_BOSSES[id],`${id} has Rival Commander boss profile`);
     assert.ok(CAMPAIGN_SIDE_QUESTS[id],`${id} has mid-mission Side Quest`);
     const html=campaignMapMarkup({progress:{},selectedId:id,freeSelect:true});

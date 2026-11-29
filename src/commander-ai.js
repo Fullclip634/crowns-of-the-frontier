@@ -1,3 +1,4 @@
+import {LIMESTONE_VALE,VALE_AI_START} from './limestone-vale.js';
 import {UNITS,BUILDINGS,TECHS,AGE_COSTS,DIFFICULTIES,availableTo} from './data.js';
 import {customOpening,alliedSupport,customAttackTarget} from './allied-ai.js';
 import {rememberDeposits,economicDanger,manageExpansion,fortifySettlements,staffSettlements,settlementThreats,protectWorkers,replaceTownCentre} from './ai-settlements.js';
@@ -397,6 +398,9 @@ export function installCommanderAI(Simulation){
     }return false;
   };
   p.tickAI=function(owner=1){
+    // Early raids are scripted in Limestone Vale. On the lower difficulties,
+    // Corvin starts expanding only after the player has time to prepare siege.
+    if(this.mission?.map===LIMESTONE_VALE&&this.time<VALE_AI_START[this.difficulty(owner)])return;
     if(this.options.multiplayer&&this.options.mode!=='custom'||['sandbox','tutorial','survival'].includes(this.options.mode)||this.mission?.survival)return;
     const state=stateFor(this,owner),player=this.players[owner],profile=applyPersonalityProfile(AI_PROFILES[this.difficulty(owner)],player?.aiPersonality||this.options.aiPersonality);
     const capital=this.owned(owner,'building','towncenter')[0];
