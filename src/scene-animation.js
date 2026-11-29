@@ -7,8 +7,13 @@ export function animateSceneDecorations(view,node,entity){
   const reduced=!!view.settings?.reducedMotion;
   const built=(entity.progress??1)>=1;
   if(!reduced){
+    const wind=view.weatherState?.wind;
+    const yawScale=wind?(1+Math.min(1.2,Math.max(0,wind-1.4)*.35)):1;
+    const rollScale=wind?(1+Math.min(1.4,wind*.28)):1;
     for(let i=0;i<parts.flags.length;i++){
-      parts.flags[i].rotation.y=Math.sin(view.clock*2.5+entity.id*1.1+i*.85)*.13;
+      const phase=view.clock*2.5+entity.id*1.1+i*.85;
+      parts.flags[i].rotation.y=Math.sin(phase)*.13*yawScale;
+      parts.flags[i].rotation.z=Math.cos(phase*1.36+.4)*.045*rollScale;
     }
     if(entity.type==='mill'&&built)for(const child of parts.mills)child.rotation.z=view.clock*.62;
   }

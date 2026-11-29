@@ -103,35 +103,36 @@ export function configureWaterSurface(material){
     shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
       float frontierShore = vFrontierWaterBank.y;
       float frontierDepth = min(max(0.0, vFrontierWaterBank.x), frontierShore * 1.6);
-      float frontierAbsorption = 1.0 - exp(-frontierDepth * 1.48);
+      float frontierChannelDepth = max(frontierDepth, frontierShore * 0.44);
+      float frontierAbsorption = 1.0 - exp(-frontierChannelDepth * 1.55);
       // Spectral Beer-Lambert transmittance: red absorbs faster than green/blue for sunlit AoE2:DE turquoise clarity.
-      vec3 frontierTransmit = exp(-frontierDepth * vec3(1.95, 1.04, 0.72));
+      vec3 frontierTransmit = exp(-frontierChannelDepth * vec3(2.10, 1.12, 0.74));
       float frontierCurrent = sin(vFrontierWaterXZ.x * 1.22 + sin(vFrontierWaterXZ.y * 0.34 + frontierWaterTime * 0.34) * 0.86 + vFrontierWaterXZ.y * 0.13 - frontierWaterTime * 0.55);
       // Organic wind-swept sunlit turquoise surface ripple streaks (domain-warped noise — zero regular polka-dots!)
       vec2 frontierRippleFlow = vec2(frontierWaterTime * 0.22, -frontierWaterTime * 0.14);
       float frontierWaveStreak;
       if (frontierWaterDetail > 0.5) {
         float frontierFlowWarp = frontierWaterNoise(vFrontierWaterXZ * 0.24 + frontierRippleFlow * 0.35) * 2.4;
-        float frontierStreakA = frontierWaterNoise(vec2(vFrontierWaterXZ.x * 0.42 + frontierFlowWarp, vFrontierWaterXZ.y * 1.85 - frontierWaterTime * 0.32));
-        float frontierStreakB = frontierWaterNoise(vec2(vFrontierWaterXZ.x * 1.15 - frontierFlowWarp * 0.65, vFrontierWaterXZ.y * 3.4 + frontierWaterTime * 0.42));
-        frontierWaveStreak = smoothstep(0.56, 0.88, frontierStreakA * 0.62 + frontierStreakB * 0.38) * smoothstep(0.22, 1.05, frontierShore);
+        float frontierStreakA = frontierWaterNoise(vec2(vFrontierWaterXZ.x * 0.46 + frontierFlowWarp, vFrontierWaterXZ.y * 1.95 - frontierWaterTime * 0.44));
+        float frontierStreakB = frontierWaterNoise(vec2(vFrontierWaterXZ.x * 1.20 - frontierFlowWarp * 0.65, vFrontierWaterXZ.y * 3.6 + frontierWaterTime * 0.54));
+        frontierWaveStreak = smoothstep(0.54, 0.86, frontierStreakA * 0.60 + frontierStreakB * 0.40) * smoothstep(0.24, 1.15, frontierShore);
       } else {
-        float frontierStreakA = frontierWaterNoise(vec2(vFrontierWaterXZ.x * 0.42 + frontierRippleFlow.x, vFrontierWaterXZ.y * 1.85 - frontierWaterTime * 0.32));
-        frontierWaveStreak = smoothstep(0.56, 0.88, frontierStreakA) * smoothstep(0.22, 1.05, frontierShore);
+        float frontierStreakA = frontierWaterNoise(vec2(vFrontierWaterXZ.x * 0.46 + frontierRippleFlow.x, vFrontierWaterXZ.y * 1.95 - frontierWaterTime * 0.44));
+        frontierWaveStreak = smoothstep(0.54, 0.86, frontierStreakA) * smoothstep(0.24, 1.15, frontierShore);
       }
-      vec3 frontierWaterBase = mix(frontierWaterDeep, frontierWaterShallow, clamp(frontierTransmit * 0.68 + (1.0 - frontierAbsorption) * 0.32, 0.0, 1.0));
+      vec3 frontierWaterBase = mix(frontierWaterDeep, frontierWaterShallow, clamp(frontierTransmit * 0.66 + (1.0 - frontierAbsorption) * 0.34, 0.0, 1.0));
       // Subtle submerged sandy/pebble bed glow visible through crystal-clear shallows.
-      float frontierShallowVis = (1.0 - smoothstep(0.06, 0.98, frontierDepth)) * smoothstep(0.0, 0.30, frontierShore);
+      float frontierShallowVis = (1.0 - smoothstep(0.06, 1.18, frontierChannelDepth)) * smoothstep(0.0, 0.32, frontierShore);
       if (frontierWaterDetail > 0.5 && frontierShallowVis > 0.01) {
         float frontierBedA = frontierWaterNoise(vFrontierWaterXZ * 2.4);
         float frontierBedB = frontierWaterNoise(vFrontierWaterXZ * 6.2 + vec2(3.7, 1.9));
         float frontierPebbles = mix(frontierBedA, frontierBedB, 0.45);
         vec3 frontierBedTint = frontierWaterShallow * mix(vec3(0.92, 0.90, 0.76), vec3(1.18, 1.16, 1.02), frontierPebbles);
-        frontierWaterBase = mix(frontierWaterBase, frontierBedTint, frontierShallowVis * 0.46);
+        frontierWaterBase = mix(frontierWaterBase, frontierBedTint, frontierShallowVis * 0.48);
       }
-      diffuseColor.rgb *= frontierWaterBase * (1.02 + frontierCurrent * 0.095);
-      diffuseColor.rgb += (frontierWaterShallow * 0.55 + vec3(0.32, 0.52, 0.58)) * frontierWaveStreak * 0.22 * frontierWaterLight;
-      if (frontierWaterDetail > 0.5 && frontierDepth < 1.35) {
+      diffuseColor.rgb *= frontierWaterBase * (1.03 + frontierCurrent * 0.11);
+      diffuseColor.rgb += (frontierWaterShallow * 0.58 + vec3(0.36, 0.56, 0.62)) * frontierWaveStreak * 0.26 * frontierWaterLight;
+      if (frontierWaterDetail > 0.5 && frontierChannelDepth < 1.65) {
         vec2 frontierWarp = vec2(
           frontierWaterNoise(vFrontierWaterXZ * 0.72 + vec2(frontierWaterTime * 0.11, -frontierWaterTime * 0.08)) - 0.5,
           frontierWaterNoise(vFrontierWaterXZ * 0.78 - vec2(frontierWaterTime * 0.09, frontierWaterTime * 0.12)) - 0.5
@@ -142,11 +143,11 @@ export function configureWaterSurface(material){
         float frontierCausticC = frontierWaterNoise(frontierCausticUv * 3.8 + vec2(-frontierWaterTime * 0.21, frontierWaterTime * 0.19));
         float frontierWeb = pow(max(0.0, 1.0 - abs(frontierCausticA - frontierCausticB) * 2.15), 4.0);
         float frontierShimmer = pow(max(0.0, 1.0 - abs(frontierCausticB - frontierCausticC) * 2.3), 3.5) * 0.48;
-        float frontierCaustic = (frontierWeb + frontierShimmer) * (1.0 - frontierAbsorption * 0.80) * frontierWaterLight;
-        diffuseColor.rgb += (frontierWaterShallow * 0.70 + frontierWaterSunColor * 0.48) * frontierCaustic * (1.0 - smoothstep(0.60, 1.35, frontierDepth)) * 0.40;
+        float frontierCaustic = (frontierWeb + frontierShimmer) * (1.0 - frontierAbsorption * 0.74) * frontierWaterLight;
+        diffuseColor.rgb += (frontierWaterShallow * 0.72 + frontierWaterSunColor * 0.50) * frontierCaustic * (1.0 - smoothstep(0.68, 1.65, frontierChannelDepth)) * 0.44;
       }
-      float frontierWetEdge = smoothstep(0.0, 0.36, frontierShore) * smoothstep(0.0, 0.16, frontierDepth);
-      diffuseColor.a *= mix(0.28, 1.0, smoothstep(0.0, 0.82, frontierAbsorption)) * frontierWetEdge;`);
+      float frontierWetEdge = smoothstep(0.0, 0.56, frontierShore) * smoothstep(0.0, 0.14, frontierDepth);
+      diffuseColor.a *= mix(0.26, 1.0, smoothstep(0.0, 0.80, frontierAbsorption)) * frontierWetEdge;`);
     shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
       if (frontierWaterRipples > 0.0) {
         float frontierDistortion = 0.0;
@@ -169,24 +170,26 @@ export function configureWaterSurface(material){
       float frontierFresnel = 0.035 + 0.965 * pow(1.0 - frontierViewCosine, 4.4);
       vec3 frontierReflection = normalize(inverseTransformDirection(reflect(-frontierViewDir, normal), viewMatrix));
       float frontierSkyElevation = pow(clamp(frontierReflection.y, 0.0, 1.0), 0.62);
-      vec3 frontierSkyGradient = mix(frontierWaterSky * 1.16, frontierWaterSky * vec3(0.56, 0.75, 0.98), frontierSkyElevation);
-      outgoingLight = mix(outgoingLight, frontierSkyGradient, frontierFresnel * mix(0.65, 1.0, smoothstep(0.0, 0.45, frontierShore)));
+      vec3 frontierSkyGradient = mix(frontierWaterSky * 1.12, frontierWaterSky * vec3(0.52, 0.72, 0.96), frontierSkyElevation);
+      float frontierReflBlend = clamp(frontierFresnel * 0.62, 0.0, 0.56) * mix(0.62, 1.0, smoothstep(0.0, 0.45, frontierShore));
+      outgoingLight = mix(outgoingLight, frontierSkyGradient, frontierReflBlend);
       float frontierSunAlign = max(dot(frontierReflection, normalize(frontierWaterSunDir)), 0.0);
-      float frontierGlint = pow(frontierSunAlign, 128.0) * 1.15 + pow(frontierSunAlign, 22.0) * 0.18;
+      float frontierGlint = pow(frontierSunAlign, 96.0) * 1.45 + pow(frontierSunAlign, 20.0) * 0.22;
       outgoingLight += frontierWaterSunColor * frontierGlint * frontierWaterLight * smoothstep(0.0, 0.32, frontierShore);
-      if (frontierShore < 2.20 && frontierDepth < 0.96) {
-        vec2 frontierDrift = vec2(frontierWaterTime * 0.16, -frontierWaterTime * 0.12);
-        float frontierCells = frontierWaterNoise(vFrontierWaterXZ * 1.75 + frontierDrift);
-        float frontierLace = frontierWaterDetail > 0.5 ? frontierWaterNoise(vFrontierWaterXZ * 4.4 - frontierDrift * 1.45) : frontierCells;
-        float frontierFoamNoise = mix(frontierCells, frontierLace, 0.44);
-        // Advancing & receding rhythmic surf band plus tight shoreline edge froth.
-        float frontierSurfPhase = sin(frontierDepth * 6.8 - frontierWaterTime * 1.9 + frontierCells * 2.6 + dot(vFrontierWaterXZ, vec2(0.18, 0.24)));
-        float frontierSurfBand = smoothstep(0.28, 0.88, frontierSurfPhase) * (1.0 - smoothstep(0.18, 0.86, frontierDepth)) * (1.0 - smoothstep(0.85, 2.20, frontierShore));
-        float frontierWash = 0.12 * sin(dot(vFrontierWaterXZ, vec2(0.27, 0.58)) + frontierWaterTime * 1.15) + (frontierCells - 0.5) * 0.20;
-        float frontierWaterline = (1.0 - smoothstep(0.14, 0.58, frontierDepth + frontierWash)) * (1.0 - smoothstep(0.55, 1.55, frontierShore));
-        float frontierLacing = smoothstep(0.30, 0.76, frontierFoamNoise) * smoothstep(0.04, 0.20, frontierShore);
-        float frontierFoamMask = clamp((frontierWaterline * 0.94 + frontierSurfBand * 0.64) * frontierLacing * frontierWaterFoam, 0.0, 0.95);
-        vec3 frontierFoamColor = mix(vec3(0.88, 0.95, 0.97), vec3(0.99, 1.0, 1.0), frontierSurfBand) * frontierWaterLight;
+      // Animate frothy shoreline lap & surf bands along BOTH shallow shoals and steep river/gorge banks!
+      if (frontierShore < 2.65) {
+        vec2 frontierDrift = vec2(frontierWaterTime * 0.18, -frontierWaterTime * 0.22);
+        float frontierCells = frontierWaterNoise(vFrontierWaterXZ * 1.85 + frontierDrift);
+        float frontierLace = frontierWaterDetail > 0.5 ? frontierWaterNoise(vFrontierWaterXZ * 4.6 - frontierDrift * 1.45) : frontierCells;
+        float frontierFoamNoise = mix(frontierCells, frontierLace, 0.46);
+        float frontierSurfPhase = sin(frontierShore * 3.4 - frontierWaterTime * 2.0 + frontierCells * 2.8 + dot(vFrontierWaterXZ, vec2(0.18, 0.28)));
+        float frontierSurfBand = smoothstep(0.24, 0.86, frontierSurfPhase) * (1.0 - smoothstep(0.32, 2.45, frontierShore));
+        float frontierWash = 0.24 * sin(dot(vFrontierWaterXZ, vec2(0.27, 0.62)) + frontierWaterTime * 1.35) + (frontierCells - 0.5) * 0.42;
+        float frontierBankLap = (1.0 - smoothstep(0.12, 1.32, frontierShore + frontierWash)) * smoothstep(0.02, 0.22, frontierShore);
+        float frontierShallowFoam = (1.0 - smoothstep(0.14, 0.62, frontierDepth + frontierWash * 0.5)) * (1.0 - smoothstep(0.75, 2.15, frontierShore));
+        float frontierLacing = smoothstep(0.24, 0.72, frontierFoamNoise + frontierBankLap * 0.24) * smoothstep(0.03, 0.18, frontierShore);
+        float frontierFoamMask = clamp((max(frontierBankLap, frontierShallowFoam) * 0.96 + frontierSurfBand * 0.68) * frontierLacing * frontierWaterFoam, 0.0, 0.94);
+        vec3 frontierFoamColor = mix(vec3(0.88, 0.96, 0.98), vec3(0.99, 1.0, 1.0), max(frontierSurfBand, frontierBankLap)) * frontierWaterLight;
         outgoingLight = mix(outgoingLight, frontierFoamColor, frontierFoamMask);
       }
       if (vFrontierWaterBank.z > 0.02) {
@@ -198,7 +201,7 @@ export function configureWaterSurface(material){
       }
       #include <opaque_fragment>`);
   };
-  material.customProgramCacheKey=()=> 'frontier-water-depth-weather-v13';material.needsUpdate=true;
+  material.customProgramCacheKey=()=> 'frontier-water-depth-weather-v14';material.needsUpdate=true;
 }
 
 export function animateWaterSurface(view){

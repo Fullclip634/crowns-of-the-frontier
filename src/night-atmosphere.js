@@ -143,10 +143,10 @@ export class NightAtmosphere {
         // Frontier Age open-air palisade compounds & tents use subtle lantern light at dusk
         // so undamaged courtyards (like the Frontier Barracks) never look like they are on fire.
         const openFrontier=ownerAge===0&&e.type!=='towncenter'&&e.type!=='blacksmith';
-        const hearthGlow=GLOW_BUILDINGS.has(e.type)?night*(forge?.72:openFrontier?.16:e.type==='tower'?.38:.44):0;
-        const fireGlow=fire*(.45+.36*night);
+        const hearthGlow=GLOW_BUILDINGS.has(e.type)?night*(forge?.88:openFrontier?.22:e.type==='keep'||e.type==='towncenter'?.74:e.type==='tower'?.50:.58):0;
+        const fireGlow=fire*(.48+.36*night);
         const strength=Math.max(fireGlow,hearthGlow)*flicker;
-        const span=radius*(fireGlow>hearthGlow?3.4+.65*fire:forge?3.4:openFrontier?1.45:2.55);
+        const span=radius*(fireGlow>hearthGlow?3.4+.65*fire:forge?3.7:openFrontier?1.65:2.95);
         this.dummy.position.set(e.x,ground+.065,e.z);
         this.dummy.rotation.set(0,0,0);
         this.dummy.scale.set(span,1,span);
@@ -169,11 +169,11 @@ export class NightAtmosphere {
           this.dummy.position.set(x+windX*drift+sway,y+rise,z+windZ*drift);
           if(camQuat)this.dummy.quaternion.copy(camQuat);else this.dummy.rotation.set(0,0,0);
           const fade=Math.sin(cycle*Math.PI);
-          const size=Math.pow(fade,.50)*(.36+cycle*.98);
+          const size=Math.pow(fade,.46)*(.44+cycle*1.12);
           this.dummy.scale.set(size,size,1);
           this.dummy.updateMatrix();
           this.chimneySmoke.setMatrixAt(smokeCount,this.dummy.matrix);
-          const shade=(.78-night*.22)*Math.pow(fade,.65);
+          const shade=(.84-night*.18)*Math.pow(fade,.58);
           this.color.setRGB(shade*1.02,shade*1.00,shade*1.02);
           this.chimneySmoke.setColorAt(smokeCount++,this.color);
         }
@@ -232,7 +232,7 @@ export class NightAtmosphere {
 
     this.chimneySmoke.count=smokeCount;
     this.chimneySmoke.visible=smokeCount>0;
-    this.chimneySmoke.material.opacity=.34+.06*night;
+    this.chimneySmoke.material.opacity=.44+.08*night;
     if(smokeCount>0){
       markInstancePrefix(this.chimneySmoke,smokeCount);
       if(this.chimneySmoke.instanceColor){

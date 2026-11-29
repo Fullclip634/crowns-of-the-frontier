@@ -509,8 +509,8 @@ export function water(material){
   const displaced=positionGeometry.add(vec3(0,wave.x,0));
   const waveNormal=Fn(()=>{normalLocal.assign(normalize(vec3(wave.y.negate(),1,wave.z.negate())));return displaced;})();
   material.positionNode=waveNormal;
-  const depth=min(max(bank.x,0),bank.y.mul(1.6)),absorption=float(1).sub(exp(depth.mul(-1.48)));
-  const transmit=exp(vec3(depth.mul(-1.95),depth.mul(-1.04),depth.mul(-.72)));
+  const depth=min(max(bank.x,0),bank.y.mul(1.6)),channelDepth=max(depth,bank.y.mul(.44)),absorption=float(1).sub(exp(channelDepth.mul(-1.55)));
+  const transmit=exp(vec3(channelDepth.mul(-2.10),channelDepth.mul(-1.12),channelDepth.mul(-.74)));
   const shallowCol=value(material.frontierWaterShallow,'color'),deepCol=value(material.frontierWaterDeep,'color');
   const current=sin(xz.x.mul(1.22).add(sin(xz.y.mul(.34).add(time.mul(.34))).mul(.86)).add(xz.y.mul(.13)).sub(time.mul(.55)));
   const rippleFlow=vec2(time.mul(.22),time.mul(-.14));
@@ -518,25 +518,25 @@ export function water(material){
     const streak=float(0).toVar();
     If(detail.greaterThan(.5),()=>{
       const flowWarp=noise(xz.mul(.24).add(rippleFlow.mul(.35))).mul(2.4);
-      const streakA=noise(vec2(xz.x.mul(.42).add(flowWarp),xz.y.mul(1.85).sub(time.mul(.32))));
-      const streakB=noise(vec2(xz.x.mul(1.15).sub(flowWarp.mul(.65)),xz.y.mul(3.4).add(time.mul(.42))));
-      streak.assign(smoothstep(.56,.88,streakA.mul(.62).add(streakB.mul(.38))));
+      const streakA=noise(vec2(xz.x.mul(.46).add(flowWarp),xz.y.mul(1.95).sub(time.mul(.44))));
+      const streakB=noise(vec2(xz.x.mul(1.20).sub(flowWarp.mul(.65)),xz.y.mul(3.6).add(time.mul(.54))));
+      streak.assign(smoothstep(.54,.86,streakA.mul(.60).add(streakB.mul(.40))));
     }).Else(()=>{
-      const streakA=noise(vec2(xz.x.mul(.42).add(rippleFlow.x),xz.y.mul(1.85).sub(time.mul(.32))));
-      streak.assign(smoothstep(.56,.88,streakA));
+      const streakA=noise(vec2(xz.x.mul(.46).add(rippleFlow.x),xz.y.mul(1.95).sub(time.mul(.44))));
+      streak.assign(smoothstep(.54,.86,streakA));
     });
-    return streak.mul(smoothstep(.22,1.05,bank.y));
+    return streak.mul(smoothstep(.24,1.15,bank.y));
   })();
-  const shallowVis=float(1).sub(smoothstep(.06,.98,depth)).mul(smoothstep(0,.30,bank.y));
+  const shallowVis=float(1).sub(smoothstep(.06,1.18,channelDepth)).mul(smoothstep(0,.32,bank.y));
   material.colorNode=Fn(()=>{
-    const baseCol=mix(deepCol,shallowCol,clamp(transmit.mul(.68).add(float(1).sub(absorption).mul(.32)),0,1)).toVar();
+    const baseCol=mix(deepCol,shallowCol,clamp(transmit.mul(.66).add(float(1).sub(absorption).mul(.34)),0,1)).toVar();
     If(detail.greaterThan(.5).and(shallowVis.greaterThan(.01)),()=>{
       const pebbles=mix(noise(xz.mul(2.4)),noise(xz.mul(6.2).add(vec2(3.7,1.9))),.45);
       const bedTint=shallowCol.mul(mix(vec3(.92,.90,.76),vec3(1.18,1.16,1.02),pebbles));
-      baseCol.assign(mix(baseCol,bedTint,shallowVis.mul(.46)));
+      baseCol.assign(mix(baseCol,bedTint,shallowVis.mul(.48)));
     });
-    const tone=materialColor.rgb.mul(baseCol).mul(float(1.02).add(current.mul(.095))).add(shallowCol.mul(.55).add(vec3(.32,.52,.58)).mul(waveStreak).mul(.22).mul(light)).toVar();
-    If(detail.greaterThan(.5).and(depth.lessThan(1.35)),()=>{
+    const tone=materialColor.rgb.mul(baseCol).mul(float(1.03).add(current.mul(.11))).add(shallowCol.mul(.58).add(vec3(.36,.56,.62)).mul(waveStreak).mul(.26).mul(light)).toVar();
+    If(detail.greaterThan(.5).and(channelDepth.lessThan(1.65)),()=>{
       const warp=vec2(noise(xz.mul(.72).add(vec2(time.mul(.11),time.mul(-.08)))).sub(.5),noise(xz.mul(.78).sub(vec2(time.mul(.09),time.mul(.12)))).sub(.5)).mul(.55);
       const cuv=xz.add(warp);
       const ca=noise(cuv.mul(1.55).add(vec2(time.mul(.24),time.mul(.15))));
@@ -544,13 +544,13 @@ export function water(material){
       const cc=noise(cuv.mul(3.8).add(vec2(time.mul(-.21),time.mul(.19))));
       const web=pow(max(0,float(1).sub(abs(ca.sub(cb)).mul(2.15))),4.0);
       const shimmer=pow(max(0,float(1).sub(abs(cb.sub(cc)).mul(2.3))),3.5).mul(.48);
-      const caustic=web.add(shimmer).mul(float(1).sub(absorption.mul(.80))).mul(light).mul(float(1).sub(smoothstep(.60,1.35,depth))).mul(.40);
-      tone.addAssign(shallowCol.mul(.70).add(sunColor.mul(.48)).mul(caustic));
+      const caustic=web.add(shimmer).mul(float(1).sub(absorption.mul(.74))).mul(light).mul(float(1).sub(smoothstep(.68,1.65,channelDepth))).mul(.44);
+      tone.addAssign(shallowCol.mul(.72).add(sunColor.mul(.50)).mul(caustic));
     });
     return tone;
   })();
-  const wetEdge=smoothstep(0,.36,bank.y).mul(smoothstep(0,.16,depth));
-  material.opacityNode=materialOpacity.mul(mix(.28,1,smoothstep(0,.82,absorption))).mul(wetEdge);
+  const wetEdge=smoothstep(0,.56,bank.y).mul(smoothstep(0,.14,depth));
+  material.opacityNode=materialOpacity.mul(mix(.26,1,smoothstep(0,.80,absorption))).mul(wetEdge);
   material.normalNode=Fn(()=>{
     const distortion=float(0).toVar();
     If(detail.greaterThan(.5),()=>{distortion.assign(noise(xz.mul(.30).add(vec2(time.mul(.09),time.mul(.06)))).sub(.5).mul(4.1));});
@@ -567,22 +567,24 @@ export function water(material){
     const fresnel=float(.035).add(pow(float(1).sub(clamp(dot(normalView,positionViewDirection),0,1)),4.4).mul(.965));
     const reflection=normalize(reflect(positionViewDirection.negate(),normalView).transformDirection(cameraWorldMatrix));
     const skyElevation=pow(clamp(reflection.y,0,1),.62);
-    const skyGradient=mix(sky.mul(1.16),sky.mul(vec3(.56,.75,.98)),skyElevation);
+    const skyGradient=mix(sky.mul(1.12),sky.mul(vec3(.52,.72,.96)),skyElevation);
+    const reflBlend=clamp(fresnel.mul(.62),0,.56).mul(mix(.62,1,smoothstep(0,.45,bank.y)));
     const sunAlign=max(dot(reflection,sunDir),0);
-    const glint=pow(sunAlign,128).mul(1.15).add(pow(sunAlign,22).mul(.18));
-    const color=mix(output.rgb,skyGradient,fresnel.mul(mix(.65,1,smoothstep(0,.45,bank.y)))).add(sunColor.mul(glint).mul(light).mul(smoothstep(0,.32,bank.y))).toVar();
-    If(bank.y.lessThan(2.20).and(depth.lessThan(.96)),()=>{
-      const drift=vec2(time.mul(.16),time.mul(-.12));
-      const cells=noise(xz.mul(1.75).add(drift));
+    const glint=pow(sunAlign,96).mul(1.45).add(pow(sunAlign,20).mul(.22));
+    const color=mix(output.rgb,skyGradient,reflBlend).add(sunColor.mul(glint).mul(light).mul(smoothstep(0,.32,bank.y))).toVar();
+    If(bank.y.lessThan(2.65),()=>{
+      const drift=vec2(time.mul(.18),time.mul(-.22));
+      const cells=noise(xz.mul(1.85).add(drift));
       const foamNoise=float(cells).toVar();
-      If(detail.greaterThan(.5),()=>{foamNoise.assign(mix(cells,noise(xz.mul(4.4).sub(drift.mul(1.45))),.44));});
-      const surfPhase=sin(depth.mul(6.8).sub(time.mul(1.9)).add(cells.mul(2.6)).add(dot(xz,vec2(.18,.24))));
-      const surfBand=smoothstep(.28,.88,surfPhase).mul(float(1).sub(smoothstep(.18,.86,depth))).mul(float(1).sub(smoothstep(.85,2.20,bank.y)));
-      const wash=sin(dot(xz,vec2(.27,.58)).add(time.mul(1.15))).mul(.12).add(cells.sub(.5).mul(.2));
-      const waterline=float(1).sub(smoothstep(.14,.58,depth.add(wash))).mul(float(1).sub(smoothstep(.55,1.55,bank.y)));
-      const lacing=smoothstep(.30,.76,foamNoise).mul(smoothstep(.04,.20,bank.y));
-      const foamMask=clamp(waterline.mul(.94).add(surfBand.mul(.64)).mul(lacing).mul(foamStrength),0,.95);
-      const foamCol=mix(vec3(.88,.95,.97),vec3(.99,1,1),surfBand).mul(light);
+      If(detail.greaterThan(.5),()=>{foamNoise.assign(mix(cells,noise(xz.mul(4.6).sub(drift.mul(1.45))),.46));});
+      const surfPhase=sin(bank.y.mul(3.4).sub(time.mul(2.0)).add(cells.mul(2.8)).add(dot(xz,vec2(.18,.28))));
+      const surfBand=smoothstep(.24,.86,surfPhase).mul(float(1).sub(smoothstep(.32,2.45,bank.y)));
+      const wash=sin(dot(xz,vec2(.27,.62)).add(time.mul(1.35))).mul(.24).add(cells.sub(.5).mul(.42));
+      const bankLap=float(1).sub(smoothstep(.12,1.32,bank.y.add(wash))).mul(smoothstep(.02,.22,bank.y));
+      const shallowFoam=float(1).sub(smoothstep(.14,.62,depth.add(wash.mul(.5)))).mul(float(1).sub(smoothstep(.75,2.15,bank.y)));
+      const lacing=smoothstep(.24,.72,foamNoise.add(bankLap.mul(.24))).mul(smoothstep(.03,.18,bank.y));
+      const foamMask=clamp(max(bankLap,shallowFoam).mul(.96).add(surfBand.mul(.68)).mul(lacing).mul(foamStrength),0,.94);
+      const foamCol=mix(vec3(.88,.96,.98),vec3(.99,1,1),max(surfBand,bankLap)).mul(light);
       color.assign(mix(color,foamCol,foamMask));
     });
     If(pierWake.greaterThan(.02),()=>{
