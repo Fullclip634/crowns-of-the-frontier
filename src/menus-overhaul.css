@@ -1,90 +1,231 @@
 /* Phase 5: World-Class Hero Menu, Visual Skirmish Hub, Tech Tree, 5-Tab Settings, Multi-Slot Saves & Match Summary */
 
-/* Hero Main Menu (sleek left obsidian-brass command rail over wide-open medieval vista) */
+/* Hero Main Menu (forged obsidian & antique brass vertical command rail + 3-button utility bar across all devices) */
 .landing{
-  background:linear-gradient(90deg,rgba(8,15,13,.90),rgba(10,19,16,.72) 26%,rgba(10,19,16,.14) 48%,transparent 68%),linear-gradient(0deg,rgba(8,15,13,.82),transparent 24%);
+  --hero-icon:clamp(28px,3.8dvh,34px);
+  --hero-px:clamp(10px,1.2vw,14px);
+  --hero-gap:clamp(5px,.85dvh,8px);
+  --hero-btn-h:clamp(44px,6.1dvh,54px);
+  --hero-mini-h:clamp(34px,4.5dvh,40px);
+  --hero-arrow:16px;
+  --hdr-btn-h:clamp(34px,4.4dvh,38px);
+  display:flex;
+  flex-direction:column;
+  background:
+    linear-gradient(92deg,rgba(6,13,11,.94) 0%,rgba(8,17,14,.84) 24%,rgba(9,18,15,.40) 44%,rgba(9,18,15,.06) 62%,transparent 74%),
+    linear-gradient(180deg,rgba(6,12,10,.56) 0%,transparent 18%,transparent 78%,rgba(6,12,10,.78) 100%);
+  overflow-x:hidden;
   overflow-y:auto;
-  padding:20px 4.5vw 14px;
+  padding:calc(clamp(12px,2.2dvh,24px) + var(--safe-top,0px)) calc(clamp(16px,4.2vw,48px) + var(--safe-right,0px)) calc(clamp(12px,2dvh,20px) + var(--safe-bottom,0px)) calc(clamp(16px,4.2vw,48px) + var(--safe-left,0px));
+  gap:clamp(8px,1.4dvh,14px);
 }
-/* Prevent redundant duplicate title: Desktop/Portrait showcase the sculptural serif h1; Phone Landscape uses the compact header wordmark */
+/* Prevent redundant duplicate title: Desktop/Portrait showcase the sculptural serif h1; Compact Landscape uses the header wordmark */
+.landing .landing-header{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:var(--hdr-btn-h);flex-shrink:0}
+.landing .brand{display:inline-flex;align-items:center;gap:11px;min-width:0}
 .landing .brand-wordmark{display:none}
-.landing .header-links{gap:10px}
-.landing .header-links button,.landing .header-links button:nth-child(2){
-  display:inline-flex;align-items:center;gap:7px;padding:7px 11px;min-height:36px;
-  border-radius:4px;border:1px solid rgba(224,185,110,.26);background:rgba(12,22,18,.84);
-  font-size:12px;font-weight:600;color:#dfe5d4;
+.landing .crest{
+  width:clamp(36px,4.8dvh,42px);height:clamp(38px,5.2dvh,46px);flex:none;
+  border:1px solid rgba(235,204,132,.56);
+  background:linear-gradient(180deg,rgba(232,198,122,.20),rgba(13,25,20,.88));
+  box-shadow:0 4px 16px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,244,206,.22);
 }
-.landing .header-links button .ui-icon{width:15px;height:15px;color:#e6c87d}
+.landing .crest .ui-icon{width:clamp(21px,2.8dvh,26px);height:clamp(21px,2.8dvh,26px);color:#f0d285}
+.landing .header-links{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.landing .header-links button,.landing .header-links button:nth-child(2){
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  min-width:var(--hdr-btn-h);min-height:var(--hdr-btn-h);height:var(--hdr-btn-h);
+  padding:0 12px;border-radius:6px;
+  border:1px solid rgba(226,192,118,.28);
+  background:linear-gradient(180deg,rgba(19,32,26,.90),rgba(10,19,16,.94));
+  box-shadow:0 4px 14px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,243,208,.10);
+  font-size:12px;font-weight:600;letter-spacing:.01em;color:#e3ead9;white-space:nowrap;
+  transition:border-color .16s ease,background .16s ease,color .16s ease,transform .16s ease,box-shadow .16s ease;
+}
+.landing .header-links button .ui-icon{width:15px;height:15px;color:#e9c97b;flex:none}
 .landing .header-links button span{margin-left:0;color:inherit}
-.landing .header-links button:hover:not(:disabled){border-color:#efd081;background:rgba(30,46,38,.94);color:#fff}
+.landing .header-links button:hover:not(:disabled){
+  border-color:#f0d284;
+  background:linear-gradient(180deg,rgba(32,50,41,.95),rgba(17,29,23,.97));
+  box-shadow:0 6px 18px rgba(0,0,0,.46),inset 0 1px 0 rgba(255,246,216,.18);
+  color:#fff;
+}
 .modal-backdrop,#rotate-hint.show,:root .game-update{backdrop-filter:none;-webkit-backdrop-filter:none}
 .modal-backdrop{background:rgba(7,14,11,.84)}
-.hero-layout{margin-top:clamp(10px,2vh,36px);max-width:450px}
-.hero-column h1{margin:8px 0 8px;font-size:clamp(46px,4.8vw,78px);line-height:.92;letter-spacing:-2px}
-.hero-column .intro{margin:0 0 12px;font-size:12.5px;line-height:1.5;max-width:410px}
 
+.landing .landing-main.hero-layout{
+  width:100%;
+  max-width:clamp(360px,33vw,452px);
+  margin:auto 0;
+  padding:clamp(4px,1dvh,12px) 0;
+  flex-shrink:0;
+}
+.hero-column{display:flex;flex-direction:column;gap:0;width:100%}
+.hero-column>.eyebrow{
+  font-size:clamp(8.5px,1.15dvh,10px);letter-spacing:2.4px;color:#ebd086;font-weight:700;
+  text-shadow:0 1px 8px rgba(0,0,0,.88);
+}
+.hero-column>.eyebrow .short-rule{width:28px;height:1.5px;background:linear-gradient(90deg,#f0d284,rgba(240,210,132,.25))}
+.hero-column h1{
+  margin:clamp(6px,1.1dvh,12px) 0 clamp(6px,1dvh,10px);
+  font-size:clamp(44px,min(5.2vw,8.0dvh),78px);
+  line-height:.92;letter-spacing:-1.8px;color:#f7f1df;
+  text-shadow:0 4px 24px rgba(4,10,8,.90),0 1px 6px rgba(0,0,0,.85);
+}
+.hero-column h1 em{color:#d5dec8;text-shadow:0 2px 12px rgba(4,10,8,.92)}
+.hero-column h1 .title-dot{color:#f2d17c;text-shadow:0 0 16px rgba(242,209,124,.35)}
+.hero-column .intro{
+  margin:0 0 clamp(10px,1.8dvh,18px);
+  font-size:clamp(12px,1.55dvh,14px);line-height:1.48;max-width:410px;
+  color:#d4decb;text-shadow:0 1px 10px rgba(4,10,8,.95),0 2px 18px rgba(4,10,8,.82);
+}
+
+/* Resume Saved Kingdom — Burnished Royal Bronze-Obsidian Banner */
 .hero-continue{
-  width:100%;display:flex;align-items:center;gap:11px;padding:9px 12px;margin:0 0 8px;
-  border-radius:5px;border:1px solid rgba(242,208,124,.64);
-  background:linear-gradient(135deg,rgba(62,52,22,.92),rgba(24,36,28,.96));
-  box-shadow:0 8px 24px rgba(0,0,0,.46),inset 0 1px 0 rgba(255,240,196,.18);
+  position:relative;overflow:hidden;
+  width:100%;display:flex;align-items:center;gap:clamp(9px,1.1vw,12px);
+  padding:clamp(7px,1.1dvh,10px) var(--hero-px);
+  margin:0 0 clamp(6px,1.05dvh,10px);
+  border-radius:7px;
+  border:1px solid rgba(242,208,124,.56);
+  background:linear-gradient(135deg,rgba(66,52,20,.95) 0%,rgba(28,40,32,.96) 54%,rgba(14,24,19,.98) 100%);
+  box-shadow:0 10px 26px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,243,200,.24),inset 0 -1px 0 rgba(0,0,0,.52);
   text-align:left;color:#f7efd8;cursor:pointer;
+  transition:border-color .16s ease,background .16s ease,box-shadow .16s ease,transform .16s ease;
 }
-.hero-continue:hover{border-color:#ffe394;background:linear-gradient(135deg,rgba(82,68,28,.95),rgba(30,46,35,.98))}
-.hero-continue-icon{display:grid;place-items:center;width:32px;height:32px;border-radius:4px;border:1px solid rgba(242,208,124,.5);background:rgba(16,24,18,.8);color:#f6d989;flex:none}
+.hero-continue:hover:not(:disabled){
+  border-color:#ffe498;
+  background:linear-gradient(135deg,rgba(84,67,26,.97) 0%,rgba(34,49,39,.98) 56%,rgba(18,30,24,.99) 100%);
+  box-shadow:0 12px 30px rgba(0,0,0,.56),0 0 18px rgba(240,204,116,.16),inset 0 1px 0 rgba(255,247,214,.32);
+}
+.hero-continue-icon{
+  display:grid;place-items:center;width:var(--hero-icon);height:var(--hero-icon);flex:none;
+  border-radius:6px;border:1px solid rgba(244,212,130,.54);
+  background:radial-gradient(circle at 35% 30%,rgba(92,74,30,.58),rgba(13,22,17,.94));
+  box-shadow:inset 0 1px 0 rgba(255,244,204,.22),0 2px 6px rgba(0,0,0,.45);
+  color:#f8dc8d;
+}
+.hero-continue-icon .ui-icon{width:clamp(15px,2.1dvh,18px);height:clamp(15px,2.1dvh,18px)}
 .hero-continue-copy{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}
-.hero-continue-copy small{font-size:8px;letter-spacing:1.6px;color:#f0cf7b;font-weight:700}
-.hero-continue-copy strong{font-size:12.5px;font-weight:600;color:#fff6dc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hero-continue-copy em{font-style:normal;font-size:10px;color:#c7d4bc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hero-arrow{color:#f0cf7b;flex:none}
+.hero-continue-copy small{font-size:clamp(7px,1dvh,8.5px);letter-spacing:1.5px;line-height:1.15;color:#f3d27d;font-weight:700}
+.hero-continue-copy strong{font-size:clamp(11.5px,1.55dvh,13.5px);font-weight:700;line-height:1.22;color:#fff8e3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hero-continue-copy em{font-style:normal;font-size:clamp(9.5px,1.25dvh,10.5px);line-height:1.2;color:#cbd7c0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hero-arrow{display:inline-flex;align-items:center;justify-content:center;color:#f0cf7b;flex:none;transition:transform .16s ease,color .16s ease}
+.hero-arrow .ui-icon,.hero-btn>.ui-icon:last-child{width:var(--hero-arrow);height:var(--hero-arrow);flex:none;transition:transform .16s ease,opacity .16s ease,color .16s ease}
+.hero-continue:hover:not(:disabled) .hero-arrow{transform:translateX(2px);color:#ffe7a2}
 
-.hero-nav{display:flex;flex-direction:column;gap:6px}
+/* Vertical Command Stack (Campaign, Skirmish & Modes, Custom Battle, Multiplayer) */
+.hero-nav{display:flex;flex-direction:column;gap:var(--hero-gap);width:100%}
 .hero-btn{
-  width:100%;display:flex;align-items:center;gap:11px;padding:8px 12px;min-height:46px;
-  border-radius:5px;border:1px solid rgba(224,185,110,.30);
-  background:linear-gradient(180deg,rgba(22,36,30,.92),rgba(13,22,18,.95));
-  color:#edf0e1;text-align:left;cursor:pointer;
-  box-shadow:0 4px 16px rgba(0,0,0,.35);
+  position:relative;overflow:hidden;
+  width:100%;display:flex;align-items:center;gap:clamp(9px,1.1vw,12px);
+  padding:clamp(6px,.9dvh,9px) var(--hero-px);
+  min-height:var(--hero-btn-h);
+  border-radius:7px;
+  border:1px solid rgba(226,192,118,.28);
+  background:linear-gradient(180deg,rgba(24,39,32,.93) 0%,rgba(14,24,20,.96) 56%,rgba(10,18,15,.98) 100%);
+  color:#f0f2e4;text-align:left;cursor:pointer;
+  box-shadow:0 6px 18px rgba(0,0,0,.40),inset 0 1px 0 rgba(255,244,210,.09),inset 0 -1px 0 rgba(0,0,0,.56);
+  transition:border-color .16s ease,background .16s ease,box-shadow .16s ease,transform .16s ease,color .16s ease;
 }
-.hero-btn:hover:not(:disabled){border-color:#ebc978;background:linear-gradient(180deg,rgba(32,52,42,.95),rgba(18,30,24,.97))}
-.hero-btn.primary{
-  border-color:#ecd087;
-  background:linear-gradient(180deg,#e7cc88,#cca857);
-  color:#14241d;
-  box-shadow:0 8px 26px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,250,232,.55);
+.hero-btn:hover:not(:disabled),.hero-btn:focus-visible{
+  border-color:#efd080;
+  background:linear-gradient(180deg,rgba(34,54,44,.96) 0%,rgba(20,33,27,.98) 56%,rgba(13,23,19,.99) 100%);
+  box-shadow:0 8px 22px rgba(0,0,0,.50),inset 0 1px 0 rgba(255,246,216,.16),inset 0 -1px 0 rgba(0,0,0,.56);
+  color:#fff;
 }
-.hero-btn.primary:hover:not(:disabled){background:linear-gradient(180deg,#f2daa0,#dab764);color:#101f19}
-.hero-btn-icon{
-  display:grid;place-items:center;width:30px;height:30px;border-radius:4px;flex:none;
-  border:1px solid rgba(224,185,110,.32);background:rgba(10,18,14,.55);color:#e6c87d;
-}
-.hero-btn.primary .hero-btn-icon{border-color:rgba(20,36,29,.28);background:rgba(20,36,29,.14);color:#14241d}
-.hero-btn-copy{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0}
-.hero-btn-copy strong{font-size:13.5px;font-weight:700;letter-spacing:.02em;line-height:1.15}
-.hero-btn-copy small{font-size:10px;opacity:.82;line-height:1.2}
-.hero-btn.primary .hero-btn-copy small{color:#21372d;opacity:.92}
+.hero-btn>.ui-icon:last-child{color:rgba(235,204,130,.72)}
+.hero-btn:hover:not(:disabled)>.ui-icon:last-child{color:#ffe69e;transform:translateX(2px)}
 
-.hero-subrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
-.hero-mini{
-  flex:1 1 92px;
-  display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:5px 8px;
-  border-radius:4px;border:1px solid rgba(224,185,110,.24);background:rgba(14,24,20,.88);
-  color:#cbd7c0;font-size:11px;font-weight:600;cursor:pointer;
+/* Primary Campaign CTA — Burnished Sovereign Gold */
+.hero-btn.primary{
+  border-color:#f6e1a6;
+  background:linear-gradient(180deg,#f2db99 0%,#dab662 52%,#c29943 100%);
+  color:#112018;
+  box-shadow:0 10px 26px rgba(0,0,0,.48),0 0 22px rgba(235,196,104,.16),inset 0 1px 0 rgba(255,252,238,.78),inset 0 -1px 0 rgba(96,68,16,.48);
 }
+.hero-btn.primary:hover:not(:disabled),.hero-btn.primary:focus-visible{
+  border-color:#fff0be;
+  background:linear-gradient(180deg,#fae6ad 0%,#e4c270 52%,#cca34d 100%);
+  color:#0c1812;
+  box-shadow:0 12px 30px rgba(0,0,0,.54),0 0 28px rgba(244,210,122,.26),inset 0 1px 0 rgba(255,254,244,.86),inset 0 -1px 0 rgba(96,68,16,.48);
+}
+.hero-btn.primary>.ui-icon:last-child{color:rgba(17,32,24,.76)}
+.hero-btn.primary:hover:not(:disabled)>.ui-icon:last-child{color:#0b1610}
+
+/* Unified Icon Medallion Track — zero double-box artifacts on painted icons */
+.hero-btn-icon{
+  display:grid;place-items:center;width:var(--hero-icon);height:var(--hero-icon);border-radius:6px;flex:none;
+  border:1px solid rgba(226,192,118,.34);background:rgba(10,18,14,.62);color:#e9c97b;
+}
+.hero-btn.primary .hero-btn-icon{border-color:rgba(20,36,29,.28);background:rgba(20,36,29,.16);color:#14241d}
+.hero-btn .hero-btn-icon:has(.ui-icon-painted),
+.hero-btn.primary .hero-btn-icon:has(.ui-icon-painted){
+  background:transparent;border-color:transparent;box-shadow:none;padding:0;
+}
+.hero-btn-icon .ui-icon{width:calc(var(--hero-icon) * .56);height:calc(var(--hero-icon) * .56)}
+.hero-btn-icon .ui-icon-painted{
+  width:var(--hero-icon);height:var(--hero-icon);border-radius:6px;
+}
+.hero-btn.primary .hero-btn-icon .ui-icon-painted{
+  border-color:#694b19;
+  box-shadow:0 2px 6px rgba(18,13,4,.42),inset 0 1px 4px rgba(0,0,0,.62);
+}
+
+.hero-btn-copy{display:flex;flex-direction:column;gap:1.5px;flex:1;min-width:0}
+.hero-btn-copy strong{
+  font-size:clamp(12.5px,1.65dvh,14.5px);font-weight:700;letter-spacing:.015em;line-height:1.18;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.hero-btn-copy small{
+  font-size:clamp(9.5px,1.25dvh,11px);opacity:.80;line-height:1.22;color:#c3d0b9;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.hero-btn.primary .hero-btn-copy small{color:#21372d;opacity:.92;font-weight:500}
+
+/* Always 3 Horizontal Utility Buttons Below the Vertical Stack */
+.hero-subrow{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:clamp(5px,.8vw,7px);
+  margin-top:clamp(2px,.45dvh,5px);
+  width:100%;
+}
+.hero-subrow #install:not(.hidden){grid-column:1 / -1}
+.hero-mini{
+  min-width:0;width:100%;
+  display:inline-flex;align-items:center;justify-content:center;gap:clamp(4px,.6vw,6px);
+  min-height:var(--hero-mini-h);padding:4px clamp(4px,.8vw,8px);
+  border-radius:6px;
+  border:1px solid rgba(226,192,118,.26);
+  background:linear-gradient(180deg,rgba(21,34,28,.90) 0%,rgba(11,20,16,.95) 100%);
+  box-shadow:0 4px 12px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,244,210,.08),inset 0 -1px 0 rgba(0,0,0,.48);
+  color:#dbe4d2;font-size:clamp(10.5px,1.3dvh,11.5px);font-weight:600;line-height:1;
+  white-space:nowrap;cursor:pointer;
+  transition:border-color .16s ease,background .16s ease,color .16s ease,box-shadow .16s ease,transform .16s ease;
+}
+.hero-mini span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hero-mini .ui-icon{width:clamp(13px,1.6dvh,15px);height:clamp(13px,1.6dvh,15px);color:#e6c77a;flex:none}
+.hero-mini:hover:not(:disabled),.hero-mini:focus-visible{
+  border-color:#efd080;
+  background:linear-gradient(180deg,rgba(33,52,42,.95) 0%,rgba(17,29,23,.98) 100%);
+  box-shadow:0 6px 16px rgba(0,0,0,.44),inset 0 1px 0 rgba(255,246,216,.15);
+  color:#fff;
+}
+
 .landing-footer{display:none}
 @media (orientation:portrait) and (max-width:740px), (orientation:portrait) and (pointer:coarse){
   .landing > .landing-footer{
     display:block;
     margin-top:auto;
-    padding-top:12px;
-    color:#cbd7c0;
-    font-size:12px;
-    line-height:1.4;
-    letter-spacing:normal;
+    padding-top:clamp(6px,1.2dvh,12px);
+    color:#d0dbc6;
+    font-size:clamp(10.5px,1.4dvh,12px);
+    line-height:1.35;
+    letter-spacing:.01em;
+    text-shadow:0 1px 8px rgba(0,0,0,.92);
+    flex-shrink:0;
   }
 }
-.hero-mini .ui-icon{width:15px;height:15px;color:#dec17a}
-.hero-mini:hover{border-color:#e9c779;color:#fff}
 
 /* Visual Skirmish Hub: Modes, Civ Cards & Biome Picker */
 .hub-section{margin:16px 0}
@@ -481,49 +622,92 @@ button.biome-card:hover{border-color:rgba(232,198,122,.54)}
   .save-slot-card{flex-direction:column;align-items:stretch}
   .save-slot-actions{justify-content:flex-end}
 }
-@media(max-height:540px) and (min-width:520px){
-  /* Phone Landscape: Sleek single LEFT-HAND command rail, ZERO duplicate title, 60%+ RIGHT vista wide open for the medieval citadel artwork! */
-  .landing{
-    display:flex;flex-direction:column;
-    padding:8px calc(14px + var(--safe-right,0px)) 8px calc(14px + var(--safe-left,0px));
-    gap:6px;
-    background:linear-gradient(90deg,rgba(7,14,12,.90),rgba(9,18,15,.72) 32%,rgba(9,18,15,.12) 48%,transparent 62%),linear-gradient(0deg,rgba(7,14,12,.58),transparent 22%);
-  }
-  .landing-header{min-height:34px;gap:10px}
-  .landing .crest{width:30px;height:32px}
-  .landing .crest .ui-icon{width:19px;height:19px}
-  .landing .brand{gap:8px;font-size:13px;letter-spacing:1.8px}
-  .landing .brand-wordmark{display:block}
-  .landing .brand-sub{font-size:7px;letter-spacing:1.5px;margin-top:1px}
+@media(max-width:600px){
   .landing .header-links{gap:6px}
   .landing .header-links button,.landing .header-links button:nth-child(2){
-    min-height:34px;padding:4px 9px;font-size:11px;gap:5px;
-    background:rgba(10,19,16,.76);
+    width:var(--hdr-btn-h);min-width:var(--hdr-btn-h);padding:0;
   }
-  .landing .header-links button .ui-icon{width:14px;height:14px}
-  .hero-layout{
+}
+@media(orientation:portrait) and (min-width:641px){
+  .landing{
+    background:
+      linear-gradient(92deg,rgba(6,13,11,.84) 0%,rgba(8,17,14,.56) 46%,rgba(8,17,14,.16) 76%,transparent 100%),
+      linear-gradient(180deg,rgba(6,13,11,.54) 0%,transparent 22%,transparent 76%,rgba(6,13,11,.78) 100%);
+  }
+  .landing .landing-main.hero-layout{max-width:min(464px,74vw)}
+}
+@media(max-height:540px) and (min-width:460px){
+  /* Phone & Compact Landscape: Fluid dvh-scaled obsidian-brass command rail, zero header clipping, 56-64% right citadel vista open */
+  .landing{
+    --hdr-btn-h:clamp(28px,8.5dvh,36px);
+    --hero-icon:clamp(22px,6.3dvh,28px);
+    --hero-px:clamp(8px,1.4vw,12px);
+    --hero-gap:clamp(3px,1.05dvh,6px);
+    --hero-btn-h:clamp(31px,9.3dvh,43px);
+    --hero-mini-h:clamp(26px,7.8dvh,34px);
+    --hero-arrow:clamp(13px,3.5dvh,16px);
+    display:flex;flex-direction:column;
+    padding:calc(clamp(6px,2.1dvh,14px) + var(--safe-top,0px)) calc(clamp(12px,2.2vw,22px) + var(--safe-right,0px)) calc(clamp(6px,2.1dvh,14px) + var(--safe-bottom,0px)) calc(clamp(12px,2.2vw,22px) + var(--safe-left,0px));
+    gap:clamp(4px,1.4dvh,10px);
+    background:
+      linear-gradient(92deg,rgba(6,13,11,.94) 0%,rgba(8,17,14,.80) 30%,rgba(9,18,15,.22) 48%,transparent 65%),
+      linear-gradient(180deg,rgba(6,12,10,.58) 0%,transparent 22%,transparent 80%,rgba(6,12,10,.64) 100%);
+  }
+  .landing .landing-header{min-height:var(--hdr-btn-h);gap:10px}
+  .landing .crest{width:clamp(26px,7.8dvh,33px);height:clamp(28px,8.4dvh,35px)}
+  .landing .crest .ui-icon{width:clamp(16px,4.8dvh,20px);height:clamp(16px,4.8dvh,20px)}
+  .landing .brand{gap:clamp(6px,1.1vw,9px);font-size:clamp(11.5px,3.3dvh,14px);letter-spacing:1.8px;line-height:1.15}
+  .landing .brand-wordmark{display:block;color:#f5eedc;text-shadow:0 1px 8px rgba(0,0,0,.85)}
+  .landing .brand-sub{font-size:clamp(6.5px,1.8dvh,8px);letter-spacing:1.5px;margin-top:1px;color:#c7d3be}
+  .landing .header-links{gap:clamp(4px,.8vw,7px)}
+  .landing .header-links button,.landing .header-links button:nth-child(2){
+    min-height:var(--hdr-btn-h);height:var(--hdr-btn-h);
+    padding:0 clamp(7px,1.1vw,11px);font-size:clamp(10px,2.7dvh,11.5px);gap:5px;border-radius:5px;
+    background:linear-gradient(180deg,rgba(16,28,23,.86),rgba(9,17,14,.92));
+  }
+  .landing .header-links button .ui-icon{width:clamp(12px,3.5dvh,14.5px);height:clamp(12px,3.5dvh,14.5px)}
+  .landing .landing-main.hero-layout{
     display:block;
-    width:clamp(240px,38vw,312px);
-    max-width:44vw;
-    margin-top:4px;
+    width:clamp(248px,40vw,336px);
+    max-width:min(45vw,calc(100vw - 24px - var(--safe-left,0px) - var(--safe-right,0px)));
+    margin:auto 0;
+    padding:0;
   }
   .hero-column{display:flex;flex-direction:column;gap:0}
   .hero-column>.eyebrow,.hero-column>h1,.hero-column>.intro{display:none}
-  .hero-continue{padding:5px 9px;margin:0 0 5px;gap:8px}
-  .hero-continue-icon{width:26px;height:26px}
-  .hero-continue-icon .ui-icon{width:15px;height:15px}
-  .hero-continue-copy small{font-size:7px;letter-spacing:1.2px}
-  .hero-continue-copy strong{font-size:11.5px}
-  .hero-continue-copy em{font-size:9px}
-  .hero-nav{display:flex;flex-direction:column;gap:4px}
-  .hero-btn{min-height:37px;padding:4px 9px;gap:8px}
-  .hero-btn-icon{width:24px;height:24px}
-  .hero-btn-icon .ui-icon{width:14px;height:14px}
-  .hero-btn-copy strong{font-size:12px}
+  .hero-continue{
+    padding:clamp(4px,1.25dvh,7px) var(--hero-px);
+    margin:0 0 clamp(4px,1.15dvh,7px);
+    gap:clamp(7px,1.1vw,10px);
+    border-radius:6px;
+  }
+  .hero-continue-icon{border-radius:5px}
+  .hero-continue-icon .ui-icon{width:clamp(13px,3.6dvh,16px);height:clamp(13px,3.6dvh,16px)}
+  .hero-continue-copy small{font-size:clamp(6.5px,1.85dvh,8px);letter-spacing:1.25px}
+  .hero-continue-copy strong{font-size:clamp(10.5px,2.95dvh,12.5px)}
+  .hero-continue-copy em{font-size:clamp(8.5px,2.25dvh,10px)}
+  .hero-nav{display:flex;flex-direction:column;gap:var(--hero-gap)}
+  .hero-btn{
+    min-height:var(--hero-btn-h);
+    padding:clamp(3px,.85dvh,6px) var(--hero-px);
+    gap:clamp(7px,1.1vw,10px);
+    border-radius:6px;
+  }
+  .hero-btn-icon{border-radius:5px}
+  .hero-btn-icon .ui-icon-painted{border-radius:5px}
+  .hero-btn-copy strong{font-size:clamp(11.5px,3.1dvh,13.5px)}
   .hero-btn-copy small{display:none}
-  .hero-subrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:1px}
-  .hero-mini{min-height:31px;padding:3px 5px;font-size:10px;gap:4px;flex:none}
-  .hero-mini .ui-icon{width:12px;height:12px}
+  .hero-subrow{
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:clamp(3px,.7vw,6px);margin-top:clamp(1px,.45dvh,4px);
+  }
+  .hero-mini{
+    min-height:var(--hero-mini-h);
+    padding:2px clamp(3px,.7vw,7px);
+    font-size:clamp(9px,min(1.55vw,2.65dvh),11px);
+    gap:clamp(3px,.5vw,5px);border-radius:5px;
+  }
+  .hero-mini .ui-icon{width:clamp(11px,min(1.75vw,3.1dvh),13.5px);height:clamp(11px,min(1.75vw,3.1dvh),13.5px)}
   .settings-tab span{font-size:10px}
   /* Phone Landscape: Crisp, tightly proportioned setup & multiplayer modals with pixel-matched fields */
   #modal-root .modal-backdrop{padding:calc(7px + var(--safe-top,0px)) calc(10px + var(--safe-right,0px)) calc(7px + var(--safe-bottom,0px)) calc(10px + var(--safe-left,0px))}
@@ -575,9 +759,67 @@ button.biome-card:hover{border-color:rgba(232,198,122,.54)}
   #modal-root .custom-dialog .custom-launch .secondary{min-height:36px;height:36px;padding:0 12px;font-size:12px}
   #modal-root .custom-dialog .custom-launch>small{font-size:10.5px;line-height:1.3}
 }
+@media(max-height:540px) and (max-width:600px) and (min-width:460px){
+  .landing .header-links button,.landing .header-links button:nth-child(2){
+    width:var(--hdr-btn-h);min-width:var(--hdr-btn-h);padding:0;
+  }
+}
+@media(max-width:640px) and (orientation:portrait){
+  .landing{
+    --hdr-btn-h:clamp(34px,5dvh,40px);
+    --hero-icon:clamp(26px,4.2dvh,32px);
+    --hero-px:clamp(9px,2.8vw,13px);
+    --hero-gap:clamp(5px,.95dvh,8px);
+    --hero-btn-h:clamp(42px,6.5dvh,54px);
+    --hero-mini-h:clamp(34px,5.1dvh,40px);
+    --hero-arrow:15px;
+    padding:calc(clamp(10px,2dvh,20px) + var(--safe-top,0px)) calc(clamp(12px,4vw,20px) + var(--safe-right,0px)) calc(clamp(10px,1.9dvh,18px) + var(--safe-bottom,0px)) calc(clamp(12px,4vw,20px) + var(--safe-left,0px));
+    gap:clamp(6px,1.3dvh,12px);
+    background:
+      linear-gradient(180deg,rgba(6,13,11,.80) 0%,rgba(8,17,14,.48) 28%,rgba(8,17,14,.52) 62%,rgba(6,13,11,.82) 100%),
+      radial-gradient(ellipse at 25% 18%,rgba(6,13,11,.38),transparent 68%);
+  }
+  .landing .crest{width:clamp(32px,4.8dvh,38px);height:clamp(34px,5.2dvh,40px)}
+  .landing .crest .ui-icon{width:clamp(19px,2.8dvh,23px);height:clamp(19px,2.8dvh,23px)}
+  .landing .landing-main.hero-layout{
+    width:100%;max-width:440px;margin:auto 0;padding:clamp(4px,.9dvh,10px) 0;
+  }
+  .hero-column>.eyebrow{font-size:clamp(8px,1.25dvh,9.5px);letter-spacing:2px}
+  .hero-column>.eyebrow .short-rule{width:22px}
+  .hero-column h1{
+    font-size:clamp(34px,min(12.2vw,6.7dvh),58px);
+    margin:clamp(4px,.9dvh,10px) 0 clamp(4px,.85dvh,8px);
+    line-height:.92;letter-spacing:-1.1px;
+  }
+  .hero-column .intro{
+    font-size:clamp(11.5px,1.75dvh,13.5px);
+    margin:0 0 clamp(8px,1.6dvh,14px);
+  }
+  .hero-continue{
+    padding:clamp(7px,1.2dvh,10px) var(--hero-px);
+    margin:0 0 clamp(6px,1.05dvh,9px);
+    gap:clamp(8px,2.4vw,11px);
+  }
+  .hero-btn{gap:clamp(8px,2.4vw,11px);padding:clamp(5px,.95dvh,9px) var(--hero-px)}
+  .hero-subrow{
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:clamp(4px,1.4vw,7px);margin-top:clamp(2px,.5dvh,5px);
+  }
+  .hero-mini{
+    padding:4px clamp(3px,1.2vw,7px);
+    font-size:clamp(9.5px,2.85vw,11.5px);
+    gap:clamp(3px,1vw,5px);
+  }
+  .hero-mini .ui-icon{width:clamp(11px,3.2vw,14px);height:clamp(11px,3.2vw,14px)}
+}
+@media(max-width:340px) and (orientation:portrait){
+  .landing{--hero-icon:25px;--hero-px:8px}
+  .hero-btn-copy strong{font-size:12.5px}
+  .hero-btn-copy small{font-size:9.5px}
+  .hero-mini{font-size:9px;gap:3px;padding:3px 2px}
+  .hero-mini .ui-icon{width:11px;height:11px}
+}
 @media(max-width:600px) and (orientation:portrait){
-  .hero-column h1{font-size:50px}
-  .hero-subrow{grid-template-columns:1fr 1fr}
   .settings-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
   #modal-root .modal{padding:20px 16px}
   #modal-root .modal .keybind-grid{grid-template-columns:1fr;gap:6px}

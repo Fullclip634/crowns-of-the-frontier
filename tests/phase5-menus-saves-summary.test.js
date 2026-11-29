@@ -246,6 +246,19 @@ describe('Phase 5: Upgraded Tech Tree, Hero Menu, Skirmish Hub & 5-Tab Settings'
     assert.match(css,/#modal-root \.modal \.keybind-grid input\[data-keybind\]:focus[\s\S]*outline:\s*none/,'focused keycap removes double outline');
     assert.match(ifaceCss,/\.modal input:not\(\[data-keybind\]\)/,'coarse-pointer 16px input override excludes keybind keycaps');
   });
+
+  it('keeps Hero Main Menu vertical with 3 horizontal utility buttons, unified icons, and safe-area fluid scaling across all devices',()=>{
+    const css=fs.readFileSync(new URL('../src/menus-overhaul.css',import.meta.url),'utf8');
+    assert.match(css,/\.hero-nav\{display:flex;flex-direction:column;/,'main hero buttons stay stacked vertically');
+    assert.match(css,/\.hero-subrow\{[\s\S]*display:grid;[\s\S]*grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/,'utility subrow stays 3 horizontal buttons across all devices');
+    assert.doesNotMatch(css,/\.hero-subrow\{[^}]*grid-template-columns:\s*1fr\s+1fr/,'portrait phones must never collapse the 3 horizontal utility buttons into 2+1');
+    assert.match(css,/\.hero-subrow #install:not\(\.hidden\)\{grid-column:1 \/ -1\}/,'optional PWA install spans below without breaking the 3-column utility row');
+    assert.match(css,/\.hero-btn\.primary \.hero-btn-icon:has\(\.ui-icon-painted\)\{[^}]*background:transparent;border-color:transparent/,'primary Campaign painted crown renders without a double box');
+    assert.match(css,/\.landing\{[\s\S]*var\(--safe-top,0px\)[\s\S]*var\(--safe-right,0px\)[\s\S]*var\(--safe-bottom,0px\)[\s\S]*var\(--safe-left,0px\)/,'landing screen respects all safe-area insets');
+    assert.match(css,/@media\(max-height:540px\) and \(min-width:460px\)[\s\S]*--hero-btn-h:clamp\([^)]*dvh/,'phone landscape scales hero buttons fluidly with dvh to prevent header/footer clipping');
+    assert.match(css,/@media\(max-width:640px\) and \(orientation:portrait\)[\s\S]*grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/,'portrait phones keep all 3 horizontal utility buttons on one row');
+    assert.doesNotMatch(css,/\.hero-(continue|btn)::before/,'hero buttons keep clean perimeter framing with no left-edge stripe');
+  });
 });
 
 describe('Phase 5: Health Bar Modes & Audio Sub-Sliders',()=>{
