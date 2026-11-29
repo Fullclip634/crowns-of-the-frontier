@@ -6,6 +6,7 @@ import {readAssetResponse} from './load-progress.js';
 import {isAridBiome,isSnowBiome,isVolcanicBiome} from './terrain-biomes.js';
 
 const source=new URL('./assets3d/frontier-biome-art.glb',import.meta.url).href;
+const highlandsSource=new URL('./assets3d/frontier-highlands-rock.glb',import.meta.url).href;
 let pending=null,loaded=null;
 
 function registerScene(scene){
@@ -57,14 +58,25 @@ function registerScene(scene){
 export async function loadBiomeArtwork(){
   if(loaded)return loaded;
   if(!pending)pending=(async()=>{
-    const response=await fetch(source);
-    if(!response.ok)throw new Error(`Biome artwork request failed (${response.status}).`);
-    const buffer=await readAssetResponse(response,'biome-art','Biome terrain');
-    const gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(buffer,'');
+    const [gltf,highlands]=await Promise.all([
+      fetchBiomeModel(source,'biome-art','Biome terrain'),
+      fetchBiomeModel(highlandsSource,'highlands-rock','Highlands rocks').catch(error=>{
+        console.warn('Highlands rocks could not load:',error.message);
+        return null;
+      }),
+    ]);
+    if(highlands)gltf.scene.add(highlands.scene);
     loaded=registerScene(gltf.scene);
     return loaded;
   })();
   try{return await pending;}catch(error){pending=null;throw error;}
+}
+
+async function fetchBiomeModel(url,id,label){
+  const response=await fetch(url);
+  if(!response.ok)throw new Error(`${label} request failed (${response.status}).`);
+  const buffer=await readAssetResponse(response,id,label);
+  return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(buffer,'');
 }
 
 /** Register pre-decoded biome artwork (used by deterministic Node tests). */
@@ -77,8 +89,11 @@ export function clearBiomeArtwork(){
   loaded=null;pending=null;
 }
 
-export function biomeCliffGeometry(map){
+export function biomeCliffGeometry(map,{performance=false}={}){
   if(!loaded?.cliffs?.size)return null;
+  const highlands=map==='highlands'&&loaded.cliffs.get('highlands');
+  if(highlands)return highlands.clone();
+  if(performance)return null;
   const style=isVolcanicBiome(map)?'volcanic':(isAridBiome(map)||['desert','canyon'].includes(map))?'arid':'meadow';
   const geo=loaded.cliffs.get(style)||loaded.cliffs.get('meadow');
   return geo?geo.clone():null;

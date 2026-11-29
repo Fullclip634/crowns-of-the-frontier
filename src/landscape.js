@@ -10,7 +10,7 @@ import {prepareTerrainGeometry,terrainRoadPaths,strokeTaperedRoad,paintSettlemen
 import {TerrainDetails} from './terrain-details.js';
 import {terrainRelief} from './terrain-relief.js';
 import {terrainGridAxis,terrainGridCoordinate} from './terrain-grid.js';
-import {terrainMeadow} from './terrain-fields.js';
+import {highlandsMeadow,terrainMeadow} from './terrain-fields.js';
 import {terrainClarityPixels} from './terrain-clarity.js';
 import {waterChannels,waterFords,fordAt} from './map-water.js';
 import {isSnowBiome,isAridBiome,isRockyBiome,isVolcanicBiome,isJungleBiome,terrainBiome} from './terrain-biomes.js';
@@ -160,10 +160,11 @@ function groundMap(landscape,quality='high',barriers=null){
   const mapSize=quality==='low'?768:1536,pxScale=mapSize/1536;
   const canvas=document.createElement('canvas');canvas.width=canvas.height=mapSize;
   const ctx=canvas.getContext('2d'),rng=seededRandom(landscape.seed+818),size=landscape.renderSize,half=size/2;
+  const highlands=landscape.map==='highlands',meadowAt=highlands?highlandsMeadow:terrainMeadow;
   const winter=isSnowBiome(landscape.map),arid=isAridBiome(landscape.map),rocky=isRockyBiome(landscape.map),palette=terrainBiome(landscape.map).ground;
   const field=document.createElement('canvas');field.width=field.height=256;const fieldContext=field.getContext('2d'),pixels=fieldContext.createImageData(256,256),colors=palette.map(hex=>[1,3,5].map(at=>parseInt(hex.slice(at,at+2),16)));
   for(let row=0;row<256;row++)for(let column=0;column<256;column++){
-    const value=terrainMeadow((column+.5)/256*size-half,(row+.5)/256*size-half,landscape.phase),a=value<.5?colors[2]:colors[0],b=value<.5?colors[0]:colors[1],blend=value<.5?value*2:(value-.5)*2,index=(row*256+column)*4;
+    const value=meadowAt((column+.5)/256*size-half,(row+.5)/256*size-half,landscape.phase),a=value<.5?colors[2]:colors[0],b=value<.5?colors[0]:colors[1],blend=value<.5?value*2:(value-.5)*2,index=(row*256+column)*4;
     for(let component=0;component<3;component++)pixels.data[index+component]=a[component]+(b[component]-a[component])*blend;
     pixels.data[index+3]=255;
   }
@@ -239,8 +240,8 @@ function groundMap(landscape,quality='high',barriers=null){
   }
   // Organic worn cart trails tinted to match each biome with tapered wilderness ends.
   const volcanic=isVolcanicBiome(landscape.map);
-  const roadShoulder=volcanic?[48,42,39]:winter?[152,162,158]:arid?[148,116,70]:[134,104,64];
-  const roadTrack=volcanic?[92,80,72]:winter?[198,206,200]:arid?[202,170,118]:rocky?[188,166,124]:[204,168,108];
+  const roadShoulder=highlands?[119,99,67]:volcanic?[48,42,39]:winter?[152,162,158]:arid?[148,116,70]:[134,104,64];
+  const roadTrack=highlands?[179,149,105]:volcanic?[92,80,72]:winter?[198,206,200]:arid?[202,170,118]:rocky?[188,166,124]:[204,168,108];
   for(const road of terrainRoadPaths(landscape)){
     const wheelSpacing=road.local?.57:.79,wheelWidth=road.local?.37:.48;
     strokeTaperedRoad(ctx,road.points,{half,size,canvasSize:mapSize,connected:road.connected,layers:[

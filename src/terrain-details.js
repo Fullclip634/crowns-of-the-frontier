@@ -104,7 +104,7 @@ export class TerrainDetails{
     this.view=view;
     const land=view.landscape,rng=seededRandom(land.seed+2903),low=view.settings.quality==='low',high=view.settings.quality==='high';
     const baseCapacity=low?120:Math.min(high?1200:640,Math.max(360,Math.floor(land.worldSize**2*(high?.0045:.0025))));
-    const cliffGeo=low?null:biomeCliffGeometry(land.map);
+    const cliffGeo=biomeCliffGeometry(land.map,{performance:low});
     const material=view.materials?.rock?.clone()||standardMaterial();
     material.color.setHex(0xffffff);material.roughness=.89;material.vertexColors=Boolean(cliffGeo?.attributes?.color);
     this.mesh=new THREE.InstancedMesh(cliffGeo||pebbleGeometry(high?2:1),material,baseCapacity);
@@ -113,9 +113,9 @@ export class TerrainDetails{
     this.entries=[];this.dummy=new THREE.Object3D();this.color=new THREE.Color();
     this.fogMaterials=[material];
 
-    const coastal=land.map==='coast'||land.map==='archipelago';
+    const coastal=land.map==='coast'||land.map==='archipelago',highlands=land.map==='highlands';
     const rocky=isRockyBiome(land.map);
-    const palette=isVolcanicBiome(land.map)?[0x655d59,0x79716d,0x514e47]:isSnowBiome(land.map)?[0x929da7,0xbac4c6,0x747d87]:coastal?[0x9d9b88,0xb5af98,0x797b72]:isAridBiome(land.map)||['desert','canyon'].includes(land.map)?[0xc9ad7e,0xdcc59b,0x9e835c]:rocky?[0x9ca097,0xb3b7ad,0x7d8178]:[0xa7a99b,0xb9b9a7,0x808778];
+    const palette=highlands&&cliffGeo?[0xbfc2ba,0xd2cdbf,0xa4ada1]:isVolcanicBiome(land.map)?[0x655d59,0x79716d,0x514e47]:isSnowBiome(land.map)?[0x929da7,0xbac4c6,0x747d87]:coastal?[0x9d9b88,0xb5af98,0x797b72]:isAridBiome(land.map)||['desert','canyon'].includes(land.map)?[0xc9ad7e,0xdcc59b,0x9e835c]:rocky?[0x9ca097,0xb3b7ad,0x7d8178]:[0xa7a99b,0xb9b9a7,0x808778];
     const settlements=land.settlements||[],campRadius=Math.min(28,land.worldSize*.145),mapEdge=land.half-4;
     const townDistance=(x,z)=>settlements.reduce((d,site)=>Math.min(d,Math.hypot(x-site.x,z-site.z)),Infinity);
     const validSite=(x,z,clearance)=>Math.abs(x)<=mapEdge&&Math.abs(z)<=mapEdge&&
@@ -143,9 +143,9 @@ export class TerrainDetails{
       }
     }
 
-    if(!low){
-      const chains=Math.min(rocky?30:22,Math.max(8,Math.floor(baseCapacity/(rocky?28:38))));
-      const limit=Math.min(baseCapacity*(rocky?.64:.54),this.entries.length+chains*11);
+    if(!low||highlands){
+      const chains=low?7:Math.min(rocky?30:22,Math.max(8,Math.floor(baseCapacity/(rocky?28:38))));
+      const limit=Math.min(baseCapacity*(low?.24:rocky?.64:.54),this.entries.length+chains*11);
       let placed=0;
       for(let i=0;i<chains*14&&placed<chains&&this.entries.length<limit;i++){
         const x=(rng()-.5)*(land.worldSize-14),z=(rng()-.5)*(land.worldSize-14);
@@ -155,14 +155,15 @@ export class TerrainDetails{
         const slope=Math.hypot(dx,dz);
         if(slope<(rocky?.17:.13))continue;
         const alongX=-dz/slope,alongZ=dx/slope,outX=-dx/slope,outZ=-dz/slope;
-        const angle=Math.atan2(-alongZ,alongX),blocks=4+Math.floor(rng()*4),first=this.entries.length;
+        const angle=Math.atan2(-alongZ,alongX),blocks=low?3+Math.floor(rng()*2):4+Math.floor(rng()*4),first=this.entries.length;
         for(let b=0;b<blocks&&this.entries.length<limit;b++){
           const step=(b-(blocks-1)*.5)*1.33,lap=(rng()-.5)*.6;
           const bx=x+alongX*step+outX*lap,bz=z+alongZ*step+outZ*lap,y=land.surfaceHeightAt(bx,bz);
           if(y<.44||!validSite(bx,bz,3.2)||townDistance(bx,bz)<campRadius*1.17)continue;
-          const cragBoost=rocky?1.24:1.0;
+          const cragBoost=low?.76:rocky?1.24:1;
           const scale=(.98+rng()*.68+Math.min(slope,.8)*.65)*(.72+.28*Math.sin((b+.5)/blocks*Math.PI))*cragBoost;
-          add('ledge',bx,y,bz,angle+(rng()-.5)*.25,scale,1.68+rng()*.52,.82+rng()*.56,-scale*(.18+Math.min(.17,slope*.11)));
+          const sink=highlands?.12:.18;
+          add('ledge',bx,y,bz,angle+(rng()-.5)*.25,scale,1.68+rng()*.52,.82+rng()*.56,-scale*(sink+Math.min(.17,slope*.11)));
           if(rng()<.36||this.entries.length>=limit)continue;
           const run=1.15+rng()*1.4,sx=bx+outX*run,sz=bz+outZ*run,sy=land.surfaceHeightAt(sx,sz);
           if(sy>=.28&&validSite(sx,sz,2.6)){
@@ -754,7 +755,7 @@ export class TerrainDetails{
       landmarksVisible:waystoneCount+ruinCount+logCount+spireCount,
       seeded:this.entries.length,
       capacity:this.mesh.instanceMatrix.count,
-      triangles:count*this.mesh.geometry.attributes.position.count/3,
+      triangles:count*(this.mesh.geometry.index?.count??this.mesh.geometry.attributes.position.count)/3,
       drawCalls:(count?1:0)+cliffDraws+mountainDraws+(this.ridgeCapMesh?1:0)+(bushCount?1:0)+(waystoneCount?1:0)+(ruinCount?1:0)+(logCount?1:0)+(spireCount?1:0),
     };
   }

@@ -14,3 +14,11 @@ export function terrainMeadow(x,z,phase){
   const seed=Math.floor(phase*1048576),broad=terrainNoise(x*.018+13.4,z*.018-7.1,seed),detail=terrainNoise((x+z*.3)*.036-4.6,(z-x*.2)*.036+11.3,seed^0x52ab3);
   return Math.max(0,Math.min(1,.5+broad*.7+detail*.1));
 }
+
+export function highlandsMeadow(x,z,phase){
+  const seed=Math.floor(phase*1048576)^0x4b514;
+  const meadow=terrainMeadow(x,z,phase);
+  const windrows=terrainNoise((x+z*.48)*.072,(z-x*.28)*.14,seed);
+  const shortGrass=terrainNoise(x*.22+5,z*.22-11,seed^0x51403);
+  return Math.max(0,Math.min(1,meadow+windrows*.53+shortGrass*.18));
+}

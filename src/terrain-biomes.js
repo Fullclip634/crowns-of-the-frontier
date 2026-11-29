@@ -4,7 +4,7 @@
 // Age of Empires tradition of clearly readable terrain types.
 const styles={
   // Legacy meadow frontier — verified green dominance, do not change.
-  highlands:{ground:['#5d864c','#7a9b60','#426c3e'],grassTint:0x97c78b,grass:[0x648c45,0x86a95f,0x507b3c],map:'#567a49',plaza:0x9d998c,cliff:0x86847c},
+  highlands:{ground:['#638453','#a0a66b','#3b6445'],grassTint:0x97d093,grass:[0x648c45,0x86a95f,0x507b3c],map:'#567a49',plaza:0x9d998c,cliff:0x86847c},
   valley:{ground:['#57844c','#78a363','#3f6d40'],grassTint:0x94c78b,grass:[0x608d49,0x7fa75c,0x4b793c],map:'#507849',plaza:0x9a988b,cliff:0x82847b},
   rivers:{ground:['#5b874f','#7ba267','#426e40'],grassTint:0x94c58b,grass:[0x618e48,0x80a85f,0x4f7d40],map:'#52794b',plaza:0x98968a,cliff:0x80837a},
   // Retain the legacy map identifier for saved kingdoms and network rooms.
