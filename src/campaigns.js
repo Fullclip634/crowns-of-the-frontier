@@ -345,7 +345,13 @@ const campaignBuildingTargets={
 
 function campaignMarker(sim,q,stage){
   const mode=sim.options.mode;
-  if(mode==='campaign20'&&q.stage===1)return valeMuster(sim.options.map);
+  if(mode==='campaign20'){
+    if(q.stage===1)return valeMuster(sim.options.map);
+    if(q.stage===2&&sim.options.valeSettlements===1){
+      const gate=q.defenses.map(id=>sim.get(id)).find(entity=>entity?.displayName==='Corvin’s ridge gate');
+      if(gate)return {x:gate.x,z:gate.z};
+    }
+  }
   if(mode==='campaign4'&&q.stage<2||mode==='campaign18'&&q.stage===0){
     const shrine=sim.entities.find(e=>e.kind==='shrine'&&!sim.allied(0,e.owner));
     if(shrine)return {x:shrine.x,z:shrine.z};
@@ -374,6 +380,9 @@ export function campaignObjective(sim){
     if(gate)marker={x:gate.x,z:gate.z};
   }
   let progressText=sim.mission?.survival&&sim.wave>0?`Attackers still alive: ${sim.count(1,'unit')}`:'';
+  if(sim.options.mode==='campaign20'&&q.stage===2&&sim.options.valeSettlements===1){
+    progressText='Use siege against the gate or breach the wall, then destroy the keep and town center.';
+  }
   if(sim.options.mode==='campaign20'&&q.stage===0){
     progressText=`Supplies gathered: ${Math.min(VALE_SUPPLIES,Math.floor(sim.stats.gathered))}/${VALE_SUPPLIES}`;
   }

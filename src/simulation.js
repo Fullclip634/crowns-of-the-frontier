@@ -92,6 +92,7 @@ export class Simulation {
     this.options={mode:'skirmish',faction:'alder',difficulty:'normal',map:'highlands',seed:2026,...options};
     this.mission=MISSIONS.find(m=>m.id===this.options.mode);if(this.mission?.map)this.options.map=this.mission.map;
     if(this.options.map===LIMESTONE_VALE&&(restoring||options.replay)&&options.map!==LIMESTONE_VALE)this.options.map=LEGACY_VALE;
+    if(this.options.map===LIMESTONE_VALE&&!restoring&&!options.replay)this.options.valeSettlements=1;
     if(this.options.mode==='siege')this.options.map='ironpass';
     if(this.options.mode==='custom')this.options=normalizeBattle(this.options);
     if(!restoring&&this.options.mode!=='custom'&&usesSkirmishRules(this))this.options.skirmishSimulation=1;

@@ -47,16 +47,24 @@ test('both ramps and the ford admit siege, cliffs block land movement and founda
   assert.equal(sim.buildValid('house',-51,23,1),false);
   assert.equal(sim.buildValid('house',-47,10,1),false);
   assert.equal(sim.buildValid('dock',-8,37,1),false);
-  for(const entity of sim.entities.filter(e=>e.kind==='building'||e.kind==='unit')){
+  for(const entity of sim.entities.filter(e=>e.kind==='building'&&e.type!=='wall'||e.kind==='unit')){
     assert.equal(valeCliffAt(entity.x,entity.z,entity.kind==='building'?entity.r:.3),false,entity.type);
   }
 
   sim.tickAI=()=>{};
-  const start=valePoint(-53,0),end=valePoint(55,-20);
+  const start=valePoint(-53,0),end=valePoint(58,-23);
   const ram=sim.addUnit('ram',0,start.x,start.z);
-  sim.command([ram.id],{type:'move',...end});
+  assert.equal(sim.count(0,'building','farm'),4);
+  assert.equal(sim.count(0,'building','keep'),0);
+  assert.equal(sim.count(1,'building','farm'),0);
+  const gate=sim.owned(1,'building','gate')[0];
+  assert.equal(gate.wallLinks.length,2);
+  assert.equal(sim.pathTo(ram,end).length,0,'the closed gate seals the only walkable entrance');
+  for(const e of sim.owned(1,'unit'))e.hp=0;
+  for(const tower of sim.owned(1,'building','tower'))tower.cooldown=1e6;
+  sim.command([ram.id],{type:'attack',target:gate.id});
   const passed=new Set();
-  for(let n=0;n<1000&&Math.hypot(ram.x-end.x,ram.z-end.z)>1.5;n++){
+  for(let n=0;n<1250&&gate.hp>0;n++){
     sim.tick(.1);
     assert.equal(sim.isWater(ram.x,ram.z),false);
     assert.equal(valeCliffAt(ram.x,ram.z),false);
@@ -64,7 +72,10 @@ test('both ramps and the ford admit siege, cliffs block land movement and founda
     if(ram.x>0)passed.add('ford');
     if(ram.x>40)passed.add('eastern ramp');
   }
+  assert.ok(gate.hp<=0,'the ram can reach and destroy the gate using ordinary orders');
   assert.deepEqual([...passed],['western ramp','ford','eastern ramp']);
+  sim.command([ram.id],{type:'move',...end});
+  for(let n=0;n<100&&Math.hypot(ram.x-end.x,ram.z-end.z)>1.5;n++)sim.tick(.1);
   assert.ok(Math.hypot(ram.x-end.x,ram.z-end.z)<=1.5,'ram actually arrives on the eastern hill');
 });
 
@@ -105,6 +116,9 @@ test('Limestone Vale runs timed raids and completes all objectives through a sav
   advance(sim,35);
   assert.equal(sim.campaignState.stage,2);
   const keep=sim.owned(1,'building','keep')[0],capital=sim.owned(1,'building','towncenter')[0];
+  const gate=sim.owned(1,'building','gate')[0];
+  assert.deepEqual(campaignObjective(sim).marker,{x:gate.x,z:gate.z});
+  sim.hurt(gate,gate.hp,force[0]);
   assert.deepEqual(campaignObjective(sim).marker,{x:keep.x,z:keep.z});
   sim.hurt(keep,keep.hp,force[0]);
   advance(sim,1);
