@@ -42,7 +42,6 @@
   background:#ffb854;
   box-shadow:0 0 8px rgba(255,158,48,.85);
   opacity:0;
-  will-change:transform,opacity;
   animation:mc-ember-float 9s linear infinite;
 }
 .landing-embers i:nth-child(1){left:42%;animation-duration:8.4s;animation-delay:-1.2s}
@@ -328,7 +327,7 @@
     inset 0 0 20px rgba(96,64,22,.26);
   color:var(--mc-ink);
 }
-.commander-seal-emblem{width:46px;height:52px;flex:none;filter:drop-shadow(0 3px 5px rgba(0,0,0,.38))}
+.commander-seal-emblem{width:46px;height:52px;flex:none}
 .commander-seal-svg{display:block;width:100%;height:100%}
 .commander-seal-body{display:flex;flex-direction:column;gap:5px;flex:1;min-width:0}
 .commander-seal-top{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
@@ -461,10 +460,8 @@
   text-shadow:0 1px 0 rgba(255,248,224,.65);
 }
 
-/* Sculpted Medieval Heater Shield Pins: Emerald Completed, Glowing Gold Current, Forged Iron Locked */
-.atlas-node{
-  filter:drop-shadow(0 4px 6px rgba(0,0,0,.52));
-}
+/* Sculpted Medieval Heater Shield Pins: Emerald Completed, Glowing Gold Current, Forged Iron Locked
+ * Zero CSS filter: drop-shadow() so mobile GPUs never allocate 40+ offscreen FBO textures! */
 .atlas-seal{
   position:relative;z-index:2;
   width:34px;height:38px;
@@ -474,7 +471,7 @@
   background:linear-gradient(180deg,#3d4740,#1c221f);
   box-shadow:inset 0 2px 3px rgba(255,248,214,.38),inset 0 -4px 8px rgba(0,0,0,.55);
 }
-.atlas-seal .ui-icon{width:17px;height:17px;stroke-width:2.35;filter:drop-shadow(0 1px 2px rgba(0,0,0,.65))}
+.atlas-seal .ui-icon{width:17px;height:17px;stroke-width:2.35}
 
 /* Completed Chapter: Emerald-Green Heraldic Shield + Gold Checkmark */
 .atlas-node.status-completed .atlas-seal{
@@ -598,10 +595,10 @@
    5. UNIFIED IRON, OAK & GOLD ACROSS ALL FRONT-END MODALS & CHRONICLE LOADER
    ========================================================================== */
 .modal-backdrop{
-  background:rgba(11,8,6,.84);
+  background:rgba(11,8,6,.86);
 }
 .modal-backdrop.mc-enter{
-  animation:mc-backdrop-fade .14s ease-out backwards;
+  opacity:1;
 }
 #modal-root .modal{
   border:2px solid rgba(210,172,98,.48);
@@ -614,7 +611,7 @@
     inset 0 1px 0 rgba(255,244,208,.22);
 }
 #modal-root .modal.mc-enter{
-  animation:mc-modal-unfurl .20s var(--mc-ease) backwards;
+  animation:mc-modal-unfurl .15s var(--mc-ease) backwards;
 }
 #modal-root .modal h2{color:#fbf1d8}
 #modal-root .modal .modal-intro{color:#cabaa0}
@@ -690,7 +687,16 @@
 .chronicle-frame{
   border:2px solid rgba(218,180,104,.56);
   background:linear-gradient(180deg,#261c14,#140f0a);
-  animation:mc-modal-unfurl .20s var(--mc-ease) backwards;
+  animation:mc-modal-unfurl .16s var(--mc-ease) backwards;
+}
+.chronicle-map-frame{
+  border-color:rgba(218,180,104,.54);
+  background:#241910 url('./ui-art/campaign-parchment-atlas.jpg') center center / 100% 100% no-repeat;
+}
+.chronicle-minimap .chronicle-minimap-base{display:none}
+.chronicle-commander-card{
+  border-color:rgba(218,180,104,.34);
+  background:linear-gradient(180deg,#291e14,#1b130d);
 }
 .chronicle-header{
   background:linear-gradient(180deg,#332418,#1d140d);
@@ -719,12 +725,8 @@
   from{opacity:0;transform:translate3d(0,12px,0)}
   to{opacity:1;transform:translate3d(0,0,0)}
 }
-@keyframes mc-backdrop-fade{
-  from{opacity:.45}
-  to{opacity:1}
-}
 @keyframes mc-modal-unfurl{
-  from{opacity:.35;transform:translate3d(0,8px,0)}
+  from{opacity:.92;transform:translate3d(0,6px,0)}
   to{opacity:1;transform:none}
 }
 
@@ -748,9 +750,11 @@
 }
 @media(max-width:960px),(max-height:540px){
   /* Compact / Tablet / Phone Campaign Map: mathematically non-overlapping heraldic pins */
+  .landing-embers{display:none}
   .atlas-title-ribbon{display:none}
   .atlas-current-ribbon{display:none}
-  .atlas-node{gap:0;filter:drop-shadow(0 2px 3px rgba(0,0,0,.52))}
+  .atlas-node{gap:0}
+  .atlas-node.status-current::after{animation:none}
   .atlas-seal,
   .atlas-node.status-completed .atlas-seal{
     width:18px;height:20px;border-width:1.2px;
@@ -797,6 +801,13 @@
   .brief-header h3{font-size:17px}
   .brief-chapter,.brief-badge{font-size:8px}
   .atlas-chapter-picker .field-label,.brief-setup .field-label{font-size:7.5px;margin:0 0 2px}
+}
+@media(pointer:coarse){
+  .landing-embers{display:none}
+  .atlas-node.status-current::after{animation:none}
+  /* Avoid allocating full-screen 2x-DPR transform GPU compositor layers on touch phones */
+  .hero-column,.hero-nav>*,.atlas-shell.mc-enter,#modal-root .modal.mc-enter,.chronicle-frame{animation:none}
+  .hero-btn::after,.hero-continue::after{display:none}
 }
 @media(max-width:640px),(max-height:540px){
   .hero-column{

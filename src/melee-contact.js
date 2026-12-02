@@ -4,10 +4,50 @@ import {wallConnections,wallSupportConnections,wallTreeConnections} from './wall
 
 const wallCache=new WeakMap();
 const workGridCache=new WeakMap();
-function wallsNear(sim,target){
-  let cache=wallCache.get(sim);if(!cache||cache.entities!==sim.entities||cache.revision!==sim.revision){
-    cache={entities:sim.entities,revision:sim.revision,walls:sim.entities.filter(e=>e.hp>0&&e.kind==='building'&&['wall','gate'].includes(e.type)),links:[...wallConnections(sim.entities),...wallTreeConnections(sim.entities),...wallSupportConnections(sim.entities)],nearby:new WeakMap()};wallCache.set(sim,cache);
+const FORT_BUCKET=8;
+
+function addToSpatialBucket(buckets,minX,maxX,minZ,maxZ,item){
+  const bx0=Math.floor(minX/FORT_BUCKET),bx1=Math.floor(maxX/FORT_BUCKET);
+  const bz0=Math.floor(minZ/FORT_BUCKET),bz1=Math.floor(maxZ/FORT_BUCKET);
+  for(let bx=bx0;bx<=bx1;bx++){
+    let col=buckets.get(bx);
+    if(!col){col=new Map();buckets.set(bx,col);}
+    for(let bz=bz0;bz<=bz1;bz++){
+      let list=col.get(bz);
+      if(!list){list=[];col.set(bz,list);}
+      list.push(item);
+    }
   }
+}
+
+function fortificationCache(sim){
+  let cache=wallCache.get(sim);
+  if(!cache||cache.entities!==sim.entities||cache.revision!==sim.revision){
+    const walls=sim.entities.filter(e=>e.hp>0&&e.kind==='building'&&['wall','gate'].includes(e.type));
+    const links=walls.length?[...wallConnections(sim.entities),...wallTreeConnections(sim.entities),...wallSupportConnections(sim.entities)]:[];
+    let wallBuckets=null,linkBuckets=null;
+    if(walls.length){
+      wallBuckets=new Map();
+      for(const w of walls){
+        const pad=w.type==='gate'?3.6:2.4;
+        addToSpatialBucket(wallBuckets,w.x-pad,w.x+pad,w.z-pad,w.z+pad,w);
+      }
+      if(links.length){
+        linkBuckets=new Map();
+        for(const link of links){
+          const a=link.collisionStart,b=link.collisionEnd;
+          addToSpatialBucket(linkBuckets,Math.min(a.x,b.x)-1.6,Math.max(a.x,b.x)+1.6,Math.min(a.z,b.z)-1.6,Math.max(a.z,b.z)+1.6,link);
+        }
+      }
+    }
+    cache={entities:sim.entities,revision:sim.revision,walls,links,wallBuckets,linkBuckets,nearby:new WeakMap()};
+    wallCache.set(sim,cache);
+  }
+  return cache;
+}
+
+function wallsNear(sim,target){
+  const cache=fortificationCache(sim);
   if(cache.nearby.has(target))return cache.nearby.get(target);
   const radius=target.r+12;
   const result={walls:cache.walls.filter(e=>e!==target&&Math.hypot(e.x-target.x,e.z-target.z)<radius),links:cache.links.filter(link=>Math.hypot(link.a.x-target.x,link.a.z-target.z)<radius||Math.hypot(link.b.x-target.x,link.b.z-target.z)<radius)};cache.nearby.set(target,result);return result;
@@ -124,4 +164,97 @@ export function meleeWorkGrid(sim,unit,target,grid,point){
   let cache=workGridCache.get(grid);if(!cache){cache=new Map();workGridCache.set(grid,cache);}if(cache.has(index))return cache.get(index);
   const copy=grid.slice();copy[index]=0;copy.bridgeClearance=grid.bridgeClearance;copy.navigationKey=(grid.navigationKey||'')+':melee:'+target.id+':'+index;cache.set(index,copy);
   while(cache.size>16)cache.delete(cache.keys().next().value);return copy;
+}
+
+// Hard swept-segment barrier against walls, hostile gates, and wall joints.
+// Guarantees crowd pushes, meleeWorkGrid cells, and blocked-cell escapes can
+// never let an enemy unit cross through an intact wall or hostile gatehouse,
+// while leaving allied gate archways completely open for friendly traffic.
+export function fortificationStepClear(sim,unit,fromX,fromZ,toX,toZ){
+  const cache=fortificationCache(sim);
+  if(!cache.wallBuckets)return true;
+  const from={x:fromX,z:fromZ},to={x:toX,z:toZ};
+  const minBx=Math.floor(Math.min(fromX,toX)/FORT_BUCKET),maxBx=Math.floor(Math.max(fromX,toX)/FORT_BUCKET);
+  const minBz=Math.floor(Math.min(fromZ,toZ)/FORT_BUCKET),maxBz=Math.floor(Math.max(fromZ,toZ)/FORT_BUCKET);
+  const margin=Math.min(.42,meleeMinClearance(unit)*.85);
+  for(let bx=minBx;bx<=maxBx;bx++){
+    const col=cache.wallBuckets.get(bx);if(!col)continue;
+    for(let bz=minBz;bz<=maxBz;bz++){
+      const bucket=col.get(bz);if(!bucket)continue;
+      for(let i=0;i<bucket.length;i++){
+        const b=bucket[i];
+        if(b.hp<=0||(b.type==='gate'&&sim.allied(unit.owner,b.owner)))continue;
+        if(meleeSegmentClear(from,to,b,margin))continue;
+        const curGap=meleeSurfaceDistance(from,b),nextGap=meleeSurfaceDistance(to,b);
+        if(curGap<margin&&nextGap>curGap+1e-4&&meleeSegmentClear(from,to,b,0))continue;
+        return false;
+      }
+    }
+  }
+  if(cache.linkBuckets){
+    for(let bx=minBx;bx<=maxBx;bx++){
+      const col=cache.linkBuckets.get(bx);if(!col)continue;
+      for(let bz=minBz;bz<=maxBz;bz++){
+        const bucket=col.get(bz);if(!bucket)continue;
+        for(let i=0;i<bucket.length;i++){
+          const link=bucket[i];
+          if(link.a.hp<=0||link.b.hp<=0)continue;
+          const alliedGate=(link.a.type==='gate'&&sim.allied(unit.owner,link.a.owner))||(link.b.type==='gate'&&sim.allied(unit.owner,link.b.owner));
+          const radius=alliedGate?.68:.86;
+          const segDist=segmentDistance(from,to,link.collisionStart,link.collisionEnd);
+          if(segDist>=radius)continue;
+          const fromDist=pointSegmentDistance(from,link.collisionStart,link.collisionEnd);
+          const toDist=pointSegmentDistance(to,link.collisionStart,link.collisionEnd);
+          if(fromDist<radius&&toDist>fromDist+1e-4&&segDist>=.25)continue;
+          return false;
+        }
+      }
+    }
+  }
+  return true;
+}
+
+// Slide crowded ground units smoothly along the exterior face of walls and
+// hostile gates using the starting side's outward normal, preventing crowd
+// separation from pushing attackers across the wall/gate centerline.
+export function clampFortificationStep(sim,unit,fromX,fromZ,nx,nz){
+  const cache=fortificationCache(sim);
+  if(!cache.wallBuckets)return {x:nx,z:nz};
+  const margin=Math.min(.42,meleeMinClearance(unit)*.85);
+  let x=nx,z=nz;
+  const minBx=Math.floor(Math.min(fromX,x)/FORT_BUCKET),maxBx=Math.floor(Math.max(fromX,x)/FORT_BUCKET);
+  const minBz=Math.floor(Math.min(fromZ,z)/FORT_BUCKET),maxBz=Math.floor(Math.max(fromZ,z)/FORT_BUCKET);
+  const from={x:fromX,z:fromZ};
+  for(let bx=minBx;bx<=maxBx;bx++){
+    const col=cache.wallBuckets.get(bx);if(!col)continue;
+    for(let bz=minBz;bz<=maxBz;bz++){
+      const bucket=col.get(bz);if(!bucket)continue;
+      for(let i=0;i<bucket.length;i++){
+        const b=bucket[i];
+        if(b.hp<=0||(b.type==='gate'&&sim.allied(unit.owner,b.owner)))continue;
+        const to={x,z};
+        const crossed=!meleeSegmentClear(from,to,b,0);
+        const nextGap=meleeSurfaceDistance(to,b);
+        if(!crossed&&nextGap>=margin)continue;
+        const curGap=meleeSurfaceDistance(from,b);
+        if(!crossed&&nextGap>=curGap-1e-4)continue;
+        const pf=local(from,b),pt=local(to,b),half=meleeFootprint(b);
+        const cx=Math.max(-half.x,Math.min(half.x,pf.x)),cz=Math.max(-half.z,Math.min(half.z,pf.z));
+        let ox=pf.x-cx,oz=pf.z-cz,len=Math.hypot(ox,oz);
+        if(len<1e-5){
+          if(half.x-Math.abs(pf.x)<=half.z-Math.abs(pf.z)){ox=pf.x>=0?1:-1;oz=0;}else{ox=0;oz=pf.z>=0?1:-1;}
+          len=1;
+        }
+        const nxL=ox/len,nzL=oz/len;
+        const signed=(pt.x-cx)*nxL+(pt.z-cz)*nzL;
+        const targetDist=Math.min(margin,Math.max(.05,curGap));
+        if(signed<targetDist){
+          const push=targetDist-signed;
+          x+=(pf.c*nxL+pf.s*nzL)*push;
+          z+=(-pf.s*nxL+pf.c*nzL)*push;
+        }
+      }
+    }
+  }
+  return {x,z};
 }

@@ -23,7 +23,7 @@ import {mechanicalUnit,healableUnit,repairableTarget,repairMechanical,peekBuildi
 import {gatheringRange,gatheringApproach,gatheringPathRange} from './work-ranges.js';
 import {constructionFace,constructionHeading} from './construction-contact.js';
 import {approachConstruction,approachMelee} from './construction-approach.js';
-import {meleeBuildingAttack,meleeReach,meleeSurfaceDistance,meleeHeading,meleeMinClearance,buildingClearanceStep} from './melee-contact.js';
+import {meleeBuildingAttack,meleeReach,meleeSurfaceDistance,meleeHeading,meleeMinClearance,buildingClearanceStep,fortificationStepClear,clampFortificationStep} from './melee-contact.js';
 import {bridgeAt,bridgeFootprint,clearSavedBridgeResources,bridgeRoadHalfWidth} from './bridge-layout.js';
 import {blockBridgeNavigation,bridgeStepClear,bridgeUnitClearance,restoreBridgeOccupants} from './bridge-navigation.js';
 import {WORLD, UNITS, BUILDINGS, TECHS, AGE_COSTS, FACTIONS, DIFFICULTIES, MISSIONS, seededRandom,availableTo,classicOpponentFaction} from './data.js';
@@ -548,11 +548,14 @@ export class Simulation {
         else{const sep=Math.hypot(sx,sz);if(sep<min&&sep>.01){nx+=sx/sep*(min-sep)*.2;nz+=sz/sep*(min-sep)*.2;}}
       }
     }}
-    if(!d.naval&&e.order?.type==='attack'){const cleared=buildingClearanceStep(this,e,e.x,e.z,nx,nz);nx=cleared.x;nz=cleared.z;}
+    if(!d.naval){
+      if(e.order?.type==='attack'){const cleared=buildingClearanceStep(this,e,e.x,e.z,nx,nz);nx=cleared.x;nz=cleared.z;}
+      const clamped=clampFortificationStep(this,e,e.x,e.z,nx,nz);nx=clamped.x;nz=clamped.z;
+    }
     const c=this.cell(nx,nz),current=this.cell(e.x,e.z),oldX=e.x,oldZ=e.z,radius=bridgeUnitClearance(e),map=this.options.map;
-    if((!grid[c.z*this.gridSize+c.x]||grid[current.z*this.gridSize+current.x])&&(d.naval||bridgeStepClear(map,e.x,e.z,nx,nz,radius))){e.x=clamp(nx,-this.halfWorld+3,this.halfWorld-3);e.z=clamp(nz,-this.halfWorld+3,this.halfWorld-3);}else{
+    if((!grid[c.z*this.gridSize+c.x]||grid[current.z*this.gridSize+current.x])&&(d.naval||bridgeStepClear(map,e.x,e.z,nx,nz,radius)&&fortificationStepClear(this,e,e.x,e.z,nx,nz))){e.x=clamp(nx,-this.halfWorld+3,this.halfWorld-3);e.z=clamp(nz,-this.halfWorld+3,this.halfWorld-3);}else{
       const horizontal=this.cell(nx,e.z),vertical=this.cell(e.x,nz);
-      if(!grid[horizontal.z*this.gridSize+horizontal.x]&&(d.naval||bridgeStepClear(map,e.x,e.z,nx,e.z,radius)))e.x=clamp(nx,-this.halfWorld+3,this.halfWorld-3);else if(!grid[vertical.z*this.gridSize+vertical.x]&&(d.naval||bridgeStepClear(map,e.x,e.z,e.x,nz,radius)))e.z=clamp(nz,-this.halfWorld+3,this.halfWorld-3);else{e.path=[];e.repath=0;}
+      if(!grid[horizontal.z*this.gridSize+horizontal.x]&&(d.naval||bridgeStepClear(map,e.x,e.z,nx,e.z,radius)&&fortificationStepClear(this,e,e.x,e.z,nx,e.z)))e.x=clamp(nx,-this.halfWorld+3,this.halfWorld-3);else if(!grid[vertical.z*this.gridSize+vertical.x]&&(d.naval||bridgeStepClear(map,e.x,e.z,e.x,nz,radius)&&fortificationStepClear(this,e,e.x,e.z,e.x,nz)))e.z=clamp(nz,-this.halfWorld+3,this.halfWorld-3);else{e.path=[];e.repath=0;}
     }
     e.moving=Math.hypot(e.x-oldX,e.z-oldZ)>.015;if(e.moving)e.stuckTime=0;else this.blockedMovement(e,dt);
     e.heading=Math.atan2(dx,dz);return distance(e,dest)<=Math.max(stop,precise?.05:1.5);

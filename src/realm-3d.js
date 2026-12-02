@@ -19,7 +19,7 @@ import {treePalette,isSnowBiome,isAridBiome,isVolcanicBiome} from './terrain-bio
 import {architectureAge,architectureOutdated} from './architecture-age.js';
 import {shadeBattlefieldFog} from './fog-surface.js';
 import {updateBridgeVisibility} from './bridge-art.js';
-import {forEachNearbyUnit} from './spatial-buckets.js';
+import {shouldGateOpen} from './gate-behavior.js';
 import {updateBuildingDamageVisuals} from './building-damage-visuals.js';
 import {selectionColorHex} from './selection-overlays.js';
 import {fordAt} from './map-water.js';
@@ -463,16 +463,14 @@ export function installRealm3D(WorldView){
       const gate=node.userData.portcullis;
       if(node.userData.selectionRingFitted&&(e.type==='wall'||e.type==='gate'))node.userData.ring.rotation.z=-(e.wallAngle||0);
       if(gate){
-        let nearby=false;
-        if(this.sim.unitBuckets?.size){
-          forEachNearbyUnit(this.sim,e.x,e.z,5.5,u=>{
-            if(!nearby&&u.hp>0&&!u.embarked&&!UNITS[u.type]?.naval&&this.sim.allied(u.owner,e.owner)&&(u.x-e.x)**2+(u.z-e.z)**2<30.25)nearby=true;
-          });
-        }else{
-          landUnits??=(typeof this.sim.candidatesFor==='function'?this.sim.candidatesFor('unit'):this.sim.entities).filter(u=>u.hp>0&&u.kind==='unit'&&!u.embarked&&!UNITS[u.type].naval);
-          nearby=landUnits.some(u=>this.sim.allied(u.owner,e.owner)&&(u.x-e.x)**2+(u.z-e.z)**2<30.25);
+        if(!this.sim.unitBuckets?.size&&!landUnits){
+          landUnits=(typeof this.sim.candidatesFor==='function'?this.sim.candidatesFor('unit'):this.sim.entities).filter(u=>u.hp>0&&u.kind==='unit'&&!u.embarked&&!UNITS[u.type]?.naval);
         }
-        const desired=nearby?(gate.userData.terrainGate?.openLift||2.5):0;gate.position.y=Math.abs(desired-gate.position.y)<.002?desired:gate.position.y+(desired-gate.position.y)*Math.min(1,dt*6);updateGatePortcullis(gate);
+        const open=shouldGateOpen(this.sim,e,landUnits);
+        const desired=open?(gate.userData.terrainGate?.openLift||2.5):0;
+        const rate=open?11:14;
+        gate.position.y=Math.abs(desired-gate.position.y)<.002?desired:gate.position.y+(desired-gate.position.y)*Math.min(1,dt*rate);
+        updateGatePortcullis(gate);
       }
       updateBuildingDamageVisuals(this,e,node);
     }

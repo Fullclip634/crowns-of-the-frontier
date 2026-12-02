@@ -254,37 +254,39 @@ export const MISSION_CHRONICLES=Object.freeze({
   },
 });
 
-/** Small pure-SVG Warcraft-style cartographer inset showing the campaign march path to the current chapter. */
+/** Small Warcraft-style cartographer inset showing the campaign march path over the illuminated parchment atlas. */
 function miniRouteMapSvg(missionId){
   const idx=CAMPAIGN_NODES.findIndex(n=>n.id===missionId);
   if(idx<0)return '';
   const target=CAMPAIGN_NODES[idx];
   const prev=idx>0?CAMPAIGN_NODES[idx-1]:null;
   const routePts=CAMPAIGN_NODES.slice(0,idx+1).map(n=>`${n.x},${n.y}`).join(' ');
-  const dots=CAMPAIGN_NODES.slice(0,Math.min(CAMPAIGN_NODES.length,idx+2)).map((n,i)=>{
+  const dots=CAMPAIGN_NODES.slice(0,Math.min(CAMPAIGN_NODES.length,idx+2)).map(n=>{
     const cur=n.id===missionId;
-    return `<circle cx="${n.x}" cy="${n.y}" r="${cur?15:7}" fill="${cur?'#e6b85c':'#7f6b46'}" stroke="${cur?'#fff4d0':'#281f13'}" stroke-width="${cur?3.5:2}"/>`;
+    return `<circle cx="${n.x}" cy="${n.y}" r="${cur?16:8}" fill="${cur?'#f2c45a':'#2d6e3b'}" stroke="${cur?'#fff6d4':'#f3d98e'}" stroke-width="${cur?4:2.5}"/>`;
   }).join('');
-  return `<svg class="chronicle-minimap" viewBox="0 0 1000 580" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <defs>
-      <radialGradient id="cm-sea" cx="72%" cy="70%" r="76%">
-        <stop offset="0%" stop-color="#1e353d"/>
-        <stop offset="100%" stop-color="#0d181c"/>
-      </radialGradient>
-      <linearGradient id="cm-land" x1="0%" y1="100%" x2="100%" y2="0%">
-        <stop offset="0%" stop-color="#bda476"/>
-        <stop offset="60%" stop-color="#ab9468"/>
-        <stop offset="100%" stop-color="#b4b9ba"/>
-      </linearGradient>
-    </defs>
-    <rect width="1000" height="580" fill="url(#cm-sea)"/>
-    <path fill="url(#cm-land)" stroke="#5b462b" stroke-width="4" d="M 52,520 C 42,420 56,280 96,170 C 134,88 228,46 362,48 C 482,50 618,62 732,118 C 824,162 886,222 874,306 C 864,368 784,368 726,392 C 674,414 668,468 614,496 C 538,534 422,524 316,522 C 218,520 112,542 52,520 Z"/>
-    <path fill="url(#cm-land)" stroke="#5b462b" stroke-width="3.5" d="M 730,454 C 756,418 812,402 864,422 C 910,440 924,492 890,524 C 846,554 764,548 726,512 C 708,494 712,474 730,454 Z"/>
-    <path fill="none" stroke="#2d5f6e" stroke-width="9" stroke-opacity=".7" d="M 294,48 C 282,138 308,214 274,292 C 244,358 268,438 228,524"/>
-    ${idx>0?`<polyline points="${routePts}" fill="none" stroke="#8e281d" stroke-width="6" stroke-dasharray="14 9" stroke-linecap="round"/>`:''}
-    ${prev?`<line x1="${prev.x}" y1="${prev.y}" x2="${target.x}" y2="${target.y}" stroke="#f2cf78" stroke-width="5" stroke-dasharray="10 7"/>`:''}
+  return `<svg class="chronicle-minimap" viewBox="0 0 1000 580" preserveAspectRatio="none" aria-hidden="true">
+    <g class="chronicle-minimap-base">
+      <defs>
+        <radialGradient id="cm-sea" cx="72%" cy="70%" r="76%">
+          <stop offset="0%" stop-color="#1e353d"/>
+          <stop offset="100%" stop-color="#0d181c"/>
+        </radialGradient>
+        <linearGradient id="cm-land" x1="0%" y1="100%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#bda476"/>
+          <stop offset="60%" stop-color="#ab9468"/>
+          <stop offset="100%" stop-color="#b4b9ba"/>
+        </linearGradient>
+      </defs>
+      <rect width="1000" height="580" fill="url(#cm-sea)"/>
+      <path fill="url(#cm-land)" stroke="#5b462b" stroke-width="4" d="M 52,520 C 42,420 56,280 96,170 C 134,88 228,46 362,48 C 482,50 618,62 732,118 C 824,162 886,222 874,306 C 864,368 784,368 726,392 C 674,414 668,468 614,496 C 538,534 422,524 316,522 C 218,520 112,542 52,520 Z"/>
+      <path fill="url(#cm-land)" stroke="#5b462b" stroke-width="3.5" d="M 730,454 C 756,418 812,402 864,422 C 910,440 924,492 890,524 C 846,554 764,548 726,512 C 708,494 712,474 730,454 Z"/>
+      <path fill="none" stroke="#2d5f6e" stroke-width="9" stroke-opacity=".7" d="M 294,48 C 282,138 308,214 274,292 C 244,358 268,438 228,524"/>
+    </g>
+    ${idx>0?`<polyline points="${routePts}" fill="none" stroke="rgba(246,232,194,.72)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><polyline points="${routePts}" fill="none" stroke="#7e2216" stroke-width="6" stroke-dasharray="14 9" stroke-linecap="round" stroke-linejoin="round"/>`:''}
+    ${prev?`<line x1="${prev.x}" y1="${prev.y}" x2="${target.x}" y2="${target.y}" stroke="#ffe082" stroke-width="6" stroke-dasharray="10 7" stroke-linecap="round"/>`:''}
     ${dots}
-    <circle cx="${target.x}" cy="${target.y}" r="28" fill="none" stroke="#f6d98a" stroke-width="3" stroke-dasharray="7 5"/>
+    <circle cx="${target.x}" cy="${target.y}" r="30" fill="rgba(255,222,120,.22)" stroke="#fff0b3" stroke-width="3.5" stroke-dasharray="7 5"/>
   </svg>`;
 }
 

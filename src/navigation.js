@@ -1,6 +1,7 @@
 import {blockWallConnections} from './walls.js';
 import {BUILDINGS} from './data.js';
 import {blockBridgeNavigation,bridgeNavigationGrid,bridgeStepClear,bridgePointClear,bridgeUnitClearance,BRIDGE_CLEARANCE} from './bridge-navigation.js';
+import {fortificationStepClear} from './melee-contact.js';
 const MAX_BUILDING_RADIUS=Math.max(...Object.values(BUILDINGS).map(definition=>definition.r||0));
 const constructionGrids=new WeakMap();
 
@@ -154,7 +155,7 @@ function finishResourceApproach(sim,grid,unit,target,range,route){
 export function findPath(sim,e,dest,range=0,normalOverride=null){
   const grid=unitNavigationGrid(sim,e,normalOverride),size=sim.gridSize||80,half=sim.halfWorld||80;
   const radius=bridgeUnitClearance(e),naval=!!sim.unitDefinition(e).naval,pointClear=point=>naval||bridgePointClear(sim.options?.map,point.x,point.z,radius);
-  const accessible=(x,z,escape)=>naval||bridgePointClear(sim.options?.map,x,z,radius)&&(!escape||bridgeStepClear(sim.options?.map,e.x,e.z,x,z,radius));
+  const accessible=(x,z,escape)=>naval||bridgePointClear(sim.options?.map,x,z,radius)&&(!escape||bridgeStepClear(sim.options?.map,e.x,e.z,x,z,radius)&&fortificationStepClear(sim,e,e.x,e.z,x,z));
   const nearest=(cell,point,labels=null,region=0,escape=false)=>{if(!grid[cell.z*size+cell.x]&&(!labels||labels[cell.z*size+cell.x]===region)&&accessible(cell.x*2-half+1,cell.z*2-half+1,escape))return cell;let best=null,score=Infinity;
     for(let ring=1;ring<12;ring++){for(let z=Math.max(0,cell.z-ring);z<=Math.min(size-1,cell.z+ring);z++)for(let x=Math.max(0,cell.x-ring);x<=Math.min(size-1,cell.x+ring);x++)if(!grid[z*size+x]&&(!labels||labels[z*size+x]===region)){const wx=x*2-half+1,wz=z*2-half+1;if(!accessible(wx,wz,escape))continue;const n=Math.hypot(wx-point.x,wz-point.z)+Math.hypot(wx-e.x,wz-e.z)*.005;if(n<score){score=n;best={x,z};}}if(best&&score<ring*2)return best;}return best;};
   const requested=sim.cell(dest.x,dest.z),exact=!grid[requested.z*size+requested.x]&&pointClear(dest),startCell=sim.cell(e.x,e.z),a=nearest(startCell,e,null,0,true);
