@@ -3,13 +3,44 @@ import {installNodeRuntime} from './render-runtime.js';
 
 // Probe texture support on the actual game context without allocating the
 // full-size backbuffer until its artwork has finished preparing.
-export function createWorldRenderer(){const renderer=new WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});renderer.debug.checkShaderErrors=false;return renderer;}
+// Fall back to a lighter non-MSAA context when mobile GPUs refuse high-perf MSAA.
+export function createWorldRenderer(Renderer=WebGLRenderer){
+  const profiles=[
+    {antialias:true,alpha:false,powerPreference:'high-performance'},
+    {antialias:false,alpha:false,powerPreference:'default',failIfMajorPerformanceCaveat:false},
+  ];
+  let lastError=null;
+  for(const options of profiles){
+    try{
+      const renderer=new Renderer(options);
+      if(renderer.debug)renderer.debug.checkShaderErrors=false;
+      return renderer;
+    }catch(error){
+      lastError=error;
+    }
+  }
+  throw lastError;
+}
+
+async function createWorldRendererWithRetry(Renderer=WebGLRenderer,retryDelayMs=350){
+  try{
+    return createWorldRenderer(Renderer);
+  }catch(firstError){
+    // Mobile browsers can briefly block WebGL creation while the GPU process resets after reload.
+    await new Promise(resolve=>setTimeout(resolve,retryDelayMs));
+    try{
+      return createWorldRenderer(Renderer);
+    }catch{
+      throw firstError;
+    }
+  }
+}
 
 // Prefer native WebGPU. An explicit compatibility request or failed startup
 // creates a fresh WebGL canvas; a canvas cannot switch context types safely.
 export async function initializeWorldRenderer({backend='webgpu',onFallback=()=>{}}={}){
-  if(backend==='webgl')return createWorldRenderer();
-  if(!globalThis.navigator?.gpu){onFallback(new Error('WebGPU is unavailable in this browser or connection.'));return createWorldRenderer();}
+  if(backend==='webgl')return createWorldRendererWithRetry();
+  if(!globalThis.navigator?.gpu){onFallback(new Error('WebGPU is unavailable in this browser or connection.'));return createWorldRendererWithRetry();}
   let renderer;
   try{
     // An exposed API does not guarantee an eligible adapter. Check before
@@ -25,7 +56,7 @@ export async function initializeWorldRenderer({backend='webgpu',onFallback=()=>{
     installNodeRuntime(runtime);return renderer;
   }catch(error){
     try{await renderer?.dispose();}catch{}
-    installNodeRuntime(null);onFallback(error);return createWorldRenderer();
+    installNodeRuntime(null);onFallback(error);return createWorldRendererWithRetry();
   }
 }
 
@@ -50,10 +81,17 @@ export function watchRendererDevice(view){
       event?.preventDefault?.();
       holdRenderer(view,{deviceLost:true,message:String(event?.statusMessage||'The WebGL graphics context was lost.').slice(0,1000)});
     };
+    const onRestored=()=>{
+      if(view.renderingReleased||!view.graphicsFatal?.deviceLost)return;
+      view.graphicsFatal=null;
+      view.graphicsSceneValid=true;
+    };
     canvas.addEventListener('webglcontextlost',onLost,false);
+    canvas.addEventListener('webglcontextrestored',onRestored,false);
     const release=()=>{
       if(!active)return;active=false;
       canvas.removeEventListener('webglcontextlost',onLost,false);
+      canvas.removeEventListener('webglcontextrestored',onRestored,false);
       if(view.releaseRendererWatch===release)view.releaseRendererWatch=null;
     };
     view.releaseRendererWatch=release;return release;

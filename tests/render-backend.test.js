@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {watchRendererDevice} from '../src/render-context.js';
+import {createWorldRenderer,watchRendererDevice} from '../src/render-context.js';
 import {transitionRendererQuality} from '../src/render-quality.js';
 import {releasePreparedPrograms} from '../src/shader-preparation.js';
 import {graphicsRecoveryMarkup} from '../src/graphics-recovery-ui.js';
@@ -86,4 +86,30 @@ test('a failed downgrade keeps a node-renderer shadow target alive for its cache
     sun:{shadow:{map:target,mapSize:{x:2048,y:2048,set(x,y){this.x=x;this.y=y;}}}}};
   await assert.rejects(transitionRendererQuality(view,'medium',async()=>{assert.equal(view.sun.shadow.map,target);assert.equal(view.sun.shadow.mapSize.x,1024);throw Error('Network unavailable');},()=>assert.fail('failed art cannot replace the scene')),/Network unavailable/);
   assert.equal(disposed,0);assert.equal(view.sun.shadow.map,target);assert.equal(view.sun.shadow.mapSize.x,2048);assert.equal(view.renderer.shadowMap.enabled,true);assert.equal(view.renderQuality,'high');
+});
+
+test('createWorldRenderer falls back to a lightweight non-MSAA context and WebGL context restoration clears deviceLost automatically',()=>{
+  const attempts=[];
+  class FakeRenderer{
+    constructor(opts){
+      attempts.push(opts);
+      if(opts.antialias)throw new Error('THREE.WebGLRenderer: Error creating WebGL context.');
+      this.debug={checkShaderErrors:true};
+    }
+  }
+  const renderer=createWorldRenderer(FakeRenderer);
+  assert.equal(attempts.length,2,'falls back when MSAA high-performance WebGL fails');
+  assert.equal(attempts[1].antialias,false);
+  assert.equal(renderer.debug.checkShaderErrors,false);
+
+  const canvas=new EventTarget();
+  const view={renderer:{domElement:canvas},renderQuality:'high',graphicsSceneValid:true};
+  const release=watchRendererDevice(view);
+  canvas.dispatchEvent(Object.assign(new Event('webglcontextlost'),{preventDefault(){}}));
+  assert.equal(view.graphicsFatal?.deviceLost,true);
+  assert.equal(view.graphicsSceneValid,false);
+  canvas.dispatchEvent(new Event('webglcontextrestored'));
+  assert.equal(view.graphicsFatal,null,'restored WebGL context clears the recovery lock automatically');
+  assert.equal(view.graphicsSceneValid,true);
+  release();
 });
