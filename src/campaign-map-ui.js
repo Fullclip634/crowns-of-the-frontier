@@ -84,6 +84,8 @@ function parchmentSvgMarkup(atlas,selectedId,actFilter){
       <clipPath id="atlas-isle-clip"><path d="${eastIsle}"/></clipPath>
     </defs>
 
+    <!-- Procedural Ocean & Land Fallback Base (hidden when painted parchment atlas artwork is active) -->
+    <g class="atlas-svg-base">
     <!-- Deep Cartographic Ocean + Nautical Rhumb Lines & Latitude Grid -->
     <rect width="1000" height="580" fill="url(#atlas-sea)"/>
     <g stroke="#e0c586" stroke-opacity=".08" stroke-width=".9">
@@ -192,6 +194,7 @@ function parchmentSvgMarkup(atlas,selectedId,actFilter){
       <text x="41" y="3" text-anchor="middle" fill="#c9b176" font-size="8" font-weight="600">E</text>
       <text x="-41" y="3" text-anchor="middle" fill="#c9b176" font-size="8" font-weight="600">W</text>
     </g>
+    </g>
 
     <!-- Connected Campaign March Routes -->
     ${routeSvg}
@@ -200,7 +203,7 @@ function parchmentSvgMarkup(atlas,selectedId,actFilter){
     ${landmarksSvg}
 
     <!-- Subtle Edge Vignette & Illuminated Double Filigree Frame -->
-    <rect width="1000" height="580" fill="url(#atlas-vignette)" pointer-events="none"/>
+    <rect class="atlas-svg-vignette" width="1000" height="580" fill="url(#atlas-vignette)" pointer-events="none"/>
     <rect x="10" y="10" width="980" height="560" fill="none" stroke="#e2c57e" stroke-opacity=".46" stroke-width="1.6"/>
     <rect x="16" y="16" width="968" height="548" fill="none" stroke="#e2c57e" stroke-opacity=".22" stroke-width="1"/>
     <g stroke="#f0d58a" stroke-opacity=".68" stroke-width="1.6" fill="none">
@@ -220,13 +223,18 @@ export function campaignMapMarkup({progress={},selectedId='campaign1',actFilter=
 
   const actTabs=CAMPAIGN_ACTS.map(a=>`<button type="button" class="atlas-act-tab ${a.id===actFilter?'active':''}" data-atlas-act="${a.id}" aria-pressed="${a.id===actFilter}"><strong>${esc(a.label)}</strong><small>${esc(a.subtitle)}</small></button>`).join('');
 
+  const activeActObj=CAMPAIGN_ACTS.find(a=>a.id===actFilter)||CAMPAIGN_ACTS[0];
+  const ribbonTitle=actFilter==='all'?'THE FRONTIER REALM':`${activeActObj.label} · ${activeActObj.subtitle}`;
+
   const nodeButtons=atlas.nodes.map(n=>{
     const active=n.id===selected.id;
     const dimmed=actFilter!=='all'&&n.act!==actFilter;
-    const icon=n.optional?uiVectorIcon('trophy'):n.completed?uiVectorIcon('check'):n.status==='current'?uiVectorIcon('flag-triangle-right'):n.status==='locked'?uiVectorIcon('shield'):uiVectorIcon('swords');
+    const icon=n.optional?uiVectorIcon('trophy'):n.completed?uiVectorIcon('check'):n.status==='current'?uiVectorIcon('swords'):n.status==='locked'?uiVectorIcon('lock'):uiVectorIcon('swords');
+    const currentRibbon=n.status==='current'?'<span class="atlas-current-ribbon" aria-hidden="true">CURRENT MISSION</span>':'';
     return `<button type="button" class="atlas-node status-${n.status} ${active?'selected':''} ${dimmed?'dimmed':''}" style="left:${(n.x/10).toFixed(2)}%;top:${(n.y/5.8).toFixed(2)}%" data-atlas-node="${n.id}" aria-pressed="${active}" aria-label="Chapter ${n.chapter}: ${esc(n.name)} (${n.status})" title="Chapter ${n.chapter} · ${esc(n.name)} — ${esc(n.region)}">
       <span class="atlas-seal">${icon}</span>
       <span class="atlas-pin-label"><b>${n.chapter}</b><em>${esc(n.name)}</em></span>
+      ${currentRibbon}
     </button>`;
   }).join('');
 
@@ -271,6 +279,7 @@ export function campaignMapMarkup({progress={},selectedId='campaign1',actFilter=
     <div class="atlas-workspace">
       <div class="atlas-stage" aria-label="Interactive Frontier Realm Map">
         <div class="atlas-canvas">
+          <div class="atlas-title-ribbon" aria-hidden="true"><span>${esc(ribbonTitle)}</span></div>
           ${parchmentSvgMarkup(atlas,selected.id,actFilter)}
           <div class="atlas-nodes-layer">${nodeButtons}</div>
         </div>

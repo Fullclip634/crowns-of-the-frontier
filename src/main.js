@@ -27,6 +27,7 @@ import './campaign-map.css';
 import './menus-overhaul.css';
 import './mission-loading.css';
 import './startup-loading.css';
+import './medieval-chrome.css';
 import './phone-hud.css';
 import {WallPlacement,wallPlacementPlan,wallPointerPoint} from './wall-placement.js';
 import {WallPreview} from './wall-preview.js';
@@ -45,6 +46,7 @@ import {matchNeedsBridge,matchNeedsIronhold,ensureMatchArtwork} from './match-ar
 import {loadJadeHeroesArtwork} from './jade-heroes-art.js';
 import {loadEpicPropsArtwork} from './epic-props-art.js';
 import {loadTacticalDepthArtwork} from './tactical-depth-art.js';
+import {loadSkeletalRigs,skeletalRigDiagnostics} from './skeletal-skinning.js';
 import {HERO_DEFS,isHeroUnit,triggerHeroSkill,wonderPowerFor} from './heroes.js';
 import {loadSurfaceAssets} from './surface-assets.js';
 import {AudioEngine} from './audio.js';
@@ -107,7 +109,7 @@ let customDraft={map:'highlands',mapSize:'vast',playerSlot:1,spectator:false,sta
 settings.bindings=readBindings(settings.bindings);
 document.querySelector('#app').innerHTML=`
   <div id="world" class="world-poster" aria-label="3D strategy battlefield"></div><div class="vignette"></div><div id="graphics-status" class="graphics-status hidden" role="status">Updating graphics…</div>
-  <div id="landing" class="landing">${landingMarkup(latestSaveSummary())}
+  <div id="landing" class="landing">${landingMarkup(latestSaveSummary(),progress)}
 
 
 
@@ -148,7 +150,7 @@ function issueAllyOrder(kind){
 }
 let lastEndResult=null,summaryTab='overview',summaryMetric='scores',settingsTab='graphics',hubDraft=null,exploringEnd=false,activeReplay=null,lastReplayRecord=null,chronicleActive=false,chronicleTimer=0,chronicleFrameReady=false,chronicleVisualReady=false;
 function applyHudPreferences(){if(!hudEl)return;hudEl.dataset.minimapSide=settings.minimapSide==='right'?'right':'left';hudEl.dataset.hudScale=String(settings.hudScale||'1');}
-function refreshLanding(){const el=$('#landing');if(!el)return;el.innerHTML=landingMarkup(latestSaveSummary());if(typeof refreshInstallEntry==='function')refreshInstallEntry();if(!view||startupFailure)for(const b of el.querySelectorAll('button'))b.disabled=true;}
+function refreshLanding(){const el=$('#landing');if(!el)return;el.innerHTML=landingMarkup(latestSaveSummary(),progress);if(typeof refreshInstallEntry==='function')refreshInstallEntry();if(!view||startupFailure)for(const b of el.querySelectorAll('button'))b.disabled=true;}
 let objectivesUserToggled=false,objectiveChangedAt=0;
 let allianceRecipient=null;
 let modalOpener=null;
@@ -236,6 +238,7 @@ async function initializeBattlefield(){
         loadJadeHeroesArtwork().catch(error=>{console.warn('Jade & Heroes artwork could not load:',error.message);return null;}),
         loadEpicPropsArtwork().catch(error=>{console.warn('Epic props artwork could not load:',error.message);return null;}),
         loadTacticalDepthArtwork().catch(error=>{console.warn('Tactical depth artwork could not load:',error.message);return null;}),
+        loadSkeletalRigs().catch(error=>{console.warn('Skeletal animation rigs could not load:',error.message);return null;}),
         // Optional: a missing or failed distant catalogue must never prevent
         // the game from starting. It only enables the extra LOD tier.
         settings.distantUnits===false||requestedQuality==='low'?Promise.resolve(null):preloadDistantAssets().catch(error=>{console.warn('Distant artwork could not load:',error.message);return null;}),
@@ -1212,7 +1215,7 @@ function frame(now){if(renderClosed||syncGraphicsRecovery())return;const elapsed
 document.addEventListener('visibilitychange',()=>{last=performance.now();lastRender=last;simulationPacer.reset();simWorker.clearQueuedSteps();accumulator=0;edgeScroll.reset();view?.localMotion?.clear();});
 window.addEventListener('pagehide',event=>{if(event.persisted)return;renderClosed=true;cancelAnimationFrame(frameRequest);simWorker.dispose();releaseSurfaceCodec();releaseRenderers(view||{renderer:startupRenderer});startupRenderer=null;});
 // Expose the running game for reproducible browser QA and debugging.
-window.frontier={get sim(){return sim;},get view(){return view;},get worker(){return simWorker;},get audio(){return audio;},get warComms(){return warComms;},get playing(){return playing;},get paused(){return paused;},get selection(){return selection;},get groups(){return groups;},get alerts(){return tacticalAlerts;},get timeline(){return matchTimeline;},start:startGame,select:setSelection,action,ping:dropTacticalPing,save:saveGame,showEnd,fastForward:(targetTime,opts)=>simWorker.active?simWorker.fastForward(targetTime,opts):Promise.resolve(null)};
+window.frontier={get sim(){return sim;},get view(){return view;},get worker(){return simWorker;},get audio(){return audio;},get warComms(){return warComms;},get playing(){return playing;},get paused(){return paused;},get selection(){return selection;},get groups(){return groups;},get alerts(){return tacticalAlerts;},get timeline(){return matchTimeline;},skeletalRigs:skeletalRigDiagnostics,start:startGame,select:setSelection,action,ping:dropTacticalPing,save:saveGame,showEnd,fastForward:(targetTime,opts)=>simWorker.active?simWorker.fastForward(targetTime,opts):Promise.resolve(null)};
 
 document.addEventListener('keydown',event=>{if(startupSplash||startupAction||event.key!=='Tab'||!modal)return;const dialog=$('#modal-root [role=dialog]');if(!dialog||getComputedStyle(dialog).visibility==='hidden')return;const buttons=[...dialog.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),a[href],[tabindex="0"]')].filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden');if(!buttons.length)return;const first=buttons[0],last=buttons.at(-1);if(!dialog.contains(document.activeElement)||event.shiftKey&&document.activeElement===first){event.preventDefault();(event.shiftKey?last:first).focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}});
 

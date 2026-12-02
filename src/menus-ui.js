@@ -29,9 +29,13 @@ export const SETTINGS_TABS=Object.freeze([
   {id:'accessibility',label:'Accessibility',icon:'eye'},
 ]);
 
-/** Hero AoE4/AoE2:DE vertical banner Main Menu replacing the 12-button sprawl. */
-export function landingMarkup(latestSave=null){
+/** Hero Gothic Iron, Dark Oak & Illuminated Parchment Main Menu (responsive across desktop & mobile). */
+export function landingMarkup(latestSave=null,progress={}){
   const chapterCount=MISSIONS.length;
+  const completedCount=MISSIONS.filter(m=>progress?.[m.id]?.won||progress?.[m.id]===true).length;
+  const featuredMission=MISSIONS.find(m=>!(progress?.[m.id]?.won||progress?.[m.id]===true))||MISSIONS[chapterCount-1];
+  const rankTitle=completedCount>=chapterCount?'HIGH SOVEREIGN':completedCount>=12?'GRAND MARSHAL':completedCount>=5?'FRONTIER WARDEN':'BANNER COMMANDER';
+  const progressPct=Math.round((completedCount/Math.max(1,chapterCount))*100);
   const resumeCard=latestSave
     ? `<button id="resume" class="hero-continue" data-load-slot="${esc(latestSave.slotId)}">
         <span class="hero-continue-icon">${uiIcon('rotate-ccw')}</span>
@@ -44,7 +48,30 @@ export function landingMarkup(latestSave=null){
       </button>`
     : `<button id="resume" class="resume hidden" data-action="resume">${uiIcon('rotate-ccw')} Resume saved kingdom</button>`;
 
+  const gothicArchSvg=`<svg class="hero-gothic-arch" viewBox="0 0 360 54" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M 4,52 L 4,14 L 356,14 L 356,52" fill="none" stroke="rgba(226,192,118,.42)" stroke-width="1.5"/>
+    <path d="M 16,52 C 24,26 52,16 88,16 C 122,16 144,28 152,50 M 208,50 C 216,28 238,16 272,16 C 308,16 336,26 344,52" fill="none" stroke="rgba(164,142,102,.34)" stroke-width="1.4"/>
+    <path d="M 122,52 C 138,20 162,8 180,4 C 198,8 222,20 238,52" fill="none" stroke="rgba(242,208,124,.56)" stroke-width="1.8"/>
+    <polygon points="180,3 185,12 180,21 175,12" fill="#e8c673" opacity=".88"/>
+    <circle cx="16" cy="14" r="3" fill="#c9a55b"/><circle cx="344" cy="14" r="3" fill="#c9a55b"/>
+  </svg>`;
+
+  const heraldicShieldSvg=`<svg class="commander-seal-svg" viewBox="0 0 48 54" aria-hidden="true">
+    <path d="M 5,5 L 43,5 L 43,29 C 43,41 32,48 24,52 C 16,48 5,41 5,29 Z" fill="#2c1d13" stroke="#e4be6a" stroke-width="2.4"/>
+    <clipPath id="mc-seal-clip"><path d="M 7,7 L 41,7 L 41,28.5 C 41,39 31,45.5 24,49.2 C 17,45.5 7,39 7,28.5 Z"/></clipPath>
+    <g clip-path="url(#mc-seal-clip)">
+      <rect x="7" y="7" width="17" height="20" fill="#23483b"/>
+      <rect x="24" y="7" width="17" height="20" fill="#822720"/>
+      <rect x="7" y="27" width="17" height="24" fill="#822720"/>
+      <rect x="24" y="27" width="17" height="24" fill="#23483b"/>
+      <line x1="24" y1="7" x2="24" y2="50" stroke="#e4be6a" stroke-width="1.2"/>
+      <line x1="7" y1="27" x2="41" y2="27" stroke="#e4be6a" stroke-width="1.2"/>
+      <polygon points="24,13 27,21 35,21 29,26 31,34 24,29 17,34 19,26 13,21 21,21" fill="#f3d482" stroke="#5b3e12" stroke-width=".9"/>
+    </g>
+  </svg>`;
+
   return `
+    <div class="landing-embers" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <header class="landing-header">
       <a class="brand" href="#" aria-label="Crowns of the Frontier"><span class="crest">${uiVectorIcon('castle')}</span><span class="brand-wordmark">CROWNS<span class="brand-sub">OF THE FRONTIER</span></span></a>
       <div class="header-links">
@@ -55,6 +82,9 @@ export function landingMarkup(latestSave=null){
     </header>
     <main class="landing-main hero-layout">
       <div class="hero-column">
+        <span class="hero-banner hero-banner-left" aria-hidden="true"></span>
+        <span class="hero-banner hero-banner-right" aria-hidden="true"></span>
+        ${gothicArchSvg}
         <div class="eyebrow"><span class="short-rule"></span> REAL-TIME STRATEGY</div>
         <h1>Crowns <em>of the</em><br>Frontier<span class="title-dot">.</span></h1>
         <p class="intro">Build a kingdom and command your army.</p>
@@ -87,6 +117,31 @@ export function landingMarkup(latestSave=null){
             <button id="install" class="hero-mini hidden" data-action="install">${uiVectorIcon('castle')}<span>Install</span></button>
           </div>
         </nav>
+      </div>
+      <div class="landing-deck" aria-label="Frontier Chronicle and Commander Status">
+        <section class="landing-chronicle-card">
+          <div class="chronicle-card-thumb" aria-hidden="true"></div>
+          <div class="chronicle-card-copy">
+            <span class="chronicle-card-kicker">FRONTIER CHRONICLE · CHAPTER ${esc(featuredMission.chapter)}</span>
+            <strong>${esc(featuredMission.name)}</strong>
+            <p>${esc(featuredMission.objective)}</p>
+            <button type="button" class="chronicle-card-cta" data-action="campaign"><span>OPEN CAMPAIGN ATLAS</span>${uiIcon('chevron-right')}</button>
+          </div>
+        </section>
+        <aside class="landing-commander-seal">
+          <div class="commander-seal-emblem">${heraldicShieldSvg}</div>
+          <div class="commander-seal-body">
+            <div class="commander-seal-top">
+              <strong>${rankTitle}</strong>
+              <span>${completedCount}/${chapterCount}</span>
+            </div>
+            <div class="commander-seal-bar" aria-hidden="true"><i style="width:${progressPct}%"></i></div>
+            <div class="commander-seal-actions">
+              <button type="button" data-action="saves">${uiVectorIcon('folder-open')}<span>Kingdoms</span></button>
+              <button type="button" data-action="settings" aria-label="Open settings">${uiVectorIcon('settings')}</button>
+            </div>
+          </div>
+        </aside>
       </div>
     </main>
     <footer class="landing-footer">For a wider view, turn your phone sideways.</footer>

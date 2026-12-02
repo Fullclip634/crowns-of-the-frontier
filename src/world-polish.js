@@ -6,6 +6,7 @@ import {bowPartPose} from './archery-pose.js';
 import {siegeArmAngle,combatRenderOffset} from './combat-timing.js';
 import {actionJointRotation} from './unit-actions.js';
 import {footPartPose} from './foot-placement.js';
+import {sampleUnitSkeletalRotation} from './skeletal-skinning.js';
 
 function texture(kind){const c=document.createElement('canvas');c.width=c.height=256;const ctx=c.getContext('2d');ctx.fillStyle=kind==='stone'?'#bdb8ac':kind==='roof'?'#d9d5cf':'#a98c67';ctx.fillRect(0,0,256,256);
   if(kind==='stone'){for(let row=0;row<8;row++)for(let col=-1;col<9;col++){const x=col*40+(row%2)*20,y=row*32;ctx.fillStyle=`rgb(${165+Math.random()*35},${162+Math.random()*32},${147+Math.random()*30})`;ctx.fillRect(x+2,y+2,36,28);ctx.strokeStyle='#8b897c';ctx.lineWidth=1;ctx.strokeRect(x+2,y+2,36,28);ctx.fillStyle='#dbd5c477';ctx.fillRect(x+3,y+3,34,2);}}
@@ -109,6 +110,8 @@ function jointRotation(view,joint,e,matrix){
     const angles=view.actionAngles??={x:0,y:0,z:0};
     if(actionJointRotation(action,joint,angles))return matrix.makeRotationFromEuler((view.actionEuler??=new THREE.Euler()).set(angles.x,angles.y,angles.z));
   }
+  const skeletal=view.skeletalAngles??={x:0,y:0,z:0};
+  if(sampleUnitSkeletalRotation(view,joint,e,skeletal))return matrix.makeRotationFromEuler((view.skeletalEuler??=new THREE.Euler()).set(skeletal.x,skeletal.y,skeletal.z));
   return matrix.makeRotationX(jointAngle(view,joint,e));
 }
 const POSE_SLOT_IDS=new Map();

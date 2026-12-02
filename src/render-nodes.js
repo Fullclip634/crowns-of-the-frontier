@@ -374,11 +374,11 @@ export function unitPalette(material,u){
   const atm=u.atmosphere||fallbackAtmosphere();
   const wetness=value(atm.wetness);
   material.colorNode=materialColor.rgb.mul(team).mul(tint);
-  const steelRough=steel.select(.76,1);
-  material.roughnessNode=clamp(mix(surface.x.mul(steelRough),surface.x.mul(steelRough).mul(.60),wetness.mul(.72)),.04,1);material.metalnessNode=clamp(surface.y.add(steel.select(.12,0)),0,steel.select(.68,1));material.normalNode=null;
+  const steelRough=steel.select(.72,1);
+  material.roughnessNode=clamp(mix(surface.x.mul(steelRough),surface.x.mul(steelRough).mul(.60),wetness.mul(.72)),.04,1);material.metalnessNode=clamp(surface.y.add(steel.select(.16,0)),0,steel.select(.74,1));material.normalNode=null;
   if(u.characterNormal.value){
     const detail=character.select(float(1).sub(smoothstep(42,110,positionView.length())),0);
-    const amount=detail.mul(value(u.characterDetail)),active=amount.greaterThan(.001),strength=surface.z.greaterThan(4.5).select(.16,.38);
+    const amount=detail.mul(value(u.characterDetail)),active=amount.greaterThan(.001),strength=surface.z.greaterThan(4.5).select(.18,steel.select(.56,.48));
     const micro=Fn(()=>{const result=vec4(.5,.5,1,surface.x).toVar();If(active,()=>{result.assign(sample(u.characterNormal,coords,flat));});return result;})();
     const roughBase=mix(surface.x,micro.a,amount).mul(steelRough);
     material.roughnessNode=clamp(mix(roughBase,roughBase.mul(.60),wetness.mul(.72)),.04,1);
@@ -516,8 +516,22 @@ export function structurePalette(material,u){
 export function rigidPose(material,rig){
   rig.poseNode=texture(rig.texture);
   const pose=Fn(()=>{
-    const column=int(attribute('unitJoint','float').add(.5)).mul(4),row=int(instanceIndex);
-    return mat4(...[0,1,2,3].map(offset=>textureLoad(rig.poseNode,ivec2(column.add(offset),row))));
+    const row=int(instanceIndex);
+    const primaryCol=int(attribute('unitJoint','float').add(.5)).mul(4);
+    const secondaryCol=int(attribute('unitSkinJoint','float').add(.5)).mul(4);
+    const weight=clamp(attribute('unitSkinWeight','float'),0,1);
+    const c0=textureLoad(rig.poseNode,ivec2(primaryCol,row)).toVar();
+    const c1=textureLoad(rig.poseNode,ivec2(primaryCol.add(1),row)).toVar();
+    const c2=textureLoad(rig.poseNode,ivec2(primaryCol.add(2),row)).toVar();
+    const c3=textureLoad(rig.poseNode,ivec2(primaryCol.add(3),row)).toVar();
+    // GPU 2-bone linear-blend skinning across joint seams (0 extra draw calls)
+    If(weight.lessThan(.999),()=>{
+      c0.assign(mix(textureLoad(rig.poseNode,ivec2(secondaryCol,row)),c0,weight));
+      c1.assign(mix(textureLoad(rig.poseNode,ivec2(secondaryCol.add(1),row)),c1,weight));
+      c2.assign(mix(textureLoad(rig.poseNode,ivec2(secondaryCol.add(2),row)),c2,weight));
+      c3.assign(mix(textureLoad(rig.poseNode,ivec2(secondaryCol.add(3),row)),c3,weight));
+    });
+    return mat4(c0,c1,c2,c3);
   })();
   const transformed=Fn(()=>{
     const matrix=pose.toVar(),a=matrix.element(0).xyz,b=matrix.element(1).xyz,c=matrix.element(2).xyz;

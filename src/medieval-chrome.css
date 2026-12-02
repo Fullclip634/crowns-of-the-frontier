@@ -1,0 +1,782 @@
+/* AAA Forged Gothic Iron, Dark Weathered Oak & Illuminated Parchment Front-End Chrome
+ * + Buttery-Smooth Zero-Lag GPU UI Transitions (transform & opacity ONLY, ZERO backdrop-filter blur).
+ * Strictly scoped to front-end menus, campaign atlas, modals & loading chronicles — never alters live #hud gameplay. */
+
+:root{
+  --mc-iron-deep:#12100f;
+  --mc-iron-mid:#24201d;
+  --mc-iron-edge:rgba(218,184,112,.42);
+  --mc-oak-top:#2d2016;
+  --mc-oak-mid:#1e150e;
+  --mc-oak-deep:#130d09;
+  --mc-gold-hi:#fbe39f;
+  --mc-gold-mid:#d9a949;
+  --mc-gold-lo:#8b601b;
+  --mc-parch-hi:#efe0b8;
+  --mc-parch-mid:#dec794;
+  --mc-parch-lo:#c6a870;
+  --mc-ink:#291b0f;
+  --mc-ease:cubic-bezier(.16,1,.3,1);
+}
+
+/* ==========================================================================
+   1. WAR-CAMP HERO BACKDROP & ZERO-LAG GPU FIRELIGHT EMBERS (MAIN MENU ONLY)
+   ========================================================================== */
+#world.world-poster::after{
+  background:#0e0c0a url('./ui-art/frontier-warcamp-hero.jpg') 62% center / cover no-repeat;
+}
+
+.landing{
+  background:
+    linear-gradient(96deg,rgba(14,10,8,.92) 0%,rgba(18,13,10,.76) 25%,rgba(18,13,10,.26) 44%,rgba(14,11,9,.04) 64%,transparent 78%),
+    linear-gradient(180deg,rgba(12,9,7,.52) 0%,transparent 16%,transparent 74%,rgba(12,9,7,.76) 100%);
+}
+
+/* Pure-CSS lightweight rising embers: strictly visible ONLY while #landing is shown (0% cost in live gameplay!) */
+.landing-embers{
+  position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0;
+}
+.landing.hidden .landing-embers{display:none}
+.landing-embers i{
+  position:absolute;bottom:-12px;width:3px;height:3px;border-radius:50%;
+  background:#ffb854;
+  box-shadow:0 0 8px rgba(255,158,48,.85);
+  opacity:0;
+  will-change:transform,opacity;
+  animation:mc-ember-float 9s linear infinite;
+}
+.landing-embers i:nth-child(1){left:42%;animation-duration:8.4s;animation-delay:-1.2s}
+.landing-embers i:nth-child(2){left:54%;width:4px;height:4px;animation-duration:10.5s;animation-delay:-4.5s}
+.landing-embers i:nth-child(3){left:63%;animation-duration:7.8s;animation-delay:-2.8s}
+.landing-embers i:nth-child(4){left:71%;width:2.5px;height:2.5px;animation-duration:9.6s;animation-delay:-6.1s}
+.landing-embers i:nth-child(5){left:78%;animation-duration:11.2s;animation-delay:-3.4s}
+.landing-embers i:nth-child(6){left:84%;width:3.5px;height:3.5px;animation-duration:8.8s;animation-delay:-7.2s}
+.landing-embers i:nth-child(7){left:68%;animation-duration:10.1s;animation-delay:-0.6s}
+.landing-embers i:nth-child(8){left:90%;width:2.5px;height:2.5px;animation-duration:9.2s;animation-delay:-5.0s}
+
+@keyframes mc-ember-float{
+  0%{transform:translate3d(0,0,0) scale(.7);opacity:0}
+  15%{opacity:.82}
+  70%{opacity:.58}
+  100%{transform:translate3d(34px,-58vh,0) scale(1.15);opacity:0}
+}
+
+/* ==========================================================================
+   2. GOTHIC FORGED-IRON & AGED DARK-OAK MAIN MENU COMMAND COLUMN
+   ========================================================================== */
+.landing .landing-header,
+.landing .landing-main,
+.landing .landing-footer{position:relative;z-index:1}
+
+.landing .crest{
+  border-color:rgba(240,206,124,.72);
+  background:linear-gradient(180deg,rgba(104,76,28,.42),rgba(24,17,11,.94));
+  box-shadow:0 6px 18px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,242,198,.32);
+}
+.landing .header-links button,.landing .header-links button:nth-child(2){
+  border-color:rgba(222,184,108,.36);
+  background:linear-gradient(180deg,rgba(45,33,22,.92),rgba(23,17,12,.96));
+  box-shadow:0 4px 14px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,236,192,.14),inset 0 -1px 0 rgba(0,0,0,.62);
+  color:#efe2c4;
+}
+.landing .header-links button:hover:not(:disabled){
+  border-color:var(--mc-gold-hi);
+  background:linear-gradient(180deg,rgba(68,49,31,.96),rgba(34,24,16,.98));
+  color:#fff8e6;
+  transform:translateY(-1px);
+}
+
+.landing .landing-main.hero-layout{
+  max-width:none;
+  display:flex;
+  align-items:flex-end;
+  justify-content:space-between;
+  gap:clamp(18px,2.4vw,36px);
+}
+
+.hero-column{
+  position:relative;
+  width:clamp(348px,30vw,416px);
+  flex:0 0 auto;
+  padding:22px 20px 18px;
+  border-radius:6px;
+  border:2px solid rgba(198,162,96,.46);
+  background:
+    repeating-linear-gradient(90deg,rgba(255,220,160,.025) 0 1px,transparent 1px 28px),
+    linear-gradient(180deg,rgba(38,28,20,.96) 0%,rgba(24,18,13,.97) 52%,rgba(16,12,9,.98) 100%);
+  box-shadow:
+    0 24px 64px rgba(0,0,0,.74),
+    0 0 0 1px rgba(10,8,6,.95),
+    inset 0 0 0 2px rgba(20,15,11,.85),
+    inset 0 0 0 3px rgba(224,186,112,.18),
+    inset 0 1px 0 rgba(255,238,194,.24);
+  animation:mc-rise-in .38s var(--mc-ease) both;
+}
+
+.hero-gothic-arch{
+  display:block;
+  width:calc(100% + 28px);
+  height:36px;
+  margin:-16px -14px 4px;
+  pointer-events:none;
+}
+
+/* Royal hanging cloth pennants flanking the gothic iron frame (desktop wide only) */
+.hero-banner{
+  position:absolute;top:16px;width:16px;height:112px;pointer-events:none;
+  clip-path:polygon(0 0,100% 0,100% 82%,50% 100%,0 82%);
+  box-shadow:0 8px 16px rgba(0,0,0,.55);
+}
+.hero-banner-left{
+  left:-21px;
+  background:linear-gradient(180deg,#7c211b 0%,#521410 72%,#360d0a 100%);
+  border-top:3px solid #d4aa58;
+}
+.hero-banner-right{
+  right:-21px;
+  background:linear-gradient(180deg,#1f3c4e 0%,#152938 72%,#0d1b25 100%);
+  border-top:3px solid #d4aa58;
+}
+
+.hero-column>.eyebrow{color:#ecc878}
+.hero-column h1{
+  font-size:clamp(38px,min(4.2vw,6.4dvh),58px);
+  line-height:.94;
+  color:#fbf2da;
+  text-shadow:0 3px 16px rgba(0,0,0,.86),0 1px 0 rgba(70,46,16,.7);
+}
+.hero-column h1 em{color:#d8c7a3}
+.hero-column .intro{
+  color:#d2c3a4;
+  margin-bottom:clamp(10px,1.5dvh,15px);
+}
+
+/* Beveled Dark-Oak & Forged-Bronze Command Buttons + Burnished Gold Sheen Sweep (::after ONLY) */
+.hero-btn,.hero-continue,.hero-mini{
+  position:relative;overflow:hidden;
+  transition:border-color .16s ease,background .16s ease,box-shadow .16s ease,transform .16s var(--mc-ease),color .16s ease;
+}
+.hero-btn::after,.hero-continue::after{
+  content:'';position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(110deg,transparent 24%,rgba(255,244,206,.24) 50%,transparent 76%);
+  transform:translate3d(-120%,0,0);
+  transition:transform .52s var(--mc-ease);
+}
+.hero-btn:hover:not(:disabled)::after,.hero-continue:hover:not(:disabled)::after{
+  transform:translate3d(120%,0,0);
+}
+
+.hero-btn{
+  border:1px solid rgba(212,174,102,.34);
+  background:
+    repeating-linear-gradient(90deg,rgba(255,214,150,.02) 0 1px,transparent 1px 22px),
+    linear-gradient(180deg,#3a2a1d 0%,#281c13 55%,#1d140e 100%);
+  color:#f5ebd4;
+  box-shadow:0 6px 16px rgba(0,0,0,.46),inset 0 1px 0 rgba(255,232,182,.14),inset 0 -2px 0 rgba(0,0,0,.58);
+}
+.hero-btn:hover:not(:disabled),.hero-btn:focus-visible{
+  border-color:#f4d482;
+  background:linear-gradient(180deg,#4c3725 0%,#332418 55%,#241911 100%);
+  box-shadow:0 9px 22px rgba(0,0,0,.56),0 0 14px rgba(235,192,98,.16),inset 0 1px 0 rgba(255,242,204,.24);
+  transform:translateY(-1px);
+}
+.hero-btn:active:not(:disabled),.hero-continue:active:not(:disabled),.hero-mini:active:not(:disabled){
+  transform:translateY(1px);
+}
+.hero-btn-copy small{color:#c9b898}
+.hero-btn-icon{
+  border-color:rgba(222,186,112,.38);
+  background:linear-gradient(180deg,rgba(22,16,12,.85),rgba(13,9,7,.95));
+  color:#ecc878;
+}
+
+/* Primary Burnished-Gold Campaign Plate */
+.hero-btn.primary{
+  border:1px solid #fbe6aa;
+  background:linear-gradient(180deg,#f5dc93 0%,#d7a84b 50%,#b47f27 100%);
+  color:#1f1407;
+  box-shadow:0 10px 26px rgba(0,0,0,.54),0 0 24px rgba(240,194,92,.26),inset 0 1px 0 rgba(255,252,238,.86),inset 0 -2px 0 rgba(92,58,12,.58);
+}
+.hero-btn.primary:hover:not(:disabled),.hero-btn.primary:focus-visible{
+  border-color:#fff2c6;
+  background:linear-gradient(180deg,#fce7ab 0%,#e5ba5c 50%,#c48d30 100%);
+  color:#140c04;
+  box-shadow:0 12px 30px rgba(0,0,0,.62),0 0 30px rgba(246,208,112,.36),inset 0 1px 0 rgba(255,255,244,.92);
+}
+.hero-btn.primary .hero-btn-copy small{color:#35230b;opacity:.92;font-weight:600}
+
+.hero-continue{
+  border-color:rgba(242,206,122,.62);
+  background:linear-gradient(135deg,#5a3f1a 0%,#352414 54%,#1f160e 100%);
+  box-shadow:0 10px 24px rgba(0,0,0,.54),inset 0 1px 0 rgba(255,242,198,.26),inset 0 -2px 0 rgba(0,0,0,.58);
+}
+.hero-continue:hover:not(:disabled){
+  border-color:#ffe7a0;
+  background:linear-gradient(135deg,#6f4e21 0%,#442f1a 56%,#281c12 100%);
+  transform:translateY(-1px);
+}
+.hero-continue-copy em{color:#d7c6a5}
+
+.hero-mini{
+  border-color:rgba(212,174,102,.32);
+  background:linear-gradient(180deg,#302217 0%,#1c140e 100%);
+  color:#e8dac0;
+}
+.hero-mini:hover:not(:disabled),.hero-mini:focus-visible{
+  border-color:#f2d180;
+  background:linear-gradient(180deg,#443121 0%,#291d14 100%);
+  color:#fff8e6;
+  transform:translateY(-1px);
+}
+
+/* Staggered Menu Button Entrance */
+.hero-nav>.hero-btn:nth-child(1){animation:mc-rise-in .34s var(--mc-ease) .05s both}
+.hero-nav>.hero-btn:nth-child(2){animation:mc-rise-in .34s var(--mc-ease) .10s both}
+.hero-nav>.hero-btn:nth-child(3){animation:mc-rise-in .34s var(--mc-ease) .15s both}
+.hero-nav>.hero-btn:nth-child(4){animation:mc-rise-in .34s var(--mc-ease) .20s both}
+.hero-nav>.hero-subrow{animation:mc-rise-in .34s var(--mc-ease) .24s both}
+
+/* ==========================================================================
+   3. BOTTOM AGED-PARCHMENT CHRONICLE STRIP & HERALDIC COMMANDER SEAL (DESKTOP)
+   ========================================================================== */
+.landing-deck{
+  flex:1 1 auto;
+  display:flex;
+  align-items:flex-end;
+  justify-content:flex-end;
+  gap:14px;
+  min-width:0;
+  padding-bottom:2px;
+  animation:mc-rise-in .42s var(--mc-ease) .16s both;
+}
+
+.landing-chronicle-card{
+  display:flex;
+  align-items:stretch;
+  gap:11px;
+  max-width:448px;
+  flex:1 1 340px;
+  padding:9px 11px;
+  border-radius:5px;
+  border:2px solid #8a6b38;
+  background:
+    radial-gradient(circle at 22% 20%,rgba(255,248,224,.55),transparent 58%),
+    linear-gradient(180deg,var(--mc-parch-hi) 0%,var(--mc-parch-mid) 58%,var(--mc-parch-lo) 100%);
+  box-shadow:
+    0 18px 42px rgba(0,0,0,.64),
+    0 0 0 1px #1d140c,
+    inset 0 0 0 1px rgba(255,249,232,.52),
+    inset 0 0 22px rgba(102,70,26,.28);
+  color:var(--mc-ink);
+}
+.chronicle-card-thumb{
+  width:106px;
+  min-height:76px;
+  flex:none;
+  border-radius:3px;
+  border:1.5px solid #593f1c;
+  background:#201812 url('./ui-art/campaign-parchment-atlas.jpg') center center / cover no-repeat;
+  box-shadow:0 3px 10px rgba(0,0,0,.38),inset 0 0 12px rgba(20,12,4,.35);
+}
+.chronicle-card-copy{
+  display:flex;flex-direction:column;justify-content:center;gap:3px;min-width:0;flex:1;
+}
+.chronicle-card-kicker{
+  font-size:8.5px;font-weight:800;letter-spacing:1.4px;color:#6e4314;text-transform:uppercase;
+}
+.chronicle-card-copy strong{
+  font-family:var(--serif);font-size:20px;font-weight:700;line-height:1.05;color:#221409;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.chronicle-card-copy p{
+  margin:0 0 5px;font-size:10.5px;line-height:1.34;color:#42301d;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+.chronicle-card-cta{
+  align-self:flex-start;
+  display:inline-flex;align-items:center;gap:6px;
+  padding:5px 11px;min-height:28px;border-radius:3px;
+  border:1px solid #d4ab5c;
+  background:linear-gradient(180deg,#442f1b,#281b0f);
+  color:#f8e5b4;font-size:9.5px;font-weight:700;letter-spacing:.9px;
+  box-shadow:0 3px 10px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,236,184,.22);
+}
+.chronicle-card-cta .ui-icon{width:13px;height:13px;color:#f3cf77}
+.chronicle-card-cta:hover:not(:disabled){
+  border-color:#fbe29a;
+  background:linear-gradient(180deg,#5a3e23,#362414);
+  color:#fff8e6;
+  transform:translateY(-1px);
+}
+
+.landing-commander-seal{
+  display:flex;
+  align-items:center;
+  gap:11px;
+  width:248px;
+  flex:0 0 auto;
+  padding:10px 12px;
+  border-radius:5px;
+  border:2px solid #8a6b38;
+  background:
+    radial-gradient(circle at 20% 18%,rgba(255,248,224,.5),transparent 60%),
+    linear-gradient(180deg,#ebdab0 0%,#d7be89 60%,#c1a269 100%);
+  box-shadow:
+    0 18px 42px rgba(0,0,0,.64),
+    0 0 0 1px #1d140c,
+    inset 0 0 0 1px rgba(255,249,232,.48),
+    inset 0 0 20px rgba(96,64,22,.26);
+  color:var(--mc-ink);
+}
+.commander-seal-emblem{width:46px;height:52px;flex:none;filter:drop-shadow(0 3px 5px rgba(0,0,0,.38))}
+.commander-seal-svg{display:block;width:100%;height:100%}
+.commander-seal-body{display:flex;flex-direction:column;gap:5px;flex:1;min-width:0}
+.commander-seal-top{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
+.commander-seal-top strong{font-size:10.5px;font-weight:800;letter-spacing:.7px;color:#24160a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.commander-seal-top span{font-size:10px;font-weight:800;color:#6b4212;font-variant-numeric:tabular-nums;flex:none}
+.commander-seal-bar{
+  height:6px;border-radius:999px;overflow:hidden;
+  background:rgba(44,29,14,.28);border:1px solid rgba(74,48,18,.42);
+}
+.commander-seal-bar i{
+  display:block;height:100%;min-width:6px;
+  background:linear-gradient(90deg,#9a691e,#e5b94e,#fbe094);
+}
+.commander-seal-actions{display:flex;align-items:center;gap:6px}
+.commander-seal-actions button{
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  min-height:26px;padding:0 9px;border-radius:3px;
+  border:1px solid rgba(92,64,28,.55);
+  background:linear-gradient(180deg,#3d2b19,#24180e);
+  color:#f2dfad;font-size:9.5px;font-weight:700;
+}
+.commander-seal-actions button:first-child{flex:1}
+.commander-seal-actions button:last-child{width:28px;padding:0;flex:none}
+.commander-seal-actions button .ui-icon{width:13px;height:13px;color:#e8c470}
+.commander-seal-actions button:hover:not(:disabled){
+  border-color:#e9c774;
+  background:linear-gradient(180deg,#523922,#322113);
+  color:#fff8e6;
+}
+
+/* ==========================================================================
+   4. ILLUMINATED PARCHMENT CAMPAIGN WORLD MAP ("KING'S VALLEY" AESTHETIC)
+   ========================================================================== */
+.modal-backdrop.atlas-backdrop{
+  background:radial-gradient(circle at 50% 42%,rgba(34,24,16,.93),rgba(12,8,6,.98));
+}
+.atlas-shell{
+  border:2px solid rgba(214,176,102,.56);
+  background:linear-gradient(180deg,#251b13,#150f0b);
+  box-shadow:0 28px 86px rgba(0,0,0,.84),inset 0 1px 0 rgba(255,238,194,.20);
+  animation:mc-modal-unfurl .26s var(--mc-ease) backwards;
+}
+.atlas-topbar{
+  border-bottom:1px solid rgba(218,180,104,.34);
+  background:linear-gradient(180deg,#2d2016,#1b130d);
+}
+.atlas-crest{
+  border-color:rgba(240,206,124,.64);
+  background:radial-gradient(circle at 50% 30%,rgba(232,190,96,.28),rgba(24,17,11,.96));
+}
+.atlas-act-tab{
+  border-color:rgba(212,174,102,.26);
+  background:rgba(20,14,10,.82);
+  color:#d9cab0;
+}
+.atlas-act-tab small{color:#a9997c}
+.atlas-act-tab.active{
+  border-color:#f2ce74;
+  background:linear-gradient(180deg,#6e4e1c,#3c290d);
+  color:#fff5d6;
+}
+.atlas-progress-pill,.atlas-chip,.atlas-close{
+  border-color:rgba(214,178,104,.34);
+  background:linear-gradient(180deg,#2c2016,#1b130d);
+  color:#eadbc0;
+}
+.atlas-chip.active{
+  border-color:#f2ce74;
+  background:linear-gradient(180deg,#71501c,#3d2a0d);
+  color:#fff4ce;
+}
+
+.atlas-stage{
+  background:
+    radial-gradient(circle at 48% 48%,rgba(54,37,22,.52),rgba(17,12,8,.96));
+}
+.atlas-canvas{
+  background:#2b1e14 url('./ui-art/campaign-parchment-atlas.jpg') center center / 100% 100% no-repeat;
+  box-shadow:0 20px 52px rgba(0,0,0,.72),0 0 0 2px rgba(196,158,88,.44);
+}
+/* Hide flat procedural SVG ocean/land base so the hand-illustrated parchment painting shines underneath */
+.atlas-svg .atlas-svg-base,
+.atlas-svg .atlas-svg-vignette{display:none}
+
+/* Sepia cartographer ink dashed trails & conquered burnished-gold march lines */
+.atlas-route-casing{stroke:rgba(246,232,194,.62);stroke-width:5.6}
+.atlas-route.future{stroke:#473019;stroke-opacity:.82;stroke-dasharray:6 6;stroke-width:2.6}
+.atlas-route.conquered{stroke:#b87818;stroke-opacity:.96;stroke-width:3.4}
+.atlas-route.active{stroke:#ffdf7a;stroke-width:3.8;stroke-dasharray:8 6}
+
+.atlas-landmark{
+  fill:#2c1d0f;
+  fill-opacity:.88;
+  stroke:rgba(244,230,194,.82);
+  stroke-width:3.6px;
+}
+.atlas-landmark.sea{
+  fill:#19353c;
+  fill-opacity:.78;
+  stroke:rgba(182,208,210,.52);
+  stroke-width:2.6px;
+}
+
+/* Unfurled Illuminated Parchment Act Title Scroll Ribbon (top-left of map) */
+.atlas-title-ribbon{
+  position:absolute;top:12px;left:22px;z-index:4;pointer-events:none;
+  display:inline-flex;align-items:center;
+  padding:5px 22px 6px;
+  border:1.5px solid #6b4b21;
+  background:linear-gradient(180deg,#f2e3be 0%,#dfca97 58%,#c9ac72 100%);
+  box-shadow:0 6px 18px rgba(0,0,0,.46),inset 0 1px 0 rgba(255,250,235,.72),inset 0 -2px 4px rgba(96,62,20,.26);
+  border-radius:2px;
+}
+.atlas-title-ribbon::before,.atlas-title-ribbon::after{
+  content:'';position:absolute;top:5px;width:12px;height:calc(100% - 4px);z-index:-1;
+  background:linear-gradient(180deg,#c5a66c,#96743d);
+  border:1px solid #5b3f1a;
+}
+.atlas-title-ribbon::before{left:-10px;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,35% 50%)}
+.atlas-title-ribbon::after{right:-10px;clip-path:polygon(0 0,100% 0,65% 50%,100% 100%,0 100%)}
+.atlas-title-ribbon span{
+  font-family:var(--serif);
+  font-size:clamp(12px,1.35vw,16px);
+  font-weight:700;
+  letter-spacing:1.8px;
+  text-transform:uppercase;
+  color:#2b1b0c;
+  text-shadow:0 1px 0 rgba(255,248,224,.65);
+}
+
+/* Sculpted Medieval Heater Shield Pins: Emerald Completed, Glowing Gold Current, Forged Iron Locked */
+.atlas-node{
+  filter:drop-shadow(0 4px 6px rgba(0,0,0,.52));
+}
+.atlas-seal{
+  position:relative;z-index:2;
+  width:38px;height:42px;
+  border-radius:4px 4px 48% 48%;
+  clip-path:polygon(6% 0%,94% 0%,100% 14%,95% 65%,50% 100%,5% 65%,0% 14%);
+  border:2px solid #e6c16c;
+  background:linear-gradient(180deg,#3d4740,#1c221f);
+  box-shadow:inset 0 2px 3px rgba(255,248,214,.38),inset 0 -4px 8px rgba(0,0,0,.55);
+}
+.atlas-seal .ui-icon{width:19px;height:19px;stroke-width:2.35;filter:drop-shadow(0 1px 2px rgba(0,0,0,.65))}
+
+/* Completed Chapter: Emerald-Green Heraldic Shield + Gold Checkmark */
+.atlas-node.status-completed .atlas-seal{
+  border-color:#f6d983;
+  background:linear-gradient(180deg,#3f8f4e 0%,#266634 55%,#184423 100%);
+  color:#ffe99c;
+}
+
+/* Current Frontier Mission: Radiant Sunlit Gold Shield + Crossed Swords + Sunburst Halo Pulse */
+.atlas-node.status-current{
+  z-index:5;
+}
+.atlas-node.status-current::after{
+  content:'';position:absolute;top:-11px;left:50%;width:68px;height:68px;margin-left:-34px;z-index:1;
+  border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,rgba(255,232,142,.72) 0%,rgba(244,190,68,.36) 44%,rgba(244,190,68,0) 72%);
+  animation:mc-shield-pulse 2.6s ease-in-out infinite;
+}
+.atlas-node.status-current .atlas-seal{
+  width:42px;height:46px;
+  border-color:#fff2bd;
+  background:linear-gradient(180deg,#ffe184 0%,#d79628 52%,#7a490c 100%);
+  color:#fffaf0;
+}
+.atlas-node.status-current .atlas-seal .ui-icon{width:21px;height:21px;stroke-width:2.4}
+
+@keyframes mc-shield-pulse{
+  0%,100%{transform:scale(.94);opacity:.72}
+  50%{transform:scale(1.12);opacity:1}
+}
+
+/* Locked Chapter: Heavy Forged Dark-Iron Shield + Silver Padlock */
+.atlas-node.status-locked .atlas-seal{
+  border-color:#8a9096;
+  background:linear-gradient(180deg,#4d5258 0%,#2d3136 56%,#191b1f 100%);
+  color:#d2d8de;
+}
+
+.atlas-node.selected .atlas-seal{
+  border-color:#fff6cc;
+  box-shadow:0 0 0 2px #fff2ba,inset 0 2px 4px rgba(255,250,224,.55);
+}
+
+/* Warm Illuminated Parchment Chapter Labels + Unfurled Gold "CURRENT MISSION" Ribbon */
+.atlas-pin-label{
+  border:1px solid #6b4b22;
+  background:linear-gradient(180deg,rgba(244,231,196,.96),rgba(224,202,154,.96));
+  color:#26180c;
+  box-shadow:0 3px 10px rgba(0,0,0,.44),inset 0 1px 0 rgba(255,250,234,.75);
+}
+.atlas-pin-label b{color:#78440e;font-weight:800}
+.atlas-pin-label em{color:#26180c;font-weight:700}
+.atlas-node.status-locked .atlas-pin-label{
+  border-color:rgba(92,76,56,.78);
+  background:linear-gradient(180deg,rgba(232,218,184,.90),rgba(206,188,148,.90));
+  color:#3c2e20;
+}
+.atlas-node.selected .atlas-pin-label,
+.atlas-node.status-current .atlas-pin-label{
+  border-color:#8a5612;
+  background:linear-gradient(180deg,#fae19a,#dca23e);
+  color:#1f1204;
+}
+.atlas-node.selected .atlas-pin-label b,
+.atlas-node.status-current .atlas-pin-label b,
+.atlas-node.selected .atlas-pin-label em,
+.atlas-node.status-current .atlas-pin-label em{color:#1f1204}
+
+.atlas-current-ribbon{
+  margin-top:-2px;
+  padding:2px 8px;
+  border-radius:2px;
+  border:1px solid #d6a44b;
+  background:linear-gradient(180deg,#462c12,#291808);
+  color:#fde29a;
+  font-size:8px;
+  font-weight:800;
+  letter-spacing:1.1px;
+  text-transform:uppercase;
+  white-space:nowrap;
+  box-shadow:0 3px 8px rgba(0,0,0,.55);
+}
+
+.atlas-legend{color:#cfc0a3}
+.leg-dot.completed{background:#2d763d}
+.leg-dot.current{background:#e2a838}
+.leg-dot.locked{background:#3a3f46}
+
+/* Dark Oak & Warm Bronze Campaign Briefing Drawer */
+.atlas-briefing{
+  border-left:1px solid rgba(214,176,102,.34);
+  background:linear-gradient(180deg,#231912,#16100b);
+}
+.brief-badge{
+  border-color:rgba(212,174,102,.32);
+  background:rgba(18,12,8,.78);
+  color:#e4d5b6;
+}
+.brief-quote{
+  border-color:rgba(218,180,104,.34);
+  background:linear-gradient(180deg,rgba(48,35,23,.82),rgba(26,18,12,.92));
+}
+.brief-objectives li{
+  border-color:rgba(212,174,102,.22);
+  background:rgba(19,13,9,.68);
+}
+.brief-relic-box{
+  border-color:rgba(212,174,102,.30);
+  background:rgba(28,20,13,.84);
+}
+.brief-actions{
+  background:linear-gradient(180deg,rgba(24,17,12,.94),rgba(18,13,9,.98));
+  border-top:1px solid rgba(212,174,102,.24);
+}
+.brief-setup select{padding-left:9px;padding-right:24px;font-size:11.5px}
+
+/* ==========================================================================
+   5. UNIFIED IRON, OAK & GOLD ACROSS ALL FRONT-END MODALS & CHRONICLE LOADER
+   ========================================================================== */
+.modal-backdrop{
+  background:rgba(11,8,6,.84);
+  animation:mc-backdrop-fade .20s ease-out backwards;
+}
+#modal-root .modal{
+  border:2px solid rgba(210,172,98,.48);
+  background:
+    repeating-linear-gradient(90deg,rgba(255,220,160,.018) 0 1px,transparent 1px 28px),
+    linear-gradient(180deg,#261c14 0%,#1a130d 55%,#140e0a 100%);
+  box-shadow:
+    0 28px 92px rgba(0,0,0,.84),
+    inset 0 0 0 1px rgba(255,238,194,.14),
+    inset 0 1px 0 rgba(255,244,208,.22);
+  animation:mc-modal-unfurl .24s var(--mc-ease) backwards;
+}
+#modal-root .modal h2{color:#fbf1d8}
+#modal-root .modal .modal-intro{color:#cabaa0}
+#modal-root .modal .field-label{color:#dfc280}
+#modal-root .modal select,
+#modal-root .atlas-shell select,
+#modal-root .modal input:not([type=checkbox]):not([type=range]):not([type=hidden]):not([data-keybind]){
+  background-color:#1c140e;
+  border-color:rgba(212,174,102,.36);
+  color:#f3e7ce;
+}
+#modal-root .modal select option,
+#modal-root .atlas-shell select option{background:#1c140e;color:#f3e7ce}
+#modal-root .modal .primary,
+#modal-root .atlas-shell .primary{
+  border:1px solid #fae4a6;
+  background:linear-gradient(180deg,#f3d98e 0%,#d4a447 52%,#b27d25 100%);
+  color:#1f1407;
+  box-shadow:0 8px 22px rgba(0,0,0,.46),inset 0 1px 0 rgba(255,252,238,.78);
+}
+#modal-root .modal .primary:hover:not(:disabled),
+#modal-root .atlas-shell .primary:hover:not(:disabled){
+  border-color:#fff2c6;
+  background:linear-gradient(180deg,#fae6a8 0%,#e2b657 52%,#c28c2f 100%);
+  color:#140c04;
+}
+#modal-root .modal .secondary,
+#modal-root .atlas-shell .secondary{
+  border:1px solid rgba(212,174,102,.34);
+  background:linear-gradient(180deg,#37271a,#221810);
+  color:#efe2c6;
+}
+#modal-root .modal .secondary:hover:not(:disabled),
+#modal-root .atlas-shell .secondary:hover:not(:disabled){
+  border-color:#ecc978;
+  background:linear-gradient(180deg,#4a3523,#2f2116);
+  color:#fff8e6;
+}
+#modal-root .modal .hub-mode-card,
+#modal-root .modal .civ-card,
+#modal-root .modal .biome-card,
+#modal-root .modal .save-slot-card,
+#modal-root .modal .settings-tab,
+#modal-root .modal .battle-slot,
+#modal-root .modal .lobby-card,
+#modal-root .modal .analytics-card,
+#modal-root .modal .mission-brief{
+  border-color:rgba(212,174,102,.28);
+  background:linear-gradient(180deg,rgba(42,30,20,.88),rgba(23,16,11,.94));
+}
+#modal-root .modal .hub-mode-card.active,
+#modal-root .modal .civ-card.active,
+#modal-root .modal .biome-card.active,
+#modal-root .modal .settings-tab.active{
+  border-color:#f3d27d;
+  background:linear-gradient(180deg,rgba(98,70,26,.94),rgba(48,34,13,.98));
+  color:#fff5d6;
+}
+#modal-root .custom-dialog .custom-launch{
+  background:#17100b;
+  border-top:1px solid rgba(212,174,102,.24);
+}
+
+/* Pre-Mission Chronicle Loading Overlay */
+.chronicle-overlay{
+  background:#0d0907;
+  animation:mc-backdrop-fade .22s ease-out backwards;
+}
+.chronicle-backdrop-art{
+  background:
+    radial-gradient(ellipse at 68% 36%,rgba(28,19,12,.38),rgba(11,8,6,.94) 76%),
+    url('./ui-art/frontier-warcamp-hero.jpg') center center / cover no-repeat;
+}
+.chronicle-frame{
+  border:2px solid rgba(218,180,104,.56);
+  background:linear-gradient(180deg,#261c14,#140f0a);
+  animation:mc-modal-unfurl .28s var(--mc-ease) backwards;
+}
+.chronicle-header{
+  background:linear-gradient(180deg,#332418,#1d140d);
+  border-bottom-color:rgba(218,180,104,.34);
+}
+.chronicle-scroll{
+  border-color:rgba(218,180,104,.44);
+  background:linear-gradient(180deg,rgba(56,42,26,.90),rgba(30,22,14,.95));
+}
+.chronicle-footer{
+  background:#150f0b;
+  border-top-color:rgba(218,180,104,.32);
+}
+
+/* Dismissible Campaign Commander Dialogue Banner (one-shot GPU entrance, zero ongoing animation) */
+.commander-banner{
+  border-color:rgba(226,190,112,.52);
+  background:linear-gradient(180deg,rgba(40,29,19,.96),rgba(22,16,11,.98));
+  animation:mc-rise-in .24s var(--mc-ease) both;
+}
+
+/* ==========================================================================
+   6. SHARED GPU-COMPOSITED KEYFRAMES (transform & opacity ONLY)
+   ========================================================================== */
+@keyframes mc-rise-in{
+  from{opacity:0;transform:translate3d(0,12px,0)}
+  to{opacity:1;transform:translate3d(0,0,0)}
+}
+@keyframes mc-backdrop-fade{
+  from{opacity:0}
+  to{opacity:1}
+}
+@keyframes mc-modal-unfurl{
+  from{opacity:0;transform:translate3d(0,12px,0)}
+  to{opacity:1;transform:none}
+}
+
+/* ==========================================================================
+   7. RESPONSIVE COMPACT / TABLET / PHONE SAFEGUARDS (ZERO OVERFLOW)
+   ========================================================================== */
+@media(max-width:1180px){
+  .landing-commander-seal{width:222px}
+  .chronicle-card-thumb{width:96px}
+}
+@media(max-width:1040px),(max-height:610px){
+  .landing-deck,.hero-banner,.hero-gothic-arch{display:none}
+  .landing .landing-main.hero-layout{
+    max-width:clamp(352px,42vw,448px);
+    display:block;
+  }
+  .hero-column{
+    width:100%;
+    padding:16px 16px 14px;
+  }
+}
+@media(max-height:540px) and (min-width:460px){
+  .landing .landing-main.hero-layout{
+    width:clamp(248px,40vw,336px);
+    max-width:min(45vw,calc(100vw - 24px - var(--safe-left,0px) - var(--safe-right,0px)));
+  }
+}
+@media(max-width:640px),(max-height:540px){
+  .hero-column{
+    padding:0;
+    border:0;
+    background:none;
+    box-shadow:none;
+  }
+  .atlas-title-ribbon{top:6px;left:8px;padding:3px 10px 4px}
+  .atlas-title-ribbon span{font-size:10px;letter-spacing:1.1px}
+  .atlas-seal{width:30px;height:34px}
+  .atlas-node.status-current .atlas-seal{width:34px;height:38px}
+  .atlas-current-ribbon{display:none}
+}
+
+/* ==========================================================================
+   8. REDUCED MOTION ACCESSIBILITY
+   ========================================================================== */
+@media(prefers-reduced-motion:reduce){
+  .landing-embers,.landing-embers i{display:none!important;animation:none!important}
+  .hero-column,.hero-nav>*,.landing-deck,.modal-backdrop,#modal-root .modal,.atlas-shell,.chronicle-overlay,.chronicle-frame,.commander-banner,.atlas-node.status-current::after{animation:none!important}
+  .hero-btn::after,.hero-continue::after{display:none!important}
+}
+html.reduced-motion .landing-embers,
+html.reduced-motion .landing-embers i{display:none!important;animation:none!important}
+html.reduced-motion .hero-column,
+html.reduced-motion .hero-nav>*,
+html.reduced-motion .landing-deck,
+html.reduced-motion .modal-backdrop,
+html.reduced-motion #modal-root .modal,
+html.reduced-motion .atlas-shell,
+html.reduced-motion .chronicle-overlay,
+html.reduced-motion .chronicle-frame,
+html.reduced-motion .commander-banner,
+html.reduced-motion .atlas-node.status-current::after{animation:none!important}
+html.reduced-motion .hero-btn::after,
+html.reduced-motion .hero-continue::after{display:none!important}

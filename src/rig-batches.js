@@ -3,16 +3,28 @@ import {nodeRuntime} from './render-runtime.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {animatePart} from './world-polish.js';
 import {interleaveStaticVertices,ensureModelIndices} from './vertex-layout.js';
+import {computeSeamSkinWeights} from './skeletal-skinning.js';
 
 const rigShader=`attribute float unitJoint;
+attribute float unitSkinJoint;
+attribute float unitSkinWeight;
 uniform highp sampler2D frontierRigPoses;
-mat4 frontierRigMatrix() {
-  int column = int(unitJoint + 0.5) * 4;
+mat4 frontierJointMatrix(int jointIdx) {
+  int column = jointIdx * 4;
   int row = gl_InstanceID;
   return mat4(texelFetch(frontierRigPoses, ivec2(column, row), 0),
               texelFetch(frontierRigPoses, ivec2(column + 1, row), 0),
               texelFetch(frontierRigPoses, ivec2(column + 2, row), 0),
               texelFetch(frontierRigPoses, ivec2(column + 3, row), 0));
+}
+mat4 frontierRigMatrix() {
+  int primaryIdx = int(unitJoint + 0.5);
+  mat4 m0 = frontierJointMatrix(primaryIdx);
+  if (unitSkinWeight >= 0.999) return m0;
+  int secondaryIdx = int(unitSkinJoint + 0.5);
+  if (secondaryIdx == primaryIdx) return m0;
+  mat4 m1 = frontierJointMatrix(secondaryIdx);
+  return m0 * unitSkinWeight + m1 * (1.0 - unitSkinWeight);
 }`;
 
 export function applyRigShader(shader,uniform){
@@ -41,15 +53,34 @@ function allocate(rig,rows){
 // Pose textures grow with visible instances instead of allocating the population
 // ceiling. The same stored matrices drive shading, shadow depth and CPU picking.
 export function createRigidUnitPart(view,model,batch,renderIds=null){
-  const geometries=[],joints=[];let draw=0,sourceMaterial;
+  const parts=[],geometries=[],joints=[];let draw=0,sourceMaterial;
   model.traverse(part=>{
     if(!part.isMesh||part.material.transparent)return;
     sourceMaterial??=part.material;if(part.material!==sourceMaterial)throw new Error('Rigid unit surfaces require the shared palette.');
-    const geometry=part.geometry.clone().applyMatrix4(part.matrixWorld);ensureModelIndices(geometry);
-    const count=geometry.attributes.position.count;geometry.setAttribute('unitJoint',new THREE.Float32BufferAttribute(new Float32Array(count).fill(joints.length),1));
-    const drawCount=geometry.index.count;joints.push({start:draw,count:drawCount,userData:{motion:part.userData.motion}});draw+=drawCount;geometries.push(geometry);
+    parts.push(part);
   });
-  if(!joints.length)return null;
+  if(!parts.length)return null;
+  // Resolve parent joint indices for GPU dual-bone linear-blend skinning across seams
+  const motionIndex=new Map();
+  let rootJointIndex=0;
+  parts.forEach((part,idx)=>{
+    const m=part.userData.motion;
+    if(!m)rootJointIndex=idx;
+    else motionIndex.set(JSON.stringify(m),idx);
+  });
+  parts.forEach((part,idx)=>{
+    const geometry=part.geometry.clone().applyMatrix4(part.matrixWorld);ensureModelIndices(geometry);
+    const count=geometry.attributes.position.count;
+    const motion=part.userData.motion;
+    const parentIdx=motion
+      ? (motion.parent&&motionIndex.has(JSON.stringify(motion.parent))?motionIndex.get(JSON.stringify(motion.parent)):rootJointIndex)
+      : idx;
+    const {skinJoint,skinWeight}=computeSeamSkinWeights(geometry,motion,idx,parentIdx);
+    geometry.setAttribute('unitJoint',new THREE.Float32BufferAttribute(new Float32Array(count).fill(idx),1));
+    geometry.setAttribute('unitSkinJoint',new THREE.Float32BufferAttribute(skinJoint,1));
+    geometry.setAttribute('unitSkinWeight',new THREE.Float32BufferAttribute(skinWeight,1));
+    const drawCount=geometry.index.count;joints.push({start:draw,count:drawCount,parent:parentIdx,userData:{motion}});draw+=drawCount;geometries.push(geometry);
+  });
   const geometry=mergeGeometries(geometries);for(const part of geometries)part.dispose();if(!geometry)throw new Error('Rigid unit geometry could not merge.');
   geometry.computeBoundingBox();geometry.computeBoundingSphere();geometry.setAttribute('instanceOwner',new THREE.InstancedBufferAttribute(new Float32Array(batch.capacity),1).setUsage(THREE.DynamicDrawUsage));
   if(view.renderer?.isWebGPURenderer)interleaveStaticVertices(geometry);
@@ -58,9 +89,9 @@ export function createRigidUnitPart(view,model,batch,renderIds=null){
   view.renderer?.domElement?.addEventListener('webglcontextrestored',rig.restore);
   const material=sourceMaterial.clone(),paletteShader=sourceMaterial.onBeforeCompile;material.defines={...sourceMaterial.defines};if(!material.isNodeMaterial)material.onBeforeCompile=(shader,renderer)=>{
     paletteShader.call(sourceMaterial,shader,renderer);applyRigShader(shader,rig.uniform);
-  };if(!material.isNodeMaterial)material.customProgramCacheKey=()=>sourceMaterial.customProgramCacheKey()+':rig-v2';
+  };if(!material.isNodeMaterial)material.customProgramCacheKey=()=>sourceMaterial.customProgramCacheKey()+':rig-v3';
   if(material.isNodeMaterial)nodeRuntime().rigidPose(material,rig);
-  const depth=material.isNodeMaterial?null:new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});if(depth){depth.onBeforeCompile=shader=>applyRigShader(shader,rig.uniform);depth.customProgramCacheKey=()=> 'frontier-rig-depth-v1';}
+  const depth=material.isNodeMaterial?null:new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});if(depth){depth.onBeforeCompile=shader=>applyRigShader(shader,rig.uniform);depth.customProgramCacheKey=()=> 'frontier-rig-depth-v2';}
   const mesh=new THREE.InstancedMesh(geometry,material,batch.capacity);mesh.count=0;mesh.frustumCulled=false;mesh.castShadow=mesh.receiveShadow=true;mesh.customDepthMaterial=depth;
   mesh.userData.rigidRig=rig;mesh.userData.unitIds=renderIds||batch.renderIds;mesh.raycast=(raycaster,intersects)=>raycastRigidPart(mesh,raycaster,intersects);return mesh;
 }

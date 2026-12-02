@@ -78,14 +78,15 @@ function paletteMaterial(view){
       shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
         roughnessFactor = vUnitSurface.x;
         if(unitCharacter && unitDetail > 0.001) roughnessFactor = mix(roughnessFactor, texture2D(frontierUnitcharacterNormal, unitCharacterUv).a, unitDetail);
-        if(vUnitSurface.z > 3.5 && vUnitSurface.z < 4.5) roughnessFactor *= 0.76;
+        if(vUnitSurface.z > 3.5 && vUnitSurface.z < 4.5) roughnessFactor *= 0.72;
         roughnessFactor = clamp(mix(roughnessFactor, roughnessFactor * 0.60, frontierUnitAtmwetness * 0.72), 0.04, 1.0);`);
-      shader.fragmentShader=shader.fragmentShader.replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor = clamp(min(vUnitSurface.y + (vUnitSurface.z > 3.5 && vUnitSurface.z < 4.5 ? 0.12 : 0.0), 0.68), 0.0, 1.0);');
+      shader.fragmentShader=shader.fragmentShader.replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor = clamp(min(vUnitSurface.y + (vUnitSurface.z > 3.5 && vUnitSurface.z < 4.5 ? 0.16 : 0.0), 0.74), 0.0, 1.0);');
       shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`
         #ifdef USE_NORMALMAP_TANGENTSPACE
         if(unitCharacter && unitDetail > 0.001) {
           vec3 unitNormal = texture2D(frontierUnitcharacterNormal, unitCharacterUv).xyz * 2.0 - 1.0;
-          unitNormal.xy *= (vUnitSurface.z > 4.5 ? 0.16 : 0.38) * unitDetail;
+          float reliefScale = vUnitSurface.z > 4.5 ? 0.18 : (vUnitSurface.z > 3.5 ? 0.56 : 0.48);
+          unitNormal.xy *= reliefScale * unitDetail;
           normal = normalize(tbn * unitNormal);
         }
         #endif`);
@@ -108,7 +109,7 @@ function paletteMaterial(view){
         #include <opaque_fragment>`);
     };
     // A shared UV channel is needed for the optional wood sampling above.
-    if(!material.isNodeMaterial){material.defines={USE_UV:''};material.customProgramCacheKey=()=> 'frontier-unit-palette-v8';}
+    if(!material.isNodeMaterial){material.defines={USE_UV:''};material.customProgramCacheKey=()=> 'frontier-unit-palette-v9';}
     view.materials.unitPalette=material;
   }
   const uniforms=view.materials.unitPalette.frontierUniforms;uniforms.wood.value=view.materials.wood.map||null;
