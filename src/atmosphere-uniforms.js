@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {nodeRuntime} from './render-runtime.js';
 
 let sharedCloudMap=null;
 
@@ -143,7 +144,10 @@ export function applyAnalyticIblToMaterial(material,uniforms){
   if(!material||!uniforms||material.frontierAnalyticIblApplied)return material;
   material.frontierAnalyticIblApplied=true;
   material.frontierAtmosphereUniforms=uniforms;
-  if(material.isNodeMaterial)return material;
+  if(material.isNodeMaterial){
+    nodeRuntime()?.applyAnalyticIbl?.(material,uniforms);
+    return material;
+  }
   const previous=material.onBeforeCompile,prevKey=material.customProgramCacheKey;
   material.onBeforeCompile=function(shader,renderer){
     previous?.call(this,shader,renderer);

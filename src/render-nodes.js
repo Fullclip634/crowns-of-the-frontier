@@ -84,7 +84,7 @@ export function grassWind(material,u){
   material.needsUpdate=true;
 }
 
-function analyticIblOutput(metalness,roughness,atm,nightNode=null){
+function analyticIblOutput(metalness,roughness,atm,nightNode=null,baseOutput=output){
   // Use the same textured and vertex-tinted albedo as the direct lighting.
   const albedo=diffuseColor.rgb;
   const sunDir=normalize(value(atm.sunDir,'vec3'));
@@ -96,7 +96,7 @@ function analyticIblOutput(metalness,roughness,atm,nightNode=null){
   const nightAmount=nightNode||value(atm.night);
   const wetness=value(atm.wetness);
   return Fn(()=>{
-    const color=output.rgb.toVar();
+    const color=baseOutput.rgb.toVar();
     const nDotV=clamp(dot(normalView,positionViewDirection),0,1);
     const fresnel=pow(float(1).sub(nDotV),4);
     const worldNormal=normalize(normalView.transformDirection(cameraWorldMatrix));
@@ -121,8 +121,21 @@ function analyticIblOutput(metalness,roughness,atm,nightNode=null){
     const metalFresnel=float(.28).add(fresnel.mul(.72));
     const metalSpec=metalTint.mul(envSpec.mul(.88).add(sunSpec.mul(.72))).mul(metalFresnel).mul(float(.22).add(gloss.mul(.78))).mul(metalMask).mul(iblIntensity).mul(lightFloor).mul(float(1).sub(nightAmount.mul(.42)));
     color.addAssign(diffuseBounce.add(dielecSpec).add(metalSpec));
-    return vec4(color,output.a);
+    return vec4(color,baseOutput.a);
   })();
+}
+
+export function applyAnalyticIbl(material,u){
+  if(!material?.isNodeMaterial)return material;
+  const atm=u||fallbackAtmosphere();
+  const wetness=value(atm.wetness);
+  const baseRough=material.roughnessNode||materialRoughness;
+  const wetRough=clamp(mix(baseRough,baseRough.mul(.54),wetness.mul(.78)),.06,1);
+  material.roughnessNode=wetRough;
+  const metalNode=material.metalnessNode||reference('metalness','float',material);
+  material.outputNode=analyticIblOutput(metalNode,wetRough,atm,null,material.outputNode||output);
+  material.needsUpdate=true;
+  return material;
 }
 
 function cloudLightNode(worldXZ,atm,strengthScale=1){
@@ -464,7 +477,7 @@ export function structurePalette(material,u){
   material.metalnessNode=clamp(surface.y,0,1);
   material.aoNode=mix(1,arm.r,mode.greaterThan(3.5).select(.82,.72)).mul(structureOcclusion);
   const normalScale=mode.greaterThan(3.5).select(.62,mode.greaterThan(2.5).select(.30,mode.greaterThan(1.5).select(.54,.38)));
-  material.normalNode=active.select(normalMap(normSample,vec2(normalScale)),normalViewGeometry);
+  material.normalNode=normalMap(normSample,vec2(active.select(normalScale,0)));
   const night=value(u.night);
   material.emissiveNode=varying(attribute('structureEmission','vec3')).mul(night.mul(1.65).add(1)).add(vec3(1.18,.56,.16).mul(max(nightGlowAttr,0)).mul(night));
   material.outputNode=analyticIblOutput(material.metalnessNode,material.roughnessNode,atm,night);

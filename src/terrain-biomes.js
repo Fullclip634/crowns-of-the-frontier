@@ -54,6 +54,8 @@ export const EPIC_FRONTIER_MAPS=Object.freeze(['waterfallgorge','frostfallsiege'
 // Distinct elevation profiles. `cliffs` drives smooth mesas/terraces in the
 // shared relief function; `strength` scales the rolling shoulders.
 export const BIOME_PROFILES=Object.freeze({
+  [LIMESTONE_VALE]:Object.freeze({strength:2.55,cliffs:1.25,wood:1,gold:1,stone:1,food:1}),
+  [LEGACY_VALE]:Object.freeze({strength:2.55,cliffs:1.25,wood:1,gold:1,stone:1,food:1}),
   highlands:Object.freeze({strength:3.15,cliffs:0,wood:1,gold:1,stone:1,food:1}),
   valley:Object.freeze({strength:2.25,cliffs:0,wood:1,gold:1,stone:1,food:1}),
   rivers:Object.freeze({strength:2.1,cliffs:0,wood:1,gold:1,stone:1,food:1}),
@@ -86,6 +88,8 @@ export const BIOME_PROFILES=Object.freeze({
 });
 
 export const TREE_PALETTES=Object.freeze({
+  [LIMESTONE_VALE]:Object.freeze({leaf:0x53743b,leafDark:0x32502c,trunk:0x66553e,snow:0xe3e9e5,minimap:'#2b522f'}),
+  [LEGACY_VALE]:Object.freeze({leaf:0x53743b,leafDark:0x32502c,trunk:0x66553e,snow:0xe3e9e5,minimap:'#2b522f'}),
   highlands:Object.freeze({leaf:0x4f6d3b,leafDark:0x2f4b2d,trunk:0x63513b,snow:0xe3e9e5,minimap:'#254b30'}),
   valley:Object.freeze({leaf:0x4d6e3c,leafDark:0x2d4a2d,trunk:0x62503a,snow:0xe3e9e5,minimap:'#254b30'}),
   rivers:Object.freeze({leaf:0x4c6e3e,leafDark:0x2c4b2f,trunk:0x61513b,snow:0xe3e9e5,minimap:'#244c31'}),

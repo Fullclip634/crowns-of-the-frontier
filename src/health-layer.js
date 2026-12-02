@@ -22,7 +22,7 @@ function visitHealthEntities(sim, view, visitor){
   }
 }
 
-const FORTIFIED_BUILDINGS=new Set(['keep','tower','wall','gate','towncenter']);
+const FORTIFIED_BUILDINGS=new Set(['keep','tower','bombard','wall','gate','towncenter']);
 
 export function entityArmorTier(sim,e){
   if(!e)return 0;
@@ -34,8 +34,8 @@ export function entityArmorTier(sim,e){
     return 0;
   }
   if(e.kind==='building'&&e.progress>=1&&FORTIFIED_BUILDINGS.has(e.type)){
-    if(e.type==='keep')return 3;
-    if((e.type==='wall'||e.type==='gate')&&sim?.players?.[e.owner]?.tech?.fortification)return 3;
+    if(e.type==='keep'||e.type==='bombard')return 3;
+    if((e.type==='wall'||e.type==='gate')&&sim?.players?.[e.owner]?.tech?.fortifiedWall)return 3;
     return 2;
   }
   return 0;

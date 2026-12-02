@@ -414,7 +414,8 @@ export function installCommanderAI(Simulation){
       replaceTownCentre(this,owner,state);this.assignEconomy(owner);return;
     }
     state.home??={x:capital.x,z:capital.z};
-    const tc=capital,visible=rememberVisibleEnemies(this,state,owner);state.decision++;const nextAttack=this.options.mode==='custom'?state.nextAttack:this.nextAttack;
+    const multiKingdom=this.options.mode==='custom'||this.players.length>2;
+    const tc=capital,visible=rememberVisibleEnemies(this,state,owner);state.decision++;const nextAttack=multiKingdom?state.nextAttack:this.nextAttack;
     if(this.owned(owner,'building','market').some(site=>site.progress>=1)){
       if(player.resources.wood<320&&player.resources.gold>=130)this.trade('wood',true,owner);
       else if(player.resources.wood<320&&player.resources.gold<130&&player.resources.food>=900)this.trade('food',false,owner);
@@ -465,7 +466,7 @@ export function installCommanderAI(Simulation){
       const unitCost=this.cost(UNITS[type].cost,owner,'unit',type);
       if(Object.entries(unitCost).every(([r,cost])=>player.resources[r]-cost>=(reserve[r]||0))&&this.train(b.id,type))plan.queued[type]=(plan.queued[type]||0)+1;
     }
-    if(!state.budget.savingAge)for(const tech of ['shieldDrill','caravanLedger','raidingParties','siegecraft','imperialGunpowder','conscription','arrowslits','fireArrows','boilingOil','wheelbarrow','sanctuary','economy','attack','armor','ranged','husbandry','fortification','fortifiedWall']){
+    if(!state.budget.savingAge)for(const tech of ['shieldDrill','caravanLedger','raidingParties','siegecraft','imperialGunpowder','conscription','arrowslits','fireArrows','boilingOil','wheelbarrow','sanctuary','economy','attack','armor','ranged','husbandry','fortification','fortifiedWall','seamanship']){
       if(!availableTo(TECHS[tech],player.faction))continue;
       // A tech that cannot be researched yet must not consume the single
       // research slot for this tick and starve the affordable upgrades.
@@ -475,12 +476,13 @@ export function installCommanderAI(Simulation){
       if(tech==='fortifiedWall'&&!buildings.some(b=>b.type==='wall'||b.type==='gate'))continue;
       const site=buildings.find(b=>b.progress>=1&&!b.queue.length&&TECHS[tech].at.includes(b.type));if(site&&this.canAfford(Object.fromEntries(Object.entries(TECHS[tech].cost).map(([r,c])=>[r,c*(player.tech[tech]+1)])),owner)){this.research(site.id,tech);break;}
     }
-    const multiKingdom=this.options.mode==='custom'||this.players.length>2;
+    const scoutScale=this.simulationRules===0||this.worldSize<=160?1:this.worldSize/160;
+    const clampScout=(x,z)=>[Math.max(-this.halfWorld+10,Math.min(this.halfWorld-10,x)),Math.max(-this.halfWorld+10,Math.min(this.halfWorld-10,z))];
     const scout=this.owned(owner,'unit','scout')[0],waypoints=multiKingdom?this.spawnPositions.flatMap((point,i)=>{
       if(!this.hostile(owner,i)||this.options.map==='coast'&&Math.sign(point.x)!==Math.sign(tc.x))return [];
       if(!state.scoutedSpawns?.[i])return [[point.x,point.z]];
       return [0,1,2,3,4,5].map(n=>{const angle=n*Math.PI/3,radius=n%2?45:28;return [point.x+Math.cos(angle)*radius,point.z+Math.sin(angle)*radius];}).filter(([x,z])=>Math.abs(x)<this.halfWorld-8&&Math.abs(z)<this.halfWorld-8&&!this.isWater(x,z)&&(this.options.map!=='coast'||Math.sign(x)===Math.sign(tc.x)));
-    }):this.options.map==='coast'?[[22,35],[20,65],[22,-60]]:[[0,0],[-18,12],[-42,32],[-62,55],[-60,-30],[10,55]];
+    }):(this.options.map==='coast'?[[22,35],[20,65],[22,-60]]:[[0,0],[-18,12],[-42,32],[-62,55],[-60,-30],[10,55]]).map(([x,z])=>scoutScale===1?[x,z]:clampScout(x*scoutScale,z*scoutScale)).filter(([x,z])=>scoutScale===1||!this.isWater(x,z));
     if(!waypoints.length)waypoints.push([tc.x+8,tc.z+12]);
     if(scout&&(!scout.order||distance(scout,scout.order)<5)){
       const point=scout.hp<scout.maxHp*.35?{x:tc.x+8,z:tc.z-6}:{x:waypoints[state.scoutIndex%waypoints.length][0],z:waypoints[state.scoutIndex%waypoints.length][1]};

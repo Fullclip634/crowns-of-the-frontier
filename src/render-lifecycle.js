@@ -17,6 +17,10 @@ export function releaseRenderers(view){
   view.bloomPipeline?.dispose?.();
   view.bloomPipeline=null;
   disposeSkyDome(view);
+  for(const key of ['forestShadowMap','epicWaterTex','epicMistTex','epicFireTex','epicSmokeTex','epicPlumeGeo','epicSmokeGeo','epicMistGeo']){
+    view[key]?.dispose?.();
+    view[key]=null;
+  }
   view.environmentTarget?.dispose();
   view.environmentTarget=null;
   const renderers=new Set([view.renderer,view.modelPortrait?.renderer].filter(Boolean));

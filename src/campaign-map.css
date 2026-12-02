@@ -222,101 +222,104 @@
 .atlas-briefing{
   display:flex;
   flex-direction:column;
-  gap:12px;
-  padding:16px 18px;
+  gap:9px;
+  padding:12px 16px 16px;
   border-left:1px solid rgba(226,194,122,.28);
   background:linear-gradient(180deg,rgba(20,33,27,.98),rgba(12,20,16,.99));
   overflow-y:auto;
+  scroll-padding-bottom:76px;
   overscroll-behavior:contain;
   scrollbar-width:thin;
 }
-.brief-tags{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:4px}
+.brief-tags{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:3px}
 .brief-chapter{font-size:9px;font-weight:700;letter-spacing:1.8px;color:#f3d27d}
 .brief-badge{
   padding:2px 6px;border-radius:3px;font-size:9px;font-weight:600;
   border:1px solid rgba(224,185,110,.3);background:rgba(10,17,14,.76);color:#d7e1ca;
 }
 .brief-badge.age{color:#f5dba0;border-color:rgba(240,204,116,.44)}
-.brief-header h3{font-family:var(--serif);font-size:28px;font-weight:600;line-height:1.08;margin:2px 0 4px;color:#f7f0dd}
+.brief-badge.direct-entry{color:#a8f3d8;border-color:rgba(122,226,192,.52);background:rgba(18,52,42,.72)}
+.brief-header h3{font-family:var(--serif);font-size:24px;font-weight:600;line-height:1.06;margin:1px 0 3px;color:#f7f0dd}
 .brief-region{display:flex;align-items:center;gap:6px;margin:0;font-size:11px;color:#b2c4a6}
 .brief-region .ui-icon{width:14px;height:14px;color:#dec17a}
 
 .brief-medal{
-  display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:4px;
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:4px;
   border:1px solid rgba(235,198,108,.48);background:linear-gradient(180deg,rgba(68,54,20,.62),rgba(34,27,10,.76));
   color:#f9e4ad;font-size:11px;
 }
 .brief-medal .ui-icon{width:17px;height:17px;color:#ffd873}
 
 .brief-quote{
-  display:flex;align-items:flex-start;gap:10px;
-  margin:0;padding:10px 12px;border-left:2px solid #dfb962;border-radius:0 4px 4px 0;
+  display:flex;align-items:flex-start;gap:9px;
+  margin:0;padding:8px 10px;border-left:2px solid #dfb962;border-radius:0 4px 4px 0;
   background:rgba(10,18,15,.72);
 }
 .brief-portrait{flex:none;line-height:0}
 .commander-portrait-svg{display:block;border-radius:5px;box-shadow:0 4px 12px rgba(0,0,0,.45)}
-.brief-speaker{display:block;font-size:9px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#e4c579;margin-bottom:4px}
+.brief-speaker{display:block;font-size:9px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#e4c579;margin-bottom:3px}
 .brief-speaker small{font-weight:500;color:#9eb397;text-transform:none;letter-spacing:.03em}
-.brief-quote p{margin:0;font-size:11.5px;line-height:1.5;color:#d6dfc9;font-style:italic}
+.brief-quote p{margin:0;font-size:11px;line-height:1.42;color:#d6dfc9;font-style:italic}
 
 .brief-boss{
-  display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:4px;
+  display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:4px;
   border:1px solid rgba(224,116,102,.46);background:linear-gradient(180deg,rgba(68,24,20,.65),rgba(34,12,11,.78));
 }
-.brief-boss .ui-icon{width:17px;height:17px;color:#ff9c8e;flex:none}
+.brief-boss .ui-icon{width:16px;height:16px;color:#ff9c8e;flex:none}
 .brief-boss span{display:block;font-size:8px;letter-spacing:1.3px;color:#f2a89c;font-weight:700;text-transform:uppercase}
-.brief-boss strong{display:block;font-family:var(--serif);font-size:17px;line-height:1.1;color:#fff0e8}
+.brief-boss strong{display:block;font-family:var(--serif);font-size:16px;line-height:1.1;color:#fff0e8}
 .brief-boss small{display:block;font-size:10px;color:#d4b3ab}
 
 .brief-sidequest{
-  display:flex;align-items:flex-start;gap:8px;margin-top:8px;padding:8px 10px;border-radius:4px;
+  display:flex;align-items:flex-start;gap:8px;margin-top:6px;padding:6px 9px;border-radius:4px;
   border:1px solid rgba(122,208,182,.36);background:rgba(18,46,38,.48);
 }
 .brief-sidequest .ui-icon{width:15px;height:15px;color:#8be4c7;margin-top:1px;flex:none}
 .brief-sidequest strong{display:block;font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:#9decd1}
-.brief-sidequest p{margin:2px 0 3px;font-size:11px;line-height:1.4;color:#d6e3d8}
+.brief-sidequest p{margin:2px 0 3px;font-size:10.5px;line-height:1.36;color:#d6e3d8}
 .brief-sidequest small{display:inline-block;padding:2px 6px;border-radius:3px;background:rgba(10,20,16,.75);border:1px solid rgba(139,228,199,.32);color:#b8f5df;font-size:9px;font-weight:600}
 
-.brief-relic-box{padding-top:6px;border-top:1px solid rgba(224,185,110,.16)}
-.brief-relic-box .field-label{margin:0 0 4px}
-.brief-relic-box select{min-height:36px;padding:5px 8px;font-size:11px}
-.brief-relic-desc{display:block;margin-top:4px;font-size:10px;line-height:1.4;color:#b8c8ab}
+.brief-relic-box{padding-top:5px;border-top:1px solid rgba(224,185,110,.16)}
+.brief-relic-box .field-label{margin:0 0 3px}
+.brief-relic-box select{min-height:32px;padding:4px 8px;font-size:11px}
+.brief-relic-desc{display:block;margin-top:3px;font-size:10px;line-height:1.35;color:#b8c8ab}
 
 .campaign-sidequest-row{margin-top:8px;padding:6px 8px;border-radius:4px;border:1px solid rgba(130,210,185,.32);background:rgba(14,34,28,.68);font-size:9px;line-height:1.4;color:#d3e6dd}
 .campaign-sidequest-row.done{border-color:rgba(116,226,158,.5);color:#9bf0ba;opacity:.85}
 .campaign-sidequest-row strong{display:block;color:#9ef0d6;font-size:9px;letter-spacing:.04em}
 .commander-crest.portrait-host{width:38px;height:38px;padding:0;border:0;background:none;overflow:visible}
 
-.brief-section h4{margin:0 0 8px;font-size:9px;letter-spacing:1.6px;color:#d8bd7c}
-.brief-objectives{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
-.brief-objectives li{display:flex;align-items:flex-start;gap:8px;padding:7px 9px;border-radius:4px;border:1px solid rgba(224,185,110,.16);background:rgba(10,18,15,.55)}
+.brief-section h4{margin:0 0 6px;font-size:9px;letter-spacing:1.6px;color:#d8bd7c}
+.brief-objectives{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+.brief-objectives li{display:flex;align-items:flex-start;gap:8px;padding:5px 8px;border-radius:4px;border:1px solid rgba(224,185,110,.16);background:rgba(10,18,15,.55)}
 .brief-step{
-  display:grid;place-items:center;width:20px;height:20px;flex:none;border-radius:50%;
+  display:grid;place-items:center;width:19px;height:19px;flex:none;border-radius:50%;
   border:1px solid rgba(228,196,124,.48);color:#f3d68a;font-size:10px;font-weight:700;
 }
-.brief-objectives strong{display:block;font-size:11px;font-weight:600;color:#f1ebd7;line-height:1.25}
-.brief-objectives p{margin:2px 0 0;font-size:11px;line-height:1.45;color:#aebfa4}
+.brief-objectives strong{display:block;font-size:11px;font-weight:600;color:#f1ebd7;line-height:1.22}
+.brief-objectives p{margin:2px 0 0;font-size:10.5px;line-height:1.38;color:#aebfa4}
 
 .brief-bonus{
-  display:flex;align-items:flex-start;gap:8px;margin-top:8px;padding:8px 10px;border-radius:4px;
+  display:flex;align-items:flex-start;gap:8px;margin-top:6px;padding:6px 9px;border-radius:4px;
   border:1px solid rgba(235,198,108,.36);background:rgba(66,52,20,.34);
 }
-.brief-bonus .ui-icon{width:16px;height:16px;color:#f4d072;margin-top:1px}
+.brief-bonus .ui-icon{width:15px;height:15px;color:#f4d072;margin-top:1px}
 .brief-bonus strong{display:block;font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:#f4d686}
-.brief-bonus p{margin:2px 0 0;font-size:11px;line-height:1.45;color:#d8dec6}
+.brief-bonus p{margin:2px 0 0;font-size:10.5px;line-height:1.38;color:#d8dec6}
 
-.brief-setup{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:auto;padding-top:6px;border-top:1px solid rgba(224,185,110,.18)}
-.brief-setup .field-label{margin:0 0 4px}
-.brief-setup select{min-height:38px;padding:6px 8px;font-size:11px}
+.brief-setup{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 8px;padding:0;flex-shrink:0}
+.brief-setup .field-label{margin:0 0 3px}
+.brief-setup select{min-height:34px;padding:4px 8px;font-size:11px}
 .brief-actions{
   position:sticky;
   bottom:-16px;
   z-index:4;
-  margin:4px -18px -16px;
-  padding:10px 18px 14px;
-  border-top:1px solid rgba(226,194,122,.24);
-  background:linear-gradient(180deg,rgba(14,24,19,.92),rgba(11,19,15,.99));
-  box-shadow:0 -10px 22px rgba(4,10,8,.54);
+  margin:auto -16px -16px;
+  padding:9px 16px 12px;
+  border-top:1px solid rgba(226,194,122,.28);
+  background:linear-gradient(180deg,rgba(15,26,21,.97),rgba(10,18,14,.99));
+  box-shadow:0 -12px 24px rgba(4,10,8,.62);
+  flex-shrink:0;
 }
 
 /* In-Mission Commander Dialogue Banner (AoE2/AoE4 style, non-blocking) */

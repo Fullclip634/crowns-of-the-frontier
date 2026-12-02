@@ -497,5 +497,5 @@
   #hud #control-groups-bar{left:calc(8px + var(--safe-left,0px));right:calc(8px + var(--safe-right,0px));bottom:calc(var(--ph-map) + 74px + var(--safe))}
 }
 
-.graphics-status{position:fixed;z-index:45;top:70px;left:50%;transform:translateX(-50%);padding:8px 14px;border:1px solid #a89a6b66;border-radius:4px;background:#172b23ed;color:#f1e8d0;font-size:12px;max-width:calc(100vw - 24px);pointer-events:none}
-@media (pointer:coarse){.graphics-status{top:44px;padding:5px 10px;font-size:10.5px}}
+.graphics-status{position:fixed;z-index:45;top:calc(68px + var(--safe-top,0px));right:calc(16px + var(--safe-right,0px));left:auto;transform:none;padding:8px 14px;border:1px solid #a89a6b66;border-radius:4px;background:#172b23ed;color:#f1e8d0;font-size:12px;max-width:min(360px,calc(100vw - 24px));pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+@media (pointer:coarse){.graphics-status{top:calc(44px + var(--safe-top,0px));right:calc(8px + var(--safe-right,0px));padding:5px 10px;font-size:10.5px}}

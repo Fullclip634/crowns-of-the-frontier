@@ -231,6 +231,13 @@ export function authoredRubbleProp(view){
   if(!template)return null;
   return bindAuthoredTemplate(view,template,'prop:rubble',0,'jade-heroes');
 }
+export function hasDistinctFarUnit(e,catalogue=null){
+  if(!catalogue||!e)return false;
+  if(e.type==='ironbreaker'&&ironholdUnitTemplate(e.type))return false;
+  if(jadeHeroesUnitTemplate(e.type))return false;
+  if(tacticalDepthUnitTemplate(e.type))return false;
+  return true;
+}
 export function authoredUnit(view,e,catalogue=null){
   const task=workerVisualTask(view,e);
   const ironUnit=e.type==='ironbreaker'?ironholdUnitTemplate(e.type):null;

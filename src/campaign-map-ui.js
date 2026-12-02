@@ -289,6 +289,7 @@ export function campaignMapMarkup({progress={},selectedId='campaign1',actFilter=
             <span class="brief-chapter">CHAPTER ${selected.chapter}</span>
             <span class="brief-badge">${esc(selected.archetype)}</span>
             <span class="brief-badge age">${esc(selected.ageName)}</span>
+            ${!selected.unlockAfter&&selected.id!=='campaign1'?'<span class="brief-badge direct-entry">Direct-Entry Act</span>':''}
           </div>
           <h3>${esc(selected.name)}</h3>
           <p class="brief-region">${uiVectorIcon('map')} ${esc(selected.region)} · ${esc(selected.mapName)}</p>
@@ -318,18 +319,17 @@ export function campaignMapMarkup({progress={},selectedId='campaign1',actFilter=
           <small class="brief-relic-desc">${esc(activeRelicObj?.desc||'')}</small>
         </div>
 
-        <div class="brief-setup">
-          <div>
-            <label class="field-label" for="atlas-faction">CIVILIZATION</label>
-            <select id="atlas-faction">${Object.entries(FACTIONS).map(([id,f])=>`<option value="${id}" ${id===factionVal?'selected':''}>${esc(f.name)}</option>`).join('')}</select>
-          </div>
-          <div>
-            <label class="field-label" for="atlas-difficulty">DIFFICULTY</label>
-            <select id="atlas-difficulty">${Object.entries(DIFFICULTIES).map(([id,d])=>`<option value="${id}" ${id===diffVal?'selected':''}>${esc(difficultyLabel(id,d.name))}</option>`).join('')}</select>
-          </div>
-        </div>
-
         <div class="brief-actions">
+          <div class="brief-setup">
+            <div>
+              <label class="field-label" for="atlas-faction">CIVILIZATION</label>
+              <select id="atlas-faction">${Object.entries(FACTIONS).map(([id,f])=>`<option value="${id}" ${id===factionVal?'selected':''}>${esc(f.name)}</option>`).join('')}</select>
+            </div>
+            <div>
+              <label class="field-label" for="atlas-difficulty">DIFFICULTY</label>
+              <select id="atlas-difficulty">${Object.entries(DIFFICULTIES).map(([id,d])=>`<option value="${id}" ${id===diffVal?'selected':''}>${esc(difficultyLabel(id,d.name))}</option>`).join('')}</select>
+            </div>
+          </div>
           ${selected.unlocked
             ? `<button type="button" class="primary full" data-atlas-launch="${selected.id}">Launch Chapter ${selected.chapter} ${uiIcon('chevron-right')}</button>`
             : `<button type="button" class="secondary full" data-action="atlas-free-select">Unlock with Free Select to play early</button>`}

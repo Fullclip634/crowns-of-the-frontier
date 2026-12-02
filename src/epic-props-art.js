@@ -69,3 +69,13 @@ export function epicPropGeometry(key,role=null){
   });
   return found?found.clone():null;
 }
+
+/** Return all BufferGeometries retained in the shared epic-props GLB cache so scene rebuilds never dispose them. */
+export function retainedEpicPropGeometries(){
+  const geometries=new Set();
+  if(!loaded?.roots)return geometries;
+  for(const root of loaded.roots.values()){
+    root.traverse(node=>{if(node.isMesh&&node.geometry)geometries.add(node.geometry);});
+  }
+  return geometries;
+}

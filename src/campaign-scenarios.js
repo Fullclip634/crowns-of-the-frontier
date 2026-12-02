@@ -826,7 +826,7 @@ function buildActFiveScenario(sim){
       makeScenarioPlayer(sim,{name:'Khan Varek',faction:'raven',team:2,age:3,difficulty:diff,aiPersonality:'rusher',colorIndex:2,start:c2,resources:{food:1800,wood:1800,gold:1300,stone:900}}),
       makeScenarioPlayer(sim,{name:'Sultan Zafar',faction:'sun',team:2,age:3,difficulty:diff,aiPersonality:'boomer',colorIndex:4,start:c3,resources:{food:1800,wood:1800,gold:1400,stone:1000}}),
       makeScenarioPlayer(sim,{name:'Queen Maren (Ally)',faction:'alder',team:1,age:3,difficulty:diff,aiPersonality:'balanced',colorIndex:3,start:c4,resources:{food:2000,wood:2000,gold:1400,stone:1200}}),
-      makeScenarioPlayer(sim,{name:'Forgemaster Borin (Ally)',faction:'iron',team:1,age:3,difficulty:diff,aiPersonality:'aggressive',colorIndex:5,start:c5,resources:{food:2000,wood:2000,gold:1400,stone:1300}}),
+      makeScenarioPlayer(sim,{name:'Dragon Marshal Lin (Ally)',faction:'jade',team:1,age:3,difficulty:diff,aiPersonality:'aggressive',colorIndex:5,start:c5,resources:{food:2000,wood:2000,gold:1400,stone:1300}}),
     ];
     sim.spawnPositions=[c0,c1,c2,c3,c4,c5];
     // The cliffs break at the central road and the two woodland passes.
@@ -841,7 +841,7 @@ function buildActFiveScenario(sim){
     const allKeep=[c0,c1,c2,c3,c4,c5].map(c=>({x:c.x,z:c.z,r:36}));
     buildReadyCitadel(sim,0,c0,{gates:['east','north','south'],keepClear:allKeep.filter(k=>Math.hypot(k.x-c0.x,k.z-c0.z)>10),seedOffset:1901,villagers:14,radius:30,compactForest:true,armyTypes:['swordsman','swordsman','swordsman','knight','knight','knight','archer','archer','archer','monk','ram','catapult']});
     buildReadyCitadel(sim,4,c4,{gates:['east','south'],keepClear:allKeep.filter(k=>Math.hypot(k.x-c4.x,k.z-c4.z)>10),seedOffset:1904,villagers:11,radius:28,richDeposits:false,compactForest:true,armyTypes:['sentinel','sentinel','knight','knight','archer','archer','monk','ram']});
-    buildReadyCitadel(sim,5,c5,{gates:['east','north'],keepClear:allKeep.filter(k=>Math.hypot(k.x-c5.x,k.z-c5.z)>10),seedOffset:1905,villagers:11,radius:28,richDeposits:false,compactForest:true,armyTypes:['ironbreaker','ironbreaker','swordsman','swordsman','archer','archer','ram','catapult']});
+    buildReadyCitadel(sim,5,c5,{gates:['east','north'],keepClear:allKeep.filter(k=>Math.hypot(k.x-c5.x,k.z-c5.z)>10),seedOffset:1905,villagers:11,radius:28,richDeposits:false,compactForest:true,armyTypes:['chukonu','chukonu','firelancer','firelancer','knight','knight','ram','catapult']});
     buildReadyCitadel(sim,1,c1,{gates:['west','north','south'],keepClear:allKeep.filter(k=>Math.hypot(k.x-c1.x,k.z-c1.z)>10),seedOffset:1902,villagers:12,radius:30,richDeposits:false,compactForest:true,armyTypes:['ironbreaker','ironbreaker','knight','knight','archer','archer','ram','catapult']});
     buildReadyCitadel(sim,2,c2,{gates:['west','south'],keepClear:allKeep.filter(k=>Math.hypot(k.x-c2.x,k.z-c2.z)>10),seedOffset:1903,villagers:11,radius:28,richDeposits:false,compactForest:true,armyTypes:['outrider','outrider','knight','knight','knight','spearman','spearman','ram']});
     buildReadyCitadel(sim,3,c3,{gates:['west','north'],keepClear:allKeep.filter(k=>Math.hypot(k.x-c3.x,k.z-c3.z)>10),seedOffset:1906,villagers:11,radius:28,richDeposits:false,compactForest:true,armyTypes:['marksman','marksman','marksman','knight','knight','swordsman','swordsman','catapult']});

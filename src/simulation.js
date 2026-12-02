@@ -877,12 +877,21 @@ export class Simulation {
   tickShrines(dt){const shrines=this.candidatesFor('shrine');if(!shrines.length)return;
     const revised=(this.options.mode==='dominion'||this.options.mode==='koth')&&usesSkirmishRules(this);
     const eligible=e=>revised?!e.embarked&&!UNITS[e.type].naval&&UNITS[e.type].damage>0:e.type!=='villager';
-    for(const s of shrines){const troops=[0,1].map(owner=>this.owned(owner,'unit').some(e=>eligible(e)&&distance(s,e)<7));const side=troops[0]&&!troops[1]?0:troops[1]&&!troops[0]?1:-1;
+    for(const s of shrines){
+      const present=[];
+      for(let owner=0;owner<this.players.length;owner++){
+        if(this.owned(owner,'unit').some(e=>eligible(e)&&distance(s,e)<7))present.push(owner);
+      }
+      const teams=new Set(present.map(owner=>this.players[owner]?.team??owner));
+      const side=teams.size===1?(present.includes(0)?0:present[0]):-1;
       if(side>=0&&s.owner!==side){if(s.capturer!==side){s.capturer=side;s.progress=0;}s.progress+=dt;if(s.progress>=18){s.owner=side;s.progress=0;this.emit('capture',{owner:side});}}else if(side<0)s.progress=Math.max(0,s.progress-dt*.5);
-      if(s.owner>=0)this.players[s.owner].resources.gold+=dt*.55;
+      if(s.owner>=0&&this.players[s.owner])this.players[s.owner].resources.gold+=dt*.55;
     }
     const isKoth=this.options.mode==='koth';
-    this.hold=shrines.every(e=>e.owner===0)?this.hold+dt:0;this.enemyHold=shrines.every(e=>e.owner===1)?this.enemyHold+dt:0;
+    const shrineVictory=this.options.mode==='dominion'||isKoth||Boolean(this.mission?.dominion);
+    this.hold=shrines.every(e=>e.owner>=0&&(e.owner===0||this.allied(0,e.owner)))?this.hold+dt:0;
+    this.enemyHold=shrines.every(e=>e.owner>=0&&this.hostile(0,e.owner))?this.enemyHold+dt:0;
+    if(!shrineVictory)return;
     if(revised&&!this.count(0,'building','towncenter'))return;
     if(this.hold>=180)this.end(true,isKoth?'The central monument belongs to your crown.':'The sacred valley is yours.');
     if(this.enemyHold>=180&&(!revised||this.count(1,'building','towncenter')))this.end(false,isKoth?'The rival kingdom held the central monument.':'The rival kingdom united the sacred valley.');
@@ -926,7 +935,7 @@ export class Simulation {
     const shared=(this.options.mode==='custom'&&this.options.shareVision)||(this.mission&&this.players.length>2),tactical=this.tacticalEnabled(),phase=tactical?this.tacticalPhase():0,originHeight=tactical?tacticalHeight(this.options.map,this.options.seed,0,0,phase):0,biomeBonus=tactical?biomeVisionModifier(this.options.map):0;
     for(const e of this.candidatesFor('unit')){if(e.hp<=0||e.embarked||!(e.owner===0||shared&&this.allied(0,e.owner)))continue;let r=this.unitVision(e);if(tactical)r=Math.max(6,r+elevationVisionBonus(tacticalHeight(this.options.map,this.options.seed,e.x,e.z,phase),originHeight)+biomeBonus);const c=this.cell(e.x,e.z);revealVisionCircle(this.visible,this.explored,this.gridSize,c.x,c.z,Math.ceil(r/2));}
     for(const e of this.candidatesFor('building')){if(e.hp<=0||e.embarked||e.progress<=0||!(e.owner===0||shared&&this.allied(0,e.owner)))continue;const c=this.cell(e.x,e.z);revealVisionCircle(this.visible,this.explored,this.gridSize,c.x,c.z,Math.ceil((BUILDINGS[e.type].vision||18)/2));}
-    for(const s of this.candidatesFor('shrine')){if(s.owner!==0)continue;const c=this.cell(s.x,s.z);for(let z=Math.max(0,c.z-9);z<=Math.min(this.gridSize-1,c.z+9);z++)for(let x=Math.max(0,c.x-9);x<=Math.min(this.gridSize-1,c.x+9);x++){this.visible[z*this.gridSize+x]=1;this.explored[z*this.gridSize+x]=1;}}
+    for(const s of this.candidatesFor('shrine')){if(s.owner<0||!(s.owner===0||shared&&this.allied(0,s.owner)))continue;const c=this.cell(s.x,s.z);for(let z=Math.max(0,c.z-9);z<=Math.min(this.gridSize-1,c.z+9);z++)for(let x=Math.max(0,c.x-9);x<=Math.min(this.gridSize-1,c.x+9);x++){this.visible[z*this.gridSize+x]=1;this.explored[z*this.gridSize+x]=1;}}
     revealResourceChanges(this);
     this.fogRevision++;
   }
@@ -984,7 +993,7 @@ export class Simulation {
     if(this.events.length>200)this.events.splice(0,100);
     }finally{this.ownerIndexActive=false;}
   }
-  serialize(){return {version:1,bridgeRoadHalfWidth,rngState:this.rng.state,commanderAI:this.commanderAI||null,campaignRelicVisionBonus:this.campaignRelicVisionBonus||null,options:this.options,entities:this.entities,barriers:this.barriers||[],battlefieldProps:this.battlefieldProps||[],players:this.players,nextId:this.nextId,time:this.time,wave:this.wave,nextWave:this.nextWave,nextAttack:this.nextAttack,hold:this.hold,enemyHold:this.enemyHold,wonderTime:this.wonderTime,...(this.wonderTargets?{wonderTargets:this.wonderTargets}:{}),stats:this.stats,tutorialFlags:this.tutorialFlags,explored:Array.from(this.explored),ended:this.ended,...serializeResourceMemory(this)};}
+  serialize(){return {version:1,bridgeRoadHalfWidth,rngState:this.rng.state,commanderAI:this.commanderAI||null,campaignRelicVisionBonus:this.campaignRelicVisionBonus||null,options:this.options,entities:this.entities,barriers:this.barriers||[],battlefieldProps:this.battlefieldProps||[],players:this.players,nextId:this.nextId,time:this.time,wave:this.wave,nextWave:this.nextWave,nextAttack:this.nextAttack,hold:this.hold,enemyHold:this.enemyHold,wonderTime:this.wonderTime,...(this.wonderTargets?{wonderTargets:this.wonderTargets}:{}),...(this._announcedWonders?{announcedWonders:{...this._announcedWonders}}:{}),...(Number.isFinite(this._heroScanClock)?{heroScanClock:this._heroScanClock}:{}),...(Number.isFinite(this._wonderClock)?{wonderClock:this._wonderClock}:{}),...(Number.isFinite(this._oilClock)?{oilClock:this._oilClock}:{}),stats:this.stats,tutorialFlags:this.tutorialFlags,explored:Array.from(this.explored),ended:this.ended,...serializeResourceMemory(this)};}
   static restore(data){
     if(data.version!==1||!Array.isArray(data.entities)||!data.players)throw new Error('Unsupported save file');
     const s=new Simulation(data.options,true);
@@ -999,6 +1008,20 @@ export class Simulation {
     s.spawnPositions=starts;
     for(const key of ['entities','players','nextId','time','wave','nextWave','nextAttack','hold','enemyHold','wonderTime','stats','tutorialFlags','ended'])s[key]=data[key];
     if(Array.isArray(data.wonderTargets))s.wonderTargets=[data.wonderTargets[0]??null,data.wonderTargets[1]??null];
+    if(data.announcedWonders&&typeof data.announcedWonders==='object')s._announcedWonders={...data.announcedWonders};
+    else{
+      const announced={};
+      for(const e of s.entities){
+        if(e.hp>0&&e.kind==='building'&&e.type==='wonder'){
+          announced[`start:${e.owner}:${e.id}`]=true;
+          if(e.progress>=1)announced[`done:${e.owner}:${e.id}`]=true;
+        }
+      }
+      if(Object.keys(announced).length)s._announcedWonders=announced;
+    }
+    if(Number.isFinite(data.heroScanClock))s._heroScanClock=data.heroScanClock;
+    if(Number.isFinite(data.wonderClock))s._wonderClock=data.wonderClock;
+    if(Number.isFinite(data.oilClock))s._oilClock=data.oilClock;
     if(Number.isFinite(data.campaignRelicVisionBonus))s.campaignRelicVisionBonus=data.campaignRelicVisionBonus;
     for(const pl of s.players){if(pl)pl.tech={...Object.fromEntries(Object.keys(TECHS).map(type=>[type,0])),...(pl.tech||{})};}
     s.commanderAI=data.commanderAI||null;

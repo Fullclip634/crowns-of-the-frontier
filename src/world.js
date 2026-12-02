@@ -11,7 +11,8 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {WORLD, FACTIONS, UNITS, BUILDINGS, seededRandom} from './data.js';
 import {insideMap} from './map-geometry.js';
 import {terrainBiome,isSnowBiome,isVolcanicBiome} from './terrain-biomes.js';
-import {authoredAssetState,authoredCatalogue,prepareAuthoredAssets,workerVisualTask,trimAuthoredAssets} from './authored-assets.js';
+import {authoredAssetState,authoredCatalogue,hasDistinctFarUnit,prepareAuthoredAssets,workerVisualTask,trimAuthoredAssets} from './authored-assets.js';
+import {retainedEpicPropGeometries} from './epic-props-art.js';
 import {unitScreenHeight,lodDecision} from './distance-lod.js';
 import {beginUnitFrame,writeUnitPose,endUnitFrame,nearViewport,installRenderFrame,markInstancePrefix,prepareViewport} from './render-batches.js';
 import {sceneNodeFor,releaseSceneNode} from './scene-nodes.js';
@@ -108,7 +109,8 @@ export class WorldView {
   clearGroup(group){for(const child of [...group.children])group.remove(child);}
   mergeModel(group){
     group.updateMatrixWorld(true);const byMaterial=new Map(),remove=[];
-    group.traverse(child=>{if(!child.isMesh||child.userData.flag||child.parent.userData.windmill||child.parent.userData.gate||child.parent.userData.dockPier)return;const key=child.material.uuid+':'+JSON.stringify(child.userData.motion||null);if(!byMaterial.has(key))byMaterial.set(key,{material:child.material,geometries:[],motion:child.userData.motion});const geometry=child.geometry.clone().applyMatrix4(child.matrixWorld);ensureModelIndices(geometry);byMaterial.get(key).geometries.push(geometry);remove.push(child);});
+    const inDeerHead=node=>{for(let p=node;p&&p!==group;p=p.parent)if(p.userData?.deerHead)return true;return false;};
+    group.traverse(child=>{if(!child.isMesh||child.userData.flag||child.parent.userData.windmill||child.parent.userData.gate||child.parent.userData.dockPier||inDeerHead(child))return;const key=child.material.uuid+':'+JSON.stringify(child.userData.motion||null);if(!byMaterial.has(key))byMaterial.set(key,{material:child.material,geometries:[],motion:child.userData.motion});const geometry=child.geometry.clone().applyMatrix4(child.matrixWorld);ensureModelIndices(geometry);byMaterial.get(key).geometries.push(geometry);remove.push(child);});
     for(const child of remove)child.removeFromParent();
     for(const {material,geometries,motion} of byMaterial.values()){normalizeMergeGeometries(geometries);const geometry=mergeGeometries(geometries);if(geometry){const mesh=new THREE.Mesh(geometry,material);mesh.castShadow=material!==this.materials.shadow;mesh.receiveShadow=true;mesh.userData.motion=motion;group.add(mesh);}for(const geo of geometries)geo.dispose();}
     return group;
@@ -136,7 +138,7 @@ export class WorldView {
         this.releaseNode(source);
       };
       fill(model,batch.parts,batch.renderIds,true);
-      if(far){const distant=mergeUnitModel(this,this.makeUnit(e,far),true);distant.updateMatrixWorld(true);fill(distant,batch.farParts,batch.farRenderIds,this.settings.quality==='high');}
+      if(far&&hasDistinctFarUnit(e,far)){const distant=mergeUnitModel(this,this.makeUnit(e,far),true);distant.updateMatrixWorld(true);fill(distant,batch.farParts,batch.farRenderIds,this.settings.quality==='high');}
       this.unitBatches.set(key,batch);}
     const index=batch.free.length?batch.free.pop():batch.ids.length;batch.ids[index]=e.id;
     const node=new THREE.Group();node.userData.batch=batch;node.userData.index=index;node.userData.model3d=batch.model3d;node.userData.unitVariant=variant;return node;
@@ -156,7 +158,7 @@ export class WorldView {
     this.footPoses=new Map();this.footPoseEntity=null;
     this.unitActions??=new UnitActions();this.unitActions.clear();
     for(const batch of this.unitBatches.values())for(const part of [...batch.parts,...(batch.farParts||[])]){disposeRigidPart(part);part.geometry.dispose();part.dispose();part.removeFromParent();}this.unitBatches.clear();this.unitLodState?.clear();
-    const sharedGeometry=new Set([...Object.values(this.geo),...(this.authoredGeometry||[]),...(this.sharedModelGeometry||[])]),sharedMaterials=new Set([...Object.values(this.materials),...this.teamMaterials,...(this.sceneryFogMaterials?.values()||[])]),sharedTextures=new Set([this.fogTexture,...retainedSurfaceTextures()]);
+    const sharedGeometry=new Set([...Object.values(this.geo),...(this.authoredGeometry||[]),...(this.sharedModelGeometry||[]),...retainedEpicPropGeometries(),...[this.epicPlumeGeo,this.epicSmokeGeo,this.epicMistGeo].filter(Boolean)]),sharedMaterials=new Set([...Object.values(this.materials),...this.teamMaterials,...(this.sceneryFogMaterials?.values()||[])]),sharedTextures=new Set([this.fogTexture,...retainedSurfaceTextures(),...[this.forestShadowMap,this.epicWaterTex,this.epicMistTex,this.epicFireTex,this.epicSmokeTex].filter(Boolean)]);
     for(const material of sharedMaterials)for(const key of ['map','bumpMap','normalMap','roughnessMap'])if(material[key])sharedTextures.add(material[key]);
     for(const root of [this.objects,this.terrain])root.traverse(child=>{if(!child.isMesh)return;if(child.geometry&&!sharedGeometry.has(child.geometry))child.geometry.dispose();if(child.isInstancedMesh)child.dispose();if(child.material&&!sharedMaterials.has(child.material)){for(const key of ['map','bumpMap','normalMap','roughnessMap'])if(child.material[key]&&!sharedTextures.has(child.material[key]))child.material[key].dispose();for(const texture of child.material.frontierOwnedTextures||[])texture.dispose();child.material.dispose();}});
     for(const material of this.sceneryFogMaterials?.values()||[])material.dispose();

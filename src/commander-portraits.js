@@ -86,6 +86,11 @@ export const COMMANDER_PROFILES=Object.freeze({
     cloak:'#6a2c16',armor:'#8e847e',skin:'#d8a886',hair:'#72341c',beard:true,
     emblem:'M20 18h24v10h-8v16h-8V28h-8z',
   },
+  'Dragon Marshal Lin':{
+    title:'Jade Imperial Marshal',archetype:'knight',bg1:'#174438',bg2:'#081b16',rim:'#f0cf78',accent:'#6de0b8',
+    cloak:'#195b49',armor:'#c4b278',skin:'#e2bc96',hair:'#1e1a18',beard:false,
+    emblem:'M32 10l8 10-8 10 8 10-8 10-8-10 8-10-8-10z',
+  },
   'Royal Herald':{
     title:'Voice of the Realm',archetype:'herald',bg1:'#3f341a',bg2:'#171207',rim:'#f6d97c',accent:'#ffe699',
     cloak:'#72222c',armor:'#e6c164',skin:'#e4bea0',hair:'#4d3624',

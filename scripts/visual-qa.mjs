@@ -8,9 +8,9 @@ const errors=[],reports=[];fs.mkdirSync('artifacts',{recursive:true});
 async function start(page){
   page.on('pageerror',e=>errors.push(e.message));
   await page.goto(base,{waitUntil:'networkidle'});
-  await page.getByRole('button',{name:'Begin your reign'}).click();
-  await page.getByRole('button',{name:'Enter the frontier'}).click();
-  await page.waitForFunction(()=>frontier.playing&&frontier.view.contactShadows?.count>0);
+  await page.locator('[data-action="skirmish-hub"]').click();
+  await page.locator('[data-start]').first().click();
+  await page.waitForFunction(()=>frontier.playing&&frontier.view.contactShadows?.count>0,{polling:200});
 }
 try{
   const page=await browser.newPage({viewport:{width:1440,height:900}});await start(page);

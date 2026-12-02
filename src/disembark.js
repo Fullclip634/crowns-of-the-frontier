@@ -5,8 +5,8 @@ import {wallConnections} from './walls.js';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 // The siege artwork extends beyond its movement collision circle. Reserve its
 // swept model envelope at release without changing combat or navigation radii.
-export const landingClearance=unit=>Math.max(unit.r,{ram:2.7,catapult:3.3}[unit.type]||unit.r);
-export const landingGroundClearance=unit=>Math.max(unit.r,['ram','catapult'].includes(unit.type)?2.1:unit.r);
+export const landingClearance=unit=>Math.max(unit.r,{ram:2.7,catapult:3.3,trebuchet:3.3}[unit.type]||unit.r);
+export const landingGroundClearance=unit=>Math.max(unit.r,['ram','catapult','trebuchet'].includes(unit.type)?2.1:unit.r);
 const segmentDistance=(point,a,b)=>{
   const dx=b.x-a.x,dz=b.z-a.z,length=dx*dx+dz*dz;
   const t=length?Math.max(0,Math.min(1,((point.x-a.x)*dx+(point.z-a.z)*dz)/length)):0;

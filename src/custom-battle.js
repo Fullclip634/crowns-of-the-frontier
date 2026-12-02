@@ -1,4 +1,5 @@
 import {revealVisionCircle} from './vision-circle.js';
+import {tacticalHeight,elevationVisionBonus,biomeVisionModifier} from './terrain-elevation.js';
 import {WORLD,FACTIONS,DIFFICULTIES,UNITS,BUILDINGS,seededRandom} from './data.js';
 import {AI_PACES,recordBaseAlarm} from './allied-ai.js';
 import {normalizePersonality} from './ai-personalities.js';
@@ -28,7 +29,7 @@ export const VICTORY_RULES={annihilation:{name:'Destroy all buildings',desc:'A k
 
 export function battlePreset(preset='2v2'){
   const n=preset==='4v4'||preset==='ffa8'?8:preset==='3v3'?6:4,split=preset==='1v3'?1:n/2;
-  return Array.from({length:8},(_,i)=>({enabled:i<n,name:i===0?'Your kingdom':`Kingdom ${i+1}`,faction:['alder','sun','raven'][i%3],team:preset.startsWith('ffa')?i+1:i<split?1:2,difficulty:'normal'}));
+  return Array.from({length:8},(_,i)=>({enabled:i<n,name:i===0?'Your kingdom':`Kingdom ${i+1}`,faction:['alder','sun','raven','iron','jade'][i%5],team:preset.startsWith('ffa')?i+1:i<split?1:2,difficulty:'normal'}));
 }
 export function normalizeBattle(options){
   const raw=Array.isArray(options.slots)?options.slots:battlePreset(),source=raw.slice(0,8).map((slot,i)=>({...slot,slotNumber:slot.slotNumber||i+1}));
@@ -272,7 +273,12 @@ export function visibilityFor(sim,owner,explored,observer=false){
   if(observer){visible.fill(1);explored.fill(1);return visible;}
   const reveal=(e,r)=>{const c=sim.cell(e.x,e.z),rc=Math.ceil(r/2);revealVisionCircle(visible,explored,size,c.x,c.z,rc);};
   const shared=sim.options.mode==='custom'&&sim.options.shareVision;
-  const unitSight=e=>typeof sim.unitVision==='function'?sim.unitVision(e):(Number.isFinite(e.vision)?e.vision:UNITS[e.type].vision);
+  const tactical=typeof sim.tacticalEnabled==='function'&&sim.tacticalEnabled(),phase=tactical?sim.tacticalPhase():0,originHeight=tactical?tacticalHeight(sim.options.map,sim.options.seed,0,0,phase):0,biomeBonus=tactical?biomeVisionModifier(sim.options.map):0;
+  const unitSight=e=>{
+    let r=typeof sim.unitVision==='function'?sim.unitVision(e):(Number.isFinite(e.vision)?e.vision:UNITS[e.type].vision);
+    if(tactical)r=Math.max(6,r+elevationVisionBonus(tacticalHeight(sim.options.map,sim.options.seed,e.x,e.z,phase),originHeight)+biomeBonus);
+    return r;
+  };
   if(typeof sim.candidatesFor==='function'){
     for(const e of sim.candidatesFor('unit'))if(e.hp>0&&!e.embarked&&(e.owner===owner||shared&&sim.allied(owner,e.owner)))reveal(e,unitSight(e));
     for(const e of sim.candidatesFor('building'))if(e.hp>0&&!e.embarked&&e.progress>0&&(e.owner===owner||shared&&sim.allied(owner,e.owner)))reveal(e,BUILDINGS[e.type].vision||18);

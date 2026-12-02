@@ -194,7 +194,7 @@ export function drawMinimap(canvas,sim,view,settings,options={}){
     const drawDynamic=list=>{
       for(const e of list){
         if(e.hp<=0||e.embarked||!(e.owner===0||e.kind==='shrine'||sim.isVisible(e.x,e.z)))continue;
-        const fill=e.kind==='shrine'?(e.owner===0?'#91dbc9':e.owner===1?'#df8582':'#e8d69c'):e.owner>=0?(playerColors[e.owner]||'#e3d3a2'):'#e3d3a2';
+        const fill=e.kind==='shrine'?(e.owner>=0?(sim.allied(0,e.owner)?'#91dbc9':'#df8582'):'#e8d69c'):e.owner>=0?(playerColors[e.owner]||'#e3d3a2'):'#e3d3a2';
         drawEntityMarker(e,fill,minimapFilterStyle(filter,e));
       }
     };
@@ -207,7 +207,7 @@ export function drawMinimap(canvas,sim,view,settings,options={}){
     for(const entity of sim.entities){
       const e=sim.resourceMemory?.get(entity.id)??entity;
       if(e.hp<=0||e.embarked||!(e.owner===0||e.kind==='shrine'||sim.isVisible(e.x,e.z)||e.kind==='resource'&&sim.isExplored(e.x,e.z)))continue;
-      const fill=e.kind==='resource'?(e.type==='food'&&e.water?'#c5dee2':resourceColors[e.type]):e.kind==='shrine'?(e.owner===0?'#91dbc9':e.owner===1?'#df8582':'#e8d69c'):e.owner>=0?(playerColors[e.owner]||'#e3d3a2'):'#e3d3a2';
+      const fill=e.kind==='resource'?(e.type==='food'&&e.water?'#c5dee2':resourceColors[e.type]):e.kind==='shrine'?(e.owner>=0?(sim.allied(0,e.owner)?'#91dbc9':'#df8582'):'#e8d69c'):e.owner>=0?(playerColors[e.owner]||'#e3d3a2'):'#e3d3a2';
       drawEntityMarker(e,fill,minimapFilterStyle(filter,e));
     }
   }

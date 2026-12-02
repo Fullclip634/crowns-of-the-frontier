@@ -23,6 +23,7 @@ import {forEachNearbyUnit} from './spatial-buckets.js';
 import {updateBuildingDamageVisuals} from './building-damage-visuals.js';
 import {selectionColorHex} from './selection-overlays.js';
 import {fordAt} from './map-water.js';
+import {retainedEpicPropGeometries} from './epic-props-art.js';
 
 export function forestTransform(view,base,id,leaves=false,fall=null){
   const pose=view.forestPose??=new THREE.Matrix4(),rotation=view.forestRotation??=new THREE.Matrix4();pose.copy(base);
@@ -312,7 +313,7 @@ export function installRealm3D(WorldView){
   };
   p.foliageFog=function(menu){this.forestFog(menu);};
   p.releaseNode=function(node){
-    const sharedMaterials=new Set([...Object.values(this.materials),...this.teamMaterials,...(this.sceneryFogMaterials?.values()||[]),...(this.scaffoldDriftwoodMat?[this.scaffoldDriftwoodMat]:[]),...(this.scaffoldOakMat?[this.scaffoldOakMat]:[]),...(this.scaffoldPlankMat?[this.scaffoldPlankMat]:[])]),sharedGeometry=new Set([...Object.values(this.geo),...(this.authoredGeometry||[]),...(this.sharedModelGeometry||[])]);
+    const sharedMaterials=new Set([...Object.values(this.materials),...this.teamMaterials,...(this.sceneryFogMaterials?.values()||[]),...(this.scaffoldDriftwoodMat?[this.scaffoldDriftwoodMat]:[]),...(this.scaffoldOakMat?[this.scaffoldOakMat]:[]),...(this.scaffoldPlankMat?[this.scaffoldPlankMat]:[])]),sharedGeometry=new Set([...Object.values(this.geo),...(this.authoredGeometry||[]),...(this.sharedModelGeometry||[]),...retainedEpicPropGeometries()]);
     node.traverse(mesh=>{if(!mesh.isMesh)return;if(!sharedGeometry.has(mesh.geometry))mesh.geometry.dispose();if(!sharedMaterials.has(mesh.material))mesh.material.dispose();});
     this.foundationHeights.delete(node.userData.entity);
   };
@@ -345,7 +346,7 @@ export function installRealm3D(WorldView){
     };
     const disposeFrame=frame=>{
       if(!frame)return;
-      const shared=new Set([...Object.values(this.geo),...(this.authoredGeometry||[]),...(this.sharedModelGeometry||[])]);
+      const shared=new Set([...Object.values(this.geo),...(this.authoredGeometry||[]),...(this.sharedModelGeometry||[]),...retainedEpicPropGeometries()]);
       frame.traverse(mesh=>{if(mesh.isMesh&&!shared.has(mesh.geometry))mesh.geometry.dispose();});
       frame.removeFromParent();
     };

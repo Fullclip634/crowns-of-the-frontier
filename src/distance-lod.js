@@ -22,8 +22,8 @@ export function selectDetail(screenHeight, previous, {threshold = 26, hysteresis
 // Approximate silhouette heights for the batched unit roster. Only used to
 // scale projected size; exact bounds would cost a per-frame geometry query.
 export function unitScreenHeight(type) {
-  if (type === 'catapult' || type === 'ram' || type === 'warship' || type === 'galley' || type === 'transport') return 5;
-  if (type === 'knight' || type === 'scout' || type === 'outrider') return 4;
+  if (type === 'catapult' || type === 'trebuchet' || type === 'ram' || type === 'warship' || type === 'galley' || type === 'transport') return 5;
+  if (type === 'knight' || type === 'scout' || type === 'outrider' || type === 'firelancer' || type === 'fishingboat' || type === 'hero_alder' || type === 'hero_sun' || type === 'hero_raven' || type === 'hero_iron' || type === 'hero_jade') return 4;
   return 3;
 }
 

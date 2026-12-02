@@ -7,7 +7,7 @@ const cachedGrids=new WeakMap();
 const halfWidth=bridgeRoadHalfWidth,inner=halfWidth-.1*bridgeWidthScale,outer=halfWidth+.75*bridgeWidthScale,apron=2;
 const spanInner=span=>span?.style==='timber'?spanRoadHalfWidth(span)-.1:inner;
 const spanOuter=span=>span?.style==='timber'?spanRoadHalfWidth(span)+.95:outer;
-const clearances={ram:2.7,catapult:3.3,cart:1.3};
+const clearances={ram:2.7,catapult:3.3,trebuchet:3.3,cart:1.3};
 const sides=[-1,1];
 
 export function bridgeUnitClearance(unit){return Math.max(BRIDGE_CLEARANCE,unit.r||0,clearances[unit.type]||0);}
