@@ -4,7 +4,8 @@ import {LIMESTONE_VALE,LEGACY_VALE} from './limestone-vale.js';
 // deliver genuinely distinct palettes, relief, vegetation and resources in the
 // Age of Empires tradition of clearly readable terrain types.
 const styles={
-  [LIMESTONE_VALE]:{ground:['#739357','#a6ab66','#476443'],grassTint:0xa2bb78,grass:[0x759651,0xa1af67,0x597d44],map:'#6e8852',plaza:0xac9a7d,cliff:0x918978},
+  [LIMESTONE_VALE]:{ground:['#69a83c','#98c852','#316025'],grassTint:0x99cc62,grass:[0x6ead3c,0x9ac954,0x3f7529],map:'#5e963d',plaza:0xc9a870,cliff:0x9c9686},
+  [LEGACY_VALE]:{ground:['#739357','#a6ab66','#476443'],grassTint:0xa2bb78,grass:[0x759651,0xa1af67,0x597d44],map:'#6e8852',plaza:0xac9a7d,cliff:0x918978},
   // Legacy meadow frontier — verified green dominance, do not change.
   highlands:{ground:['#638453','#a0a66b','#3b6445'],grassTint:0x97d093,grass:[0x648c45,0x86a95f,0x507b3c],map:'#567a49',plaza:0x9d998c,cliff:0x86847c},
   valley:{ground:['#57844c','#78a363','#3f6d40'],grassTint:0x94c78b,grass:[0x608d49,0x7fa75c,0x4b793c],map:'#507849',plaza:0x9a988b,cliff:0x82847b},
@@ -41,7 +42,6 @@ const styles={
   templelagoon:{ground:['#509944','#8cc65e','#2c6b31'],grassTint:0x8fd672,grass:[0x529b42,0x85c457,0x337334],map:'#458f44',plaza:0xcfb991,cliff:0x7a8870,jungle:true,shore:true,waterfall:true},
   ironfall:{ground:['#668f4f','#95b96d','#44693a'],grassTint:0x9fca84,grass:[0x65924a,0x91b668,0x49713b],map:'#5c874a',plaza:0xa7a18f,cliff:0x7c8176,rocky:true,waterfall:true},
 };
-styles[LEGACY_VALE]=styles[LIMESTONE_VALE];
 for(const style of Object.values(styles)){Object.freeze(style.ground);Object.freeze(style.grass);Object.freeze(style);}
 Object.freeze(styles);
 
@@ -88,7 +88,7 @@ export const BIOME_PROFILES=Object.freeze({
 });
 
 export const TREE_PALETTES=Object.freeze({
-  [LIMESTONE_VALE]:Object.freeze({leaf:0x53743b,leafDark:0x32502c,trunk:0x66553e,snow:0xe3e9e5,minimap:'#2b522f'}),
+  [LIMESTONE_VALE]:Object.freeze({leaf:0x488332,leafDark:0x224c21,trunk:0x614b34,snow:0xe3e9e5,minimap:'#225225'}),
   [LEGACY_VALE]:Object.freeze({leaf:0x53743b,leafDark:0x32502c,trunk:0x66553e,snow:0xe3e9e5,minimap:'#2b522f'}),
   highlands:Object.freeze({leaf:0x4f6d3b,leafDark:0x2f4b2d,trunk:0x63513b,snow:0xe3e9e5,minimap:'#254b30'}),
   valley:Object.freeze({leaf:0x4d6e3c,leafDark:0x2d4a2d,trunk:0x62503a,snow:0xe3e9e5,minimap:'#254b30'}),

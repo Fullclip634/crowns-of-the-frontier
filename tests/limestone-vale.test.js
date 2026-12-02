@@ -9,7 +9,9 @@ import {Landscape} from '../src/landscape.js';
 import {roadDistance} from '../src/terrain-layout.js';
 import {WATER_WAVE_BOUND} from '../src/water-waves.js';
 import {precacheFiles} from '../scripts/offline-assets.js';
-import {LIMESTONE_VALE,LEGACY_VALE,VALE_ART,valeMuster,valePoint,VALE_HOLD_SECONDS,VALE_SUPPLIES,valeCliffAt,valeHeight} from '../src/limestone-vale.js';
+import {LIMESTONE_VALE,LEGACY_VALE,VALE_SIZE,VALE_ART,valeMuster,valePoint,VALE_HOLD_SECONDS,VALE_SUPPLIES,valeCliffAt,valeHeight} from '../src/limestone-vale.js';
+import {biomeAtmosphereKey} from '../src/sky-atmosphere.js';
+import {terrainBiome} from '../src/terrain-biomes.js';
 
 const VALE_MUSTER=valeMuster(LIMESTONE_VALE);
 const advance=(sim,seconds)=>{for(let i=0;i<seconds*10&&!sim.ended;i++)sim.tick(.1);};
@@ -38,18 +40,34 @@ test('both ramps and the ford admit siege, cliffs block land movement and founda
   assert.equal(sim.isWater(0,0),false);
   assert.equal(sim.isWater(0,16),true);
   assert.equal(cellBlocked(0,16),true);
-  assert.equal(sim.worldSize,320);
-  assert.ok(Math.hypot(sim.spawnPositions[1].x-sim.spawnPositions[0].x,sim.spawnPositions[1].z-sim.spawnPositions[0].z)>190);
+  assert.equal(sim.worldSize,VALE_SIZE);
+  assert.equal(VALE_SIZE,400);
+  assert.ok(Math.hypot(sim.spawnPositions[1].x-sim.spawnPositions[0].x,sim.spawnPositions[1].z-sim.spawnPositions[0].z)>230);
   assert.ok(valeHeight(...Object.values(valePoint(69,-23)))>valeHeight(...Object.values(valePoint(-66,0)))+2);
-  assert.equal(cellBlocked(-51,23),true);
-  assert.equal(cellBlocked(-47,11),false);
-  assert.equal(sim.buildValid('workshop',-99,7),true);
-  assert.equal(sim.buildValid('house',-51,23,1),false);
-  assert.equal(sim.buildValid('house',-47,10,1),false);
+  const cliffSpot=valePoint(-36,18),rampSpot=valePoint(-33,8.5),buildSpot=valePoint(-86,-4);
+  assert.equal(cellBlocked(cliffSpot.x,cliffSpot.z),true);
+  assert.equal(cellBlocked(rampSpot.x,rampSpot.z),false);
+  assert.equal(sim.buildValid('workshop',buildSpot.x,buildSpot.z),true);
+  assert.equal(sim.buildValid('house',cliffSpot.x,cliffSpot.z,1),false);
+  assert.equal(sim.buildValid('house',rampSpot.x,rampSpot.z,1),false);
   assert.equal(sim.buildValid('dock',-8,37,1),false);
   for(const entity of sim.entities.filter(e=>e.kind==='building'&&e.type!=='wall'||e.kind==='unit')){
     assert.equal(valeCliffAt(entity.x,entity.z,entity.kind==='building'?entity.r:.3),false,entity.type);
   }
+  // Verify living AoE2 countryside, landmarks, shrines, relics, boss & hero generals
+  assert.equal(sim.entities.filter(e=>e.kind==='shrine').length,1);
+  assert.equal(sim.entities.filter(e=>e.kind==='relic').length,3);
+  assert.ok(sim.entities.filter(e=>e.wildlife==='sheep').length>=4);
+  assert.ok(sim.entities.filter(e=>e.wildlife==='boar').length>=2);
+  assert.ok(sim.entities.filter(e=>e.wildlife==='deer'||e.wildlife==='doe').length>=9);
+  assert.ok(sim.entities.filter(e=>e.water&&e.type==='food').length>=10);
+  assert.ok(sim.entities.some(e=>e.owner===0&&e.type.startsWith('hero_')));
+  assert.ok(sim.entities.some(e=>e.owner===1&&e.displayName==='Warden Corvin'));
+  assert.ok(sim.battlefieldProps.length>=16);
+  // Chapter XX exclusive palette & atmosphere leave other maps untouched
+  assert.equal(biomeAtmosphereKey(LIMESTONE_VALE),'limestonevale');
+  assert.equal(biomeAtmosphereKey('highlands'),'temperate');
+  assert.notEqual(terrainBiome(LIMESTONE_VALE).ground[0],terrainBiome('highlands').ground[0]);
 
   sim.tickAI=()=>{};
   const start=valePoint(-53,0),end=valePoint(58,-23);
@@ -64,7 +82,7 @@ test('both ramps and the ford admit siege, cliffs block land movement and founda
   for(const tower of sim.owned(1,'building','tower'))tower.cooldown=1e6;
   sim.command([ram.id],{type:'attack',target:gate.id});
   const passed=new Set();
-  for(let n=0;n<1250&&gate.hp>0;n++){
+  for(let n=0;n<1600&&gate.hp>0;n++){
     sim.tick(.1);
     assert.equal(sim.isWater(ram.x,ram.z),false);
     assert.equal(valeCliffAt(ram.x,ram.z),false);
@@ -75,7 +93,7 @@ test('both ramps and the ford admit siege, cliffs block land movement and founda
   assert.ok(gate.hp<=0,'the ram can reach and destroy the gate using ordinary orders');
   assert.deepEqual([...passed],['western ramp','ford','eastern ramp']);
   sim.command([ram.id],{type:'move',...end});
-  for(let n=0;n<100&&Math.hypot(ram.x-end.x,ram.z-end.z)>1.5;n++)sim.tick(.1);
+  for(let n=0;n<140&&Math.hypot(ram.x-end.x,ram.z-end.z)>1.5;n++)sim.tick(.1);
   assert.ok(Math.hypot(ram.x-end.x,ram.z-end.z)<=1.5,'ram actually arrives on the eastern hill');
 });
 
@@ -113,7 +131,7 @@ test('Limestone Vale runs timed raids and completes all objectives through a sav
   const force=sim.owned(0,'unit').filter(e=>['spearman','swordsman','archer'].includes(e.type)).slice(0,3);
   assert.equal(force.length,3);
   sim.command(force.map(e=>e.id),{type:'move',...VALE_MUSTER});
-  advance(sim,35);
+  advance(sim,50);
   assert.equal(sim.campaignState.stage,2);
   const keep=sim.owned(1,'building','keep')[0],capital=sim.owned(1,'building','towncenter')[0];
   const gate=sim.owned(1,'building','gate')[0];

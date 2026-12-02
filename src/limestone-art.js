@@ -11,8 +11,8 @@ function fitPiece(model,site,land){
   const geometry=model.geometry.clone();
   const size=model.geometry.boundingBox.getSize(new THREE.Vector3());
   const position=geometry.attributes.position,follow=site.follow;
-  const base=follow?0:Math.min(land.heightAt(site.x,site.z),land.heightAt(site.x-5,site.z),land.heightAt(site.x+5,site.z),
-    land.heightAt(site.x,site.z-5),land.heightAt(site.x,site.z+5))-.45;
+  const base=follow?0:Math.min(land.heightAt(site.x,site.z),land.heightAt(site.x-6,site.z),land.heightAt(site.x+6,site.z),
+    land.heightAt(site.x,site.z-6),land.heightAt(site.x,site.z+6))-.65;
   geometry.scale(site.width/size.x,(site.height||.28)/size.y,site.depth/size.z);
   if(follow&&land.map!==LEGACY_VALE){
     // Bury the manufactured outer edges so the road surface tapers into soil.
@@ -28,7 +28,7 @@ function fitPiece(model,site,land){
     for(let i=0;i<position.count;i++){
       const x=position.getX(i),z=position.getZ(i);
       // These shallow surface pieces follow the same ground that units use.
-      position.setY(i,land.surfaceHeightAt(x,z)+.025+position.getY(i));
+      position.setY(i,land.surfaceHeightAt(x,z)+.028+position.getY(i));
     }
     geometry.computeVertexNormals();
   }
@@ -57,7 +57,8 @@ export async function addLimestoneArt(view){
         if(!batches.has(key))batches.set(key,[]);
         batches.get(key).push(fitPiece(models.get(site.model),site,land));
       }
-      const material=shadeBattlefieldFog(standardMaterial({map,roughness:.92}),view);
+      const hasVertexColors=[...models.values()].every(model=>Boolean(model.geometry.attributes.color));
+      const material=shadeBattlefieldFog(standardMaterial({map,roughness:.89,metalness:.02,vertexColors:hasVertexColors}),view);
       for(const [name,geometries] of batches){
         const geometry=mergeGeometries(geometries);
         for(const part of geometries)part.dispose();

@@ -1,4 +1,4 @@
-import {LIMESTONE_VALE,isLimestoneVale} from './limestone-vale.js';
+import {LIMESTONE_VALE,VALE_ART,isLimestoneVale} from './limestone-vale.js';
 import * as THREE from 'three';
 import {standardMaterial,nodeRuntime} from './render-runtime.js';
 import {seededRandom} from './data.js';
@@ -201,6 +201,43 @@ function groundMap(landscape,quality='high',barriers=null){
     ctx.fillStyle=grad;ctx.beginPath();ctx.arc(px,py,rad,0,Math.PI*2);ctx.fill();
   }
   const scale=mapSize/size;
+  if(landscape.map===LIMESTONE_VALE&&typeof ctx.createRadialGradient==='function'){
+    // Chapter XX exclusive AoE2:DE painterly surface brushwork: sunlit golden-ochre dirt clearings,
+    // lush spring-emerald meadow glows, deep mossy woodland shadow pockets & grounded cliff-foot humus.
+    const valeRng=seededRandom(landscape.seed+2048);
+    const valeBrush=[
+      ['rgba(218,174,98,0.34)','rgba(196,148,76,0.12)'],
+      ['rgba(154,210,74,0.24)','rgba(118,176,58,0.08)'],
+      ['rgba(30,68,24,0.26)','rgba(42,84,32,0.08)'],
+    ];
+    for(let i=0;i<92;i++){
+      const wx=(valeRng()-.5)*landscape.worldSize*.96,wz=(valeRng()-.5)*landscape.worldSize*.96;
+      const px=(wx+half)*scale,py=(wz+half)*scale,rad=(16+valeRng()*38)*scale;
+      const [c0,c1]=valeBrush[i%valeBrush.length];
+      const grad=ctx.createRadialGradient(px,py,rad*.10,px,py,rad);
+      grad.addColorStop(0,c0);grad.addColorStop(.58,c1);grad.addColorStop(1,'rgba(0,0,0,0)');
+      ctx.fillStyle=grad;ctx.beginPath();ctx.arc(px,py,rad,0,Math.PI*2);ctx.fill();
+    }
+    // Warm sunlit worn village aprons around both starting hilltops & crossing glades
+    for(const site of landscape.startingSites||[]){
+      const sx=(site.x+half)*scale,sz=(site.z+half)*scale,rad=(site.r*2.4+5.5)*scale;
+      const grad=ctx.createRadialGradient(sx,sz,rad*.14,sx,sz,rad);
+      grad.addColorStop(0,'rgba(212,168,96,0.42)');
+      grad.addColorStop(.55,'rgba(186,144,78,0.18)');
+      grad.addColorStop(1,'rgba(0,0,0,0)');
+      ctx.fillStyle=grad;ctx.beginPath();ctx.arc(sx,sz,rad,0,Math.PI*2);ctx.fill();
+    }
+    // Ground every sculpted Blender limestone cliff seamlessly into valley humus
+    for(const site of VALE_ART){
+      if(site.follow)continue;
+      const cx=(site.x+half)*scale,cz=(site.z+half)*scale,rad=Math.max(site.width,site.depth)*.76*scale;
+      const grad=ctx.createRadialGradient(cx,cz,rad*.22,cx,cz,rad);
+      grad.addColorStop(0,'rgba(36,46,28,0.44)');
+      grad.addColorStop(.62,'rgba(56,64,42,0.18)');
+      grad.addColorStop(1,'rgba(0,0,0,0)');
+      ctx.fillStyle=grad;ctx.beginPath();ctx.arc(cx,cz,rad,0,Math.PI*2);ctx.fill();
+    }
+  }
   const shore=landscape.map==='coast'||landscape.map==='archipelago'||landscape.map==='templelagoon';
   const jungle=isJungleBiome(landscape.map);
   for(const channel of landscape.channels()){
@@ -293,6 +330,7 @@ function buildGroundMaterial(view){
   const land=view.landscape,material=standardMaterial({map:groundMap(land,view.settings.quality,view.sim?.barriers),bumpMap:groundRelief(land.seed),bumpScale:.09,roughness:1});
   applyGroundSurface(material,land,view.settings.quality,view.atmosphereUniforms);
   view.battleFog.scale.value=1/land.worldSize;
+  view.fogTint?.setHex?.(land.map===LIMESTONE_VALE?0x0b1810:0x13201e);
   shadeBattlefieldFog(material,view);
   return material;
 }

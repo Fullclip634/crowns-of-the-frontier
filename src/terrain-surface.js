@@ -3,6 +3,7 @@ import {nodeRuntime} from './render-runtime.js';
 import {terrainRoadPaths,strokeTaperedRoad,paintSettlementPaving} from './terrain-layout.js';
 import {terrainBiome,isSnowBiome,isAridBiome,isRockyBiome,isVolcanicBiome} from './terrain-biomes.js';
 import {createAtmosphereUniforms,CLOUD_SHADOW_GLSL} from './atmosphere-uniforms.js';
+import {LIMESTONE_VALE} from './limestone-vale.js';
 
 export function roadMask(land,quality='high'){
   const paths=terrainRoadPaths(land),size=quality==='low'?512:768,canvas=document.createElement('canvas');canvas.width=canvas.height=size;
@@ -58,8 +59,9 @@ export function applyTerrainShading(material,land,quality,surfaces,dimensions,at
   material.bumpMap?.dispose();material.bumpMap=null;
   material.normalMap=normal||null;material.roughnessMap=null;
   const biome=terrainBiome(land.map),snow=isSnowBiome(land.map),arid=isAridBiome(land.map),volcanic=Boolean(biome.ash),rocky=isRockyBiome(land.map);
+  const limestoneVale=land.map===LIMESTONE_VALE;
   const shore=!snow&&!volcanic&&((land.channels?.()?.length||0)>0||land.map==='coast'||land.map==='archipelago');
-  const amount=snow?.82:arid?.90:rocky?.92:.88;
+  const amount=snow?.82:arid?.90:rocky?.92:limestoneVale?.90:.88;
   for(const texture of material.frontierOwnedTextures||[])texture.dispose();
   const roads=roadMask(land,quality);material.frontierOwnedTextures=[roads];
   const atm=atmosphere||createAtmosphereUniforms();
@@ -70,12 +72,13 @@ export function applyTerrainShading(material,land,quality,surfaces,dimensions,at
     grassNormal:{value:normal||null},soilNormal:{value:normal?(soil.normal||grass.normal):null},rockNormal:{value:normal?(rock.normal||grass.normal):null},
     grassArm:{value:quality==='high'?grass.arm||null:null},soilArm:{value:quality==='high'?soil.arm||grass.arm||null:null},rockArm:{value:quality==='high'?rock.arm||grass.arm||null:null},
     scale:{value:new THREE.Vector3(land.renderSize/(dimensions.grass||2),land.renderSize/(dimensions.soil||1.3),land.renderSize/(dimensions.rock||90))},
-    amount:{value:amount},tint:{value:new THREE.Color(snow?0xf8fbff:volcanic?0xc8ced8:arid?0xf6e6c8:rocky?0xe5e7df:0xe8edd8)},grassTint:{value:new THREE.Color(biome.grassTint)},
-    soilTint:{value:new THREE.Color(snow?0xdbe6ec:volcanic?0x3a3b42:arid?0xd6ae72:shore?0xdecb9c:0xc6b89a)},
+    amount:{value:amount},tint:{value:new THREE.Color(snow?0xf8fbff:volcanic?0xc8ced8:arid?0xf6e6c8:rocky?0xe5e7df:limestoneVale?0xf2f0dc:0xe8edd8)},grassTint:{value:new THREE.Color(biome.grassTint)},
+    soilTint:{value:new THREE.Color(snow?0xdbe6ec:volcanic?0x3a3b42:arid?0xd6ae72:limestoneVale?0xe2be7c:shore?0xdecb9c:0xc6b89a)},
     macroReference:{value:new THREE.Color(biome.ground[0])},macroStrength:{value:snow?.38:1},
     cliffTint:{value:new THREE.Color(biome.cliff||0x86847c)},
     plazaTint:{value:new THREE.Color(biome.plaza||0x9d998c)},
     biomeFlags:{value:new THREE.Vector4(snow?1:0,arid&&!volcanic?1:0,volcanic?1:0,shore?1:0)},
+    limestoneVale,
     roads:{value:roads},
     cloudMap:atm.cloudMap,cloudOffset:atm.cloudOffset,cloudScale:atm.cloudScale,cloudStrength:atm.cloudStrength,
     wetness:atm.wetness,iblSky:atm.iblSky,
@@ -108,6 +111,29 @@ export function applyTerrainShading(material,land,quality,surfaces,dimensions,at
       float basaltGrit = sin(vTerrainWorldPos.x * 4.8 + vTerrainWorldPos.z * 3.9) * cos(vTerrainWorldPos.z * 4.3 - vTerrainWorldPos.x * 5.1);
       vec3 basaltMono = mix(vec3(dot(grassSample, vec3(0.3, 0.59, 0.11))), grassSample, 0.38);
       vec3 lushGrass = mix(basaltMono, soilSample * 0.58, 0.14) * frontierTerraingrassTint * mix(vec3(0.46, 0.48, 0.53), vec3(0.84, 0.82, 0.86), smoothstep(-0.52, 0.52, ashDrift)) * (0.94 + 0.08 * basaltGrit) * terrainMacro;`
+    : limestoneVale ? `
+      // Chapter XX exclusive AoE2:DE painterly ground: vibrant sunlit emerald-lime glades organically
+      // interwoven with warm golden-ochre worn dirt clearings and crisp ragged grass-tuft borders.
+      float cloverDapple = sin(vTerrainWorldPos.x * 0.34 + vTerrainWorldPos.z * 0.28) * cos(vTerrainWorldPos.x * 0.24 - vTerrainWorldPos.z * 0.40);
+      float gladeTone = sin(vTerrainWorldPos.x * 0.095 - vTerrainWorldPos.z * 0.115 + sin(vTerrainWorldPos.x * 0.055) * 1.8);
+      float tuftGrain = sin(vTerrainWorldPos.x * 3.1 + cos(vTerrainWorldPos.z * 2.4)) * cos(vTerrainWorldPos.z * 2.9 - sin(vTerrainWorldPos.x * 2.2));
+      float fineGrain = sin(vTerrainWorldPos.x * 7.6 - vTerrainWorldPos.z * 6.8) * cos(vTerrainWorldPos.z * 7.1 + vTerrainWorldPos.x * 5.9);
+      vec3 meadowPalette = mix(vec3(0.56, 0.84, 0.48), vec3(1.18, 1.32, 0.68), smoothstep(-0.54, 0.52, cloverDapple * 0.56 + gladeTone * 0.48));
+      vec3 emeraldTurf = grassSample * frontierTerraingrassTint * terrainMacro * meadowPalette * (0.94 + 0.12 * tuftGrain + 0.05 * fineGrain);
+      vec2 valeWarp = vTerrainWorldPos.xz * 0.068 + vec2(
+        sin(vTerrainWorldPos.z * 0.092 + cos(vTerrainWorldPos.x * 0.074) * 1.45) * 0.92,
+        cos(vTerrainWorldPos.x * 0.088 - sin(vTerrainWorldPos.z * 0.078) * 1.35) * 0.92
+      );
+      float valeFieldA = sin(valeWarp.x * 1.72 + cos(valeWarp.y * 1.48)) * cos(valeWarp.y * 1.56 - sin(valeWarp.x * 1.36));
+      float valeFieldB = sin(vTerrainWorldPos.x * 0.19 - vTerrainWorldPos.z * 0.15 + valeFieldA * 1.6);
+      float valeGrassLuma = dot(grassSample, vec3(0.3, 0.59, 0.11));
+      float valeDirtMask = smoothstep(0.16, 0.56, valeFieldA * 0.66 + valeFieldB * 0.26 + (0.48 - valeGrassLuma) * 0.36 + tuftGrain * 0.08) * (1.0 - smoothstep(0.28, 0.70, terrainBlend.z));
+      float valeDirtCore = smoothstep(0.34, 0.82, valeDirtMask);
+      vec3 valeSoilTex = mix(vec3(dot(soilSample, vec3(0.3, 0.59, 0.11))), soilSample, 0.65);
+      vec3 valeOchreRim = valeSoilTex * vec3(1.20, 0.86, 0.44);
+      vec3 valeOchreSun = valeSoilTex * vec3(1.48, 1.16, 0.64) * (0.95 + 0.09 * fineGrain);
+      vec3 valeOchre = mix(valeOchreRim, valeOchreSun, valeDirtCore) * mix(vec3(1.0), terrainMacro, 0.40);
+      vec3 lushGrass = mix(emeraldTurf, valeOchre, valeDirtMask * 0.90);`
     : `
       float cloverDapple = sin(vTerrainWorldPos.x * 0.38 + vTerrainWorldPos.z * 0.31) * cos(vTerrainWorldPos.x * 0.27 - vTerrainWorldPos.z * 0.44);
       float gladeTone = sin(vTerrainWorldPos.x * 0.11 - vTerrainWorldPos.z * 0.14 + sin(vTerrainWorldPos.x * 0.06) * 1.6);
@@ -144,7 +170,7 @@ export function applyTerrainShading(material,land,quality,surfaces,dimensions,at
         finalSoil = mix(finalSoil, beachSand, terrainBeach);
       }` : '';
   const snowRoughGlsl=snow ? 'terrainRoughness = mix(terrainRoughness, 0.44, 0.38);' : '';
-  const soilSampleGlsl=volcanic
+  const soilSampleGlsl=(volcanic||limestoneVale)
     ? 'vec3 soilSample = mix(texture2D(frontierTerrainsoil, soilUv).rgb, texture2D(frontierTerrainsoil, antiTileRot * (soilUv * 0.19) + vec2(0.31, 0.17)).rgb, 0.44);'
     : `vec3 soilSample = vec3(0.5);
       if (terrainBlend.y > 0.005${shore?' || terrainBeach > 0.01':''}) {
@@ -180,7 +206,7 @@ export function applyTerrainShading(material,land,quality,surfaces,dimensions,at
     ? ''
     : ' * frontierCloudLight(vTerrainWorldPos.xz, frontierTerraincloudMap, frontierTerraincloudOffset, frontierTerraincloudScale, frontierTerraincloudStrength, frontierTerrainiblSky)';
   material.onBeforeCompile=shader=>{
-    for(const [key,value]of Object.entries(uniforms))if(key!=='atmosphere'&&key!=='lowDetail')shader.uniforms['frontierTerrain'+key]=value;
+    for(const [key,value]of Object.entries(uniforms))if(key!=='atmosphere'&&key!=='lowDetail'&&key!=='limestoneVale')shader.uniforms['frontierTerrain'+key]=value;
     shader.vertexShader='attribute vec3 terrainMix;\nvarying vec3 vTerrainMix;\nvarying vec3 vTerrainWorldPos;\nvarying vec3 vTerrainWorldNormal;\nvarying float vTerrainNormalY;\n'+shader.vertexShader;
     shader.vertexShader=shader.vertexShader.replace('#include <color_vertex>','#include <color_vertex>\nvTerrainMix = terrainMix;\nvTerrainWorldPos = position;\nvTerrainWorldNormal = normalize(normal);\nvTerrainNormalY = normal.y;');
     shader.fragmentShader=`varying vec3 vTerrainMix;
@@ -261,7 +287,7 @@ export function applyTerrainShading(material,land,quality,surfaces,dimensions,at
       vec3 terrainMacro = mix(vec3(1.0), clamp(diffuseColor.rgb / frontierTerrainmacroReference, vec3(0.68), vec3(1.26)), frontierTerrainmacroStrength);${grassGlsl}
       float strataWarp = sin(vTerrainWorldPos.x * 0.19) * 1.5 + cos(vTerrainWorldPos.z * 0.19) * 1.5;
       float strata = 0.84 + 0.20 * sin(vTerrainWorldPos.y * 6.4 + strataWarp) + 0.08 * cos(vTerrainWorldPos.y * 15.2 + strataWarp * 1.7);${rockGlsl}
-      vec3 finalRock = mix(rawRock, lushGrass * 0.90, ledgeDust * ${snow?'0.68':desert?'0.12':volcanic?'0.16':'0.36'});
+      vec3 finalRock = mix(rawRock, lushGrass * 0.90, ledgeDust * ${snow?'0.68':desert?'0.12':volcanic?'0.16':limestoneVale?'0.52':'0.36'});
       vec3 finalSoil = soilSample * frontierTerrainsoilTint * mix(1.0, 0.70, terrainShore) * mix(1.0, 0.88, terrainRoad);${beachSoilGlsl}
       vec3 terrainColor = lushGrass * terrainBlend.x + finalSoil * terrainBlend.y + finalRock * terrainBlend.z;
       // Real 1k CC0 medieval flagstone cobblestone plazas around settlements.

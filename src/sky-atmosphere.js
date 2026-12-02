@@ -2,8 +2,12 @@ import * as THREE from 'three';
 import {environmentGenerator,basicMaterial,nodeRuntime} from './render-runtime.js';
 import {isSnowBiome,terrainBiome} from './terrain-biomes.js';
 import {ensureAtmosphereUniforms} from './atmosphere-uniforms.js';
+import {LIMESTONE_VALE} from './limestone-vale.js';
 
 const ATMOSPHERES=Object.freeze({
+  limestonevale:Object.freeze({skyHex:0x9fc2d0,zenithHex:0x2d68a6,hemiGroundHex:0x7b984c,envZenith:'#2d68a6',envHorizon:'#e2f0f6',envGround:'#5a783a',
+    iblSkyHex:0x4684c2,iblHorizonHex:0xe0eef5,iblGroundHex:0x728f48,iblIntensity:.50,
+    sunHex:0xffebc2,fillHex:0xd4ecff,keyIntensity:3.40,fillIntensity:1.48,exposure:1.15,hazeNear:116,hazeFar:310}),
   winter:Object.freeze({skyHex:0xc4d3df,zenithHex:0x4a739c,hemiGroundHex:0x9eb2c2,envZenith:'#4a739c',envHorizon:'#e6f0f6',envGround:'#94a4ad',
     iblSkyHex:0x5e8ec0,iblHorizonHex:0xe2eef5,iblGroundHex:0x98aab6,iblIntensity:.48,
     sunHex:0xfff2e0,fillHex:0xd3e6ff,keyIntensity:3.04,fillIntensity:1.48,exposure:1.10,hazeNear:78,hazeFar:228}),
@@ -25,6 +29,7 @@ const STORM_ZENITH=0x4c5d69,NIGHT_ZENITH=0x060d1c;
 
 /** Resolve the biome key and atmosphere palette for a map identifier. */
 export function biomeAtmosphereKey(map){
+  if(map===LIMESTONE_VALE)return 'limestonevale';
   if(isSnowBiome(map))return 'winter';
   const biome=terrainBiome(map);
   if(biome.ash)return 'volcanic';

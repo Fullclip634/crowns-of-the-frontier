@@ -276,28 +276,29 @@ export const CAMPAIGN_SCRIPTS={
       {at:80,id:'c18-kael-flank',speaker:'Warlord Kael',role:'enemy',text:'Outriders! Sweep through the shallow coral ford and raid their workers!',reinforce:{owner:1,type:'outrider',count:4}},
       {at:135,id:'c18-iven-aid',speaker:'Admiral Iven',role:'ally',text:'Fresh Sunward lancers landing to reinforce your temple push!',reinforce:{owner:3,type:'knight',count:3}},
     ]},
-  campaign20:{speaker:'Marshal Elian',intro:'Corvin is sending raiders over the ford. Keep the town center standing and stockpile supplies. When we hold the western hill, we march for his fortress.',
+  campaign20:{speaker:'Marshal Elian',intro:'Warden Corvin has fortified the eastern limestone ridge and sealed the grand valley crossing! Hold our sunlit terrace, gather timber and gold from the glades, and prepare your siege train—when the valley is secure, we storm his citadel!',
     stages:[
-      {title:'Hold the western hill',text:'Protect your town center for 2 minutes 15 seconds and gather 300 resources.',seconds:VALE_HOLD_SECONDS,
+      {title:'Hold the western terrace',text:'Protect your town center for 2 minutes 15 seconds and gather 300 supplies while fending off Corvin’s crossing raids.',seconds:VALE_HOLD_SECONDS,
         done:(s,q)=>q.elapsed>=VALE_HOLD_SECONDS&&s.stats.gathered>=VALE_SUPPLIES,
-        dialogue:'The town stands and the stores are full. Lead three soldiers across the ford to secure a foothold.'},
-      {title:'Secure the eastern bank',text:'Bring three soldiers to the marked area beyond the ford. Scouts do not count.',marker:valeMuster(LIMESTONE_VALE),
+        dialogue:'Our terrace holds and the war-chests are stocked! Lead at least three soldiers across the turquoise Limestone Ford to seize the eastern bank.'},
+      {title:'Seize the eastern bank',text:'Cross the Limestone Ford with at least three combat soldiers to claim the eastern bank staging ground. Scouts do not count.',marker:valeMuster(LIMESTONE_VALE),
         done:s=>{
           const {x,z}=valeMuster(s.options.map);
-          return army(s).filter(e=>Math.hypot(e.x-x,e.z-z)<9&&e.x>8).length>=3;
+          return army(s).filter(e=>Math.hypot(e.x-x,e.z-z)<10&&e.x>8).length>=3;
         },
-        dialogue:'The eastern bank is ours. Take your siege engines up the ramp and destroy Corvin’s keep and town center.'},
-      {title:'Take Corvin’s stronghold',text:'Destroy Corvin’s keep and town center.',targetOwners:[1],
+        dialogue:'The eastern bank is ours—and fresh siege engines are rolling out of our town! Clear Corvin’s toll watchpost, climb the eastern cliff ramp, and shatter his ridge citadel!'},
+      {title:'Storm Corvin’s ridge citadel',text:'Breach Corvin’s ridge gate and destroy both Corvin’s stronghold (Castle) and Town Center.',targetOwners:[1],
         done:s=>!s.count(1,'building','keep')&&!s.count(1,'building','towncenter'),
-        dialogue:'Corvin’s stronghold has fallen. The river crossing is open again.'},
+        dialogue:'Corvin’s fortress lies in rubble and the sunlit banners fly over Limestone Vale! The frontier is free from river to summit!'},
     ],
     optional:{text:'Finish with at least eight villagers alive.',done:s=>s.count(0,'unit','villager')>=8},
     events:[
-      {at:54,id:'c20-first-raid',speaker:'Warden Corvin',text:'Spearmen, take the ford. See how well they can hold that hill.',reinforce:{owner:1,type:'spearman',count:5}},
-      {at:107,id:'c20-second-raid',speaker:'Warden Corvin',text:'Archers, cover the climb. Keep them away from the ford.',reinforce:{owner:1,type:'archer',count:4}},
-      {at:122,id:'c20-hard-ram',minDifficulty:'hard',speaker:'Warden Corvin',text:'Bring up the ram. Break their defenses.',reinforce:{owner:1,type:'ram',count:1}},
-      {at:135,id:'c20-siege-aid',afterStage:1,text:'A ram has arrived at our town. Keep it behind your infantry until you reach the hill.',reinforce:{type:'ram',count:1}},
-      {at:135,id:'c20-mangonel-aid',afterStage:2,text:'Our mangonel is ready at the town. Use it to clear the defenders before bringing up the ram.',reinforce:{type:'catapult',count:1}},
+      {at:54,id:'c20-first-raid',speaker:'Warden Corvin',role:'enemy',text:'Spearmen, charge across the limestone ford! Test how well they guard that western hill!',reinforce:{owner:1,type:'spearman',count:5}},
+      {at:107,id:'c20-second-raid',speaker:'Warden Corvin',role:'enemy',text:'Archers, loose volleys up the slope! Keep them pinned off my crossing!',reinforce:{owner:1,type:'archer',count:4}},
+      {at:122,id:'c20-hard-ram',minDifficulty:'hard',speaker:'Warden Corvin',role:'enemy',text:'Roll the battering ram over the ford! Crack their hill defenses wide open!',reinforce:{owner:1,type:'ram',count:1}},
+      {at:135,id:'c20-siege-aid',afterStage:1,speaker:'Marshal Elian',role:'ally',text:'A Battering Ram and heavy escort have arrived at our western town! Advance them behind your frontline toward the ford.',reinforce:{type:'ram',count:1}},
+      {at:135,id:'c20-mangonel-aid',afterStage:2,speaker:'Marshal Elian',role:'ally',text:'Our Mangonel battery is ready! Use it to smash Corvin’s ridge defenders before pushing through the gate!',reinforce:{type:'catapult',count:1}},
+      {at:150,id:'c20-cavalry-aid',afterStage:2,speaker:'Marshal Elian',role:'ally',text:'Two fresh Knights ride out from the western terrace to flank Corvin’s toll watchpost and ridge garrison!',reinforce:{type:'knight',count:2}},
     ]},
   campaign19:{speaker:'Queen Maren',intro:'Every banner in the realm meets here at Deepwood Ravine! You hold the center alongside Dragon Marshal Lin of the Jade Empire and my Royal Guard. Three Imperial warlords stand beyond the central pass. Lead our coalition through the ravine and defeat them!',
     stages:[

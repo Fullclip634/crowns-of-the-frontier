@@ -121,8 +121,8 @@ export const CAMPAIGN_NODES=Object.freeze([
     unlockAfter:'campaign18',
   },
   {
-    id:'campaign20',act:'act5',x:830,y:100,region:'Limestone Vale',archetype:'Hilltop Siege',
-    lore:'Two hilltop settlements share the only ford in the valley. Warden Corvin’s raids threaten the western town.',
+    id:'campaign20',act:'act5',x:830,y:100,region:'Limestone Vale',archetype:'Grand Terraced Citadel Siege',
+    lore:'A sprawling 400×400 emerald river valley—the grandest battlefield in the chronicle—ringed by towering stratified limestone cliffs, twin turquoise fords, sacred glades, and Warden Corvin’s elevated stone citadel.',
     unlockAfter:'campaign19',
   },
 ]);

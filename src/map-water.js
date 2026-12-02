@@ -1,4 +1,4 @@
-import {LIMESTONE_VALE,LEGACY_VALE,VALE_FORD} from './limestone-vale.js';
+import {LIMESTONE_VALE,LEGACY_VALE,VALE_FORD,VALE_SOUTH_FORD} from './limestone-vale.js';
 // Single source of truth for water channels. Landscape (mesh, water, bridges)
 // and Simulation (navigation, placement, water detection) must agree exactly,
 // or players walk on invisible rivers. Legacy definitions are preserved byte
@@ -20,7 +20,7 @@ const CHANNELS=Object.freeze({
 // Crossable shallow river fords (walkable turquoise sandy shoals where land armies
 // can wade across alongside stone & timber bridges; never blocks visual water).
 const FORDS=Object.freeze({
-  [LIMESTONE_VALE]:Object.freeze([VALE_FORD]),
+  [LIMESTONE_VALE]:Object.freeze([VALE_FORD,VALE_SOUTH_FORD]),
   [LEGACY_VALE]:Object.freeze([VALE_FORD]),
   waterfallgorge:Object.freeze([{center:0,z:-44,halfLength:12,halfWidth:7.5}]),
   frostfallsiege:Object.freeze([{center:-6,z:-48,halfLength:12,halfWidth:7.0}]),

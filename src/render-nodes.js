@@ -180,6 +180,7 @@ export function terrain(material,u){
   const isArid=!!(biomeVec&&!isSnow&&biomeVec.y>.5);
   const isVolcanic=!!(biomeVec&&!isSnow&&!isArid&&biomeVec.z>.5);
   const isShore=!!(biomeVec&&biomeVec.w>.5);
+  const isLimestoneVale=!!u.limestoneVale;
   const worldNormal=varying(normalize(normalLocal)),worldNormalY=worldNormal.y;
   const coords=[uv().mul(scale.x),uv().mul(scale.y),uv().mul(scale.z).mul(5.5)];
   const rotUv=p=>vec2(p.x.mul(.836).sub(p.y.mul(.548)),p.x.mul(.548).add(p.y.mul(.836)));
@@ -235,6 +236,28 @@ export function terrain(material,u){
     const basaltGrit=sin(worldPos.x.mul(4.8).add(worldPos.z.mul(3.9))).mul(cos(worldPos.z.mul(4.3).sub(worldPos.x.mul(5.1))));
     const basaltMono=mix(vec3(dot(grassSample,lumaWeights)),grassSample,.38);
     grassCol=mix(basaltMono,soilSample.mul(.58),.14).mul(value(u.grassTint,'color')).mul(mix(vec3(.46,.48,.53),vec3(.84,.82,.86),smoothstep(-.52,.52,ashDrift))).mul(float(.94).add(basaltGrit.mul(.08))).mul(macro);
+  }else if(isLimestoneVale){
+    // Chapter XX exclusive AoE2:DE painterly ground (100% WebGPU/WebGL2 parity)
+    const cloverDapple=sin(worldPos.x.mul(.34).add(worldPos.z.mul(.28))).mul(cos(worldPos.x.mul(.24).sub(worldPos.z.mul(.40))));
+    const gladeTone=sin(worldPos.x.mul(.095).sub(worldPos.z.mul(.115)).add(sin(worldPos.x.mul(.055)).mul(1.8)));
+    const tuftGrain=sin(worldPos.x.mul(3.1).add(cos(worldPos.z.mul(2.4)))).mul(cos(worldPos.z.mul(2.9).sub(sin(worldPos.x.mul(2.2)))));
+    const fineGrain=sin(worldPos.x.mul(7.6).sub(worldPos.z.mul(6.8))).mul(cos(worldPos.z.mul(7.1).add(worldPos.x.mul(5.9))));
+    const meadowPalette=mix(vec3(.56,.84,.48),vec3(1.18,1.32,.68),smoothstep(-.54,.52,cloverDapple.mul(.56).add(gladeTone.mul(.48))));
+    const emeraldTurf=grassSample.mul(value(u.grassTint,'color')).mul(macro).mul(meadowPalette).mul(float(.94).add(tuftGrain.mul(.12)).add(fineGrain.mul(.05)));
+    const valeWarp=worldPos.xz.mul(.068).add(vec2(
+      sin(worldPos.z.mul(.092).add(cos(worldPos.x.mul(.074)).mul(1.45))).mul(.92),
+      cos(worldPos.x.mul(.088).sub(sin(worldPos.z.mul(.078)).mul(1.35))).mul(.92),
+    ));
+    const valeFieldA=sin(valeWarp.x.mul(1.72).add(cos(valeWarp.y.mul(1.48)))).mul(cos(valeWarp.y.mul(1.56).sub(sin(valeWarp.x.mul(1.36)))));
+    const valeFieldB=sin(worldPos.x.mul(.19).sub(worldPos.z.mul(.15)).add(valeFieldA.mul(1.6)));
+    const valeGrassLuma=dot(grassSample,lumaWeights);
+    const valeDirtMask=smoothstep(.16,.56,valeFieldA.mul(.66).add(valeFieldB.mul(.26)).add(float(.48).sub(valeGrassLuma).mul(.36)).add(tuftGrain.mul(.08))).mul(float(1).sub(smoothstep(.28,.70,weights.z)));
+    const valeDirtCore=smoothstep(.34,.82,valeDirtMask);
+    const valeSoilTex=mix(vec3(dot(soilSample,lumaWeights)),soilSample,.65);
+    const valeOchreRim=valeSoilTex.mul(vec3(1.20,.86,.44));
+    const valeOchreSun=valeSoilTex.mul(vec3(1.48,1.16,.64)).mul(float(.95).add(fineGrain.mul(.09)));
+    const valeOchre=mix(valeOchreRim,valeOchreSun,valeDirtCore).mul(mix(vec3(1),macro,.40));
+    grassCol=mix(emeraldTurf,valeOchre,valeDirtMask.mul(.90));
   }else{
     const cloverDapple=sin(worldPos.x.mul(.38).add(worldPos.z.mul(.31))).mul(cos(worldPos.x.mul(.27).sub(worldPos.z.mul(.44))));
     const gladeTone=sin(worldPos.x.mul(.11).sub(worldPos.z.mul(.14)).add(sin(worldPos.x.mul(.06)).mul(1.6)));
@@ -279,7 +302,7 @@ export function terrain(material,u){
     const baseRock=rockSample.mul(value(u.cliffTint,'color')).mul(strata).mul(float(1).sub(crevice.mul(.50)));
     rawRock=mix(baseRock,baseRock.mul(vec3(1.16,1.12,1.01)).add(vec3(.06,.05,.03)),rimHighlight.mul(.65));
   }
-  const rockCol=mix(rawRock,grassCol.mul(.90),ledgeDust.mul(isSnow?.68:isArid?.12:isVolcanic?.16:.36));
+  const rockCol=mix(rawRock,grassCol.mul(.90),ledgeDust.mul(isSnow?.68:isArid?.12:isVolcanic?.16:isLimestoneVale?.52:.36));
   const baseTerrainColor=grassCol.mul(weights.x).add(soilCol.mul(weights.y)).add(rockCol.mul(weights.z));
   const pavingHolder=u.paving||u.rock;
   const pavingUv=worldPos.xz.mul(.36);
