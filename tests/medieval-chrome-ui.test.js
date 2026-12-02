@@ -28,6 +28,12 @@ test('medieval-chrome.css uses zero backdrop-filter blur, guards reduced motion,
   assert.match(css,/html\.reduced-motion/,'respects in-game reduced-motion toggle');
   assert.match(css,/frontier-warcamp-hero\.jpg/,'applies dusk war-camp key art');
   assert.match(css,/campaign-parchment-atlas\.jpg/,'applies illuminated parchment atlas art');
+  assert.match(rulesOnly,/@media\(max-width:960px\),\(max-height:540px\)[\s\S]*?\.atlas-title-ribbon\{display:none\}/,'hides floating title ribbon on phone/compact maps so it never covers Chapter X');
+  assert.match(rulesOnly,/@media\(max-width:960px\),\(max-height:540px\)[\s\S]*?width:18px;height:20px/,'scales compact mobile campaign shields cleanly so pins never collide');
+  assert.match(rulesOnly,/#modal-root \.atlas-shell \.brief-setup select[\s\S]*?font-size:10\.5px!important/,'prevents coarse-pointer 16px select clipping in phone Campaign briefing');
+  assert.match(rulesOnly,/\.modal-backdrop\.mc-enter\{[^}]*mc-backdrop-fade/,'backdrop fade only runs on fresh modal open (.mc-enter), never flashing home screen on in-modal clicks');
+  assert.match(rulesOnly,/\.atlas-shell\.mc-enter\{[^}]*mc-modal-unfurl/,'atlas unfurl only runs on fresh open (.mc-enter), never re-triggering on chapter/act selection');
+  assert.match(rulesOnly,/#modal-root \.modal\.mc-enter\{[^}]*mc-modal-unfurl/,'modal unfurl only runs on fresh open (.mc-enter)');
 });
 
 test('Main Menu renders Gothic iron frame, Parchment Chronicle strip, and Heraldic Commander Seal with campaign progress',()=>{

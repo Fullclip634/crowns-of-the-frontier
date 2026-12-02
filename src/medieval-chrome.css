@@ -369,7 +369,9 @@
   border:2px solid rgba(214,176,102,.56);
   background:linear-gradient(180deg,#251b13,#150f0b);
   box-shadow:0 28px 86px rgba(0,0,0,.84),inset 0 1px 0 rgba(255,238,194,.20);
-  animation:mc-modal-unfurl .26s var(--mc-ease) backwards;
+}
+.atlas-shell.mc-enter{
+  animation:mc-modal-unfurl .20s var(--mc-ease) backwards;
 }
 .atlas-topbar{
   border-bottom:1px solid rgba(218,180,104,.34);
@@ -432,28 +434,28 @@
   stroke-width:2.6px;
 }
 
-/* Unfurled Illuminated Parchment Act Title Scroll Ribbon (top-left of map) */
+/* Unfurled Illuminated Parchment Act Title Scroll Ribbon (top-left of map on desktop) */
 .atlas-title-ribbon{
-  position:absolute;top:12px;left:22px;z-index:4;pointer-events:none;
+  position:absolute;top:8px;left:18px;z-index:4;pointer-events:none;
   display:inline-flex;align-items:center;
-  padding:5px 22px 6px;
+  padding:3px 18px 4px;
   border:1.5px solid #6b4b21;
   background:linear-gradient(180deg,#f2e3be 0%,#dfca97 58%,#c9ac72 100%);
   box-shadow:0 6px 18px rgba(0,0,0,.46),inset 0 1px 0 rgba(255,250,235,.72),inset 0 -2px 4px rgba(96,62,20,.26);
   border-radius:2px;
 }
 .atlas-title-ribbon::before,.atlas-title-ribbon::after{
-  content:'';position:absolute;top:5px;width:12px;height:calc(100% - 4px);z-index:-1;
+  content:'';position:absolute;top:4px;width:11px;height:calc(100% - 4px);z-index:-1;
   background:linear-gradient(180deg,#c5a66c,#96743d);
   border:1px solid #5b3f1a;
 }
-.atlas-title-ribbon::before{left:-10px;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,35% 50%)}
-.atlas-title-ribbon::after{right:-10px;clip-path:polygon(0 0,100% 0,65% 50%,100% 100%,0 100%)}
+.atlas-title-ribbon::before{left:-9px;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,35% 50%)}
+.atlas-title-ribbon::after{right:-9px;clip-path:polygon(0 0,100% 0,65% 50%,100% 100%,0 100%)}
 .atlas-title-ribbon span{
   font-family:var(--serif);
-  font-size:clamp(12px,1.35vw,16px);
+  font-size:clamp(11px,1.2vw,14.5px);
   font-weight:700;
-  letter-spacing:1.8px;
+  letter-spacing:1.6px;
   text-transform:uppercase;
   color:#2b1b0c;
   text-shadow:0 1px 0 rgba(255,248,224,.65);
@@ -465,21 +467,23 @@
 }
 .atlas-seal{
   position:relative;z-index:2;
-  width:38px;height:42px;
+  width:34px;height:38px;
   border-radius:4px 4px 48% 48%;
   clip-path:polygon(6% 0%,94% 0%,100% 14%,95% 65%,50% 100%,5% 65%,0% 14%);
   border:2px solid #e6c16c;
   background:linear-gradient(180deg,#3d4740,#1c221f);
   box-shadow:inset 0 2px 3px rgba(255,248,214,.38),inset 0 -4px 8px rgba(0,0,0,.55);
 }
-.atlas-seal .ui-icon{width:19px;height:19px;stroke-width:2.35;filter:drop-shadow(0 1px 2px rgba(0,0,0,.65))}
+.atlas-seal .ui-icon{width:17px;height:17px;stroke-width:2.35;filter:drop-shadow(0 1px 2px rgba(0,0,0,.65))}
 
 /* Completed Chapter: Emerald-Green Heraldic Shield + Gold Checkmark */
 .atlas-node.status-completed .atlas-seal{
+  width:36px;height:40px;
   border-color:#f6d983;
   background:linear-gradient(180deg,#3f8f4e 0%,#266634 55%,#184423 100%);
   color:#ffe99c;
 }
+.atlas-node.status-completed .atlas-seal .ui-icon{width:18px;height:18px}
 
 /* Current Frontier Mission: Radiant Sunlit Gold Shield + Crossed Swords + Sunburst Halo Pulse */
 .atlas-node.status-current{
@@ -584,17 +588,20 @@
   background:rgba(28,20,13,.84);
 }
 .brief-actions{
-  background:linear-gradient(180deg,rgba(24,17,12,.94),rgba(18,13,9,.98));
-  border-top:1px solid rgba(212,174,102,.24);
+  background:linear-gradient(180deg,#1b130d,#130d09);
+  border-top:1px solid rgba(212,174,102,.28);
 }
-.brief-setup select{padding-left:9px;padding-right:24px;font-size:11.5px}
+.brief-setup{grid-template-columns:minmax(0,1fr) minmax(0,1.16fr);gap:6px}
+.brief-setup select{padding:4px 20px 4px 7px;font-size:11px;background-position:right 6px center}
 
 /* ==========================================================================
    5. UNIFIED IRON, OAK & GOLD ACROSS ALL FRONT-END MODALS & CHRONICLE LOADER
    ========================================================================== */
 .modal-backdrop{
   background:rgba(11,8,6,.84);
-  animation:mc-backdrop-fade .20s ease-out backwards;
+}
+.modal-backdrop.mc-enter{
+  animation:mc-backdrop-fade .14s ease-out backwards;
 }
 #modal-root .modal{
   border:2px solid rgba(210,172,98,.48);
@@ -605,7 +612,9 @@
     0 28px 92px rgba(0,0,0,.84),
     inset 0 0 0 1px rgba(255,238,194,.14),
     inset 0 1px 0 rgba(255,244,208,.22);
-  animation:mc-modal-unfurl .24s var(--mc-ease) backwards;
+}
+#modal-root .modal.mc-enter{
+  animation:mc-modal-unfurl .20s var(--mc-ease) backwards;
 }
 #modal-root .modal h2{color:#fbf1d8}
 #modal-root .modal .modal-intro{color:#cabaa0}
@@ -672,7 +681,6 @@
 /* Pre-Mission Chronicle Loading Overlay */
 .chronicle-overlay{
   background:#0d0907;
-  animation:mc-backdrop-fade .22s ease-out backwards;
 }
 .chronicle-backdrop-art{
   background:
@@ -682,7 +690,7 @@
 .chronicle-frame{
   border:2px solid rgba(218,180,104,.56);
   background:linear-gradient(180deg,#261c14,#140f0a);
-  animation:mc-modal-unfurl .28s var(--mc-ease) backwards;
+  animation:mc-modal-unfurl .20s var(--mc-ease) backwards;
 }
 .chronicle-header{
   background:linear-gradient(180deg,#332418,#1d140d);
@@ -712,11 +720,11 @@
   to{opacity:1;transform:translate3d(0,0,0)}
 }
 @keyframes mc-backdrop-fade{
-  from{opacity:0}
+  from{opacity:.45}
   to{opacity:1}
 }
 @keyframes mc-modal-unfurl{
-  from{opacity:0;transform:translate3d(0,12px,0)}
+  from{opacity:.35;transform:translate3d(0,8px,0)}
   to{opacity:1;transform:none}
 }
 
@@ -738,11 +746,57 @@
     padding:16px 16px 14px;
   }
 }
+@media(max-width:960px),(max-height:540px){
+  /* Compact / Tablet / Phone Campaign Map: mathematically non-overlapping heraldic pins */
+  .atlas-title-ribbon{display:none}
+  .atlas-current-ribbon{display:none}
+  .atlas-node{gap:0;filter:drop-shadow(0 2px 3px rgba(0,0,0,.52))}
+  .atlas-seal,
+  .atlas-node.status-completed .atlas-seal{
+    width:18px;height:20px;border-width:1.2px;
+  }
+  .atlas-seal .ui-icon,
+  .atlas-node.status-completed .atlas-seal .ui-icon{width:9.5px;height:9.5px;stroke-width:2.3}
+  .atlas-node.status-current .atlas-seal{
+    width:22px;height:25px;border-width:1.5px;
+  }
+  .atlas-node.status-current .atlas-seal .ui-icon{width:11.5px;height:11.5px;stroke-width:2.4}
+  .atlas-node.status-current::after{
+    top:-6px;width:38px;height:38px;margin-left:-19px;
+  }
+  .atlas-pin-label{
+    position:relative;z-index:3;
+    margin-top:-3px;
+    padding:0 3.5px;border-radius:2px;font-size:7px;line-height:1.2;
+  }
+  .atlas-pin-label b{font-size:7.5px}
+  /* Keep Campaign Atlas selects crisp & unclipped on touch devices (overrides coarse 16px rule) */
+  #modal-root .atlas-shell .atlas-chapter-picker select{
+    min-height:30px;height:30px;padding:0 22px 0 7px;font-size:11.5px!important;
+  }
+  #modal-root .atlas-shell .brief-setup{grid-template-columns:minmax(0,1fr) minmax(0,1.18fr);gap:5px}
+  #modal-root .atlas-shell .brief-setup select,
+  #modal-root .atlas-shell .brief-relic-box select{
+    min-height:28px;height:28px;padding:0 18px 0 6px;font-size:10.5px!important;
+    background-position:right 5px center;
+  }
+  #modal-root .atlas-shell .brief-actions .primary,
+  #modal-root .atlas-shell .brief-actions .secondary{
+    min-height:33px;padding:5px 11px;font-size:12px;
+  }
+}
 @media(max-height:540px) and (min-width:460px){
   .landing .landing-main.hero-layout{
     width:clamp(248px,40vw,336px);
     max-width:min(45vw,calc(100vw - 24px - var(--safe-left,0px) - var(--safe-right,0px)));
   }
+  .atlas-workspace{grid-template-columns:minmax(0,1.22fr) minmax(248px,.78fr)}
+  .atlas-stage{padding:4px 6px}
+  .atlas-briefing{padding:6px 9px;gap:5px}
+  .brief-actions{bottom:-6px;margin:2px -9px -6px;padding:6px 9px 7px}
+  .brief-header h3{font-size:17px}
+  .brief-chapter,.brief-badge{font-size:8px}
+  .atlas-chapter-picker .field-label,.brief-setup .field-label{font-size:7.5px;margin:0 0 2px}
 }
 @media(max-width:640px),(max-height:540px){
   .hero-column{
@@ -751,11 +805,6 @@
     background:none;
     box-shadow:none;
   }
-  .atlas-title-ribbon{top:6px;left:8px;padding:3px 10px 4px}
-  .atlas-title-ribbon span{font-size:10px;letter-spacing:1.1px}
-  .atlas-seal{width:30px;height:34px}
-  .atlas-node.status-current .atlas-seal{width:34px;height:38px}
-  .atlas-current-ribbon{display:none}
 }
 
 /* ==========================================================================
