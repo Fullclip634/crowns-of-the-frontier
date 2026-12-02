@@ -2,7 +2,7 @@ import {LIMESTONE_VALE,isLimestoneVale,VALE_SIZE} from './limestone-vale.js';
 export const WORLD = 160;
 export const AGES = ['Frontier Age', 'Feudal Age', 'Castle Age', 'Imperial Age'];
 export const RESOURCE = { food: 'Food', wood: 'Timber', gold: 'Gold', stone: 'Stone' };
-export const RELEASE='2.6 - Fieldcraft and controls';
+export const RELEASE='2.6.1 - Fieldcraft and controls';
 export const MAPS={highlands:{name:'Emerald highlands',desc:'Balanced forests, fertile fields, and open battlefields.'},valley:{name:'The river crossing',desc:'A winding river divides the frontier. Fight for the central bridge.'},desert:{name:'Sunlit meadows',desc:'Green meadows, scattered leafy trees, and long sight lines.'},winter:{name:'Winterwood',desc:'A snow-covered frontier with abundant northern timber.'},canyon:{name:'The iron frontier',desc:'Green foothills and exposed rock surround valuable central mines.'},rivers:{name:'Twin rivers',desc:'Two waterways and two bridges create a dangerous central corridor.'},
   arid:{name:'The amber wastes',desc:'Baked dunes and ochre mesas. Gold and stone are plentiful, timber is scarce, and high ground decides every raid.'},
   tundra:{name:'Frostmarch',desc:'A pale, frozen frontier. Deep snow, hardy northern timber, and exposed ridges with long sight lines.'},
@@ -108,7 +108,7 @@ export const MISSIONS = [
   {id:'campaign4',chapter:'IV',name:'Keepers of the valley',desc:'Three forgotten shrines unite the valley. Capture them before the rival kingdom claims their power.',objective:'Hold all shrines for 180 seconds, or conquer the enemy.',age:2,enemies:15,seed:4304,dominion:true,worldSize:320},
   {id:'campaign5',chapter:'V',name:'The final siege',desc:'The enemy capital stands behind walls and towers. Bring siege engines, break the gates, and end the frontier war.',objective:'Destroy the fortified enemy capital.',age:3,enemies:22,seed:4305,fortress:true,worldSize:320},
 ];
-export function seededRandom(seed){let s=seed>>>0;const rng=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;};Object.defineProperty(rng,'state',{get:()=>s,set:value=>s=value>>>0});return rng;}
+export function seededRandom(seed){let s=seed>>>0;const rng=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;};Object.defineProperty(rng,'state',{get:()=>s,set:value=>{s=value>>>0;}});return rng;}
 export function formatTime(t){return `${Math.floor(t/60).toString().padStart(2,'0')}:${Math.floor(t%60).toString().padStart(2,'0')}`;}
 export function costText(cost){return Object.entries(cost).map(([r,n])=>`${Math.ceil(n)} ${r[0].toUpperCase()+r.slice(1)}`).join(' · ');}
 export function availableTo(definition,faction){return !!definition&&(!definition.faction||definition.faction===faction);}

@@ -932,9 +932,9 @@ export class Simulation {
   }
   tutorialObjectives(touch=false){return [
     {text:'Gather 100 resources. Your villagers are already working.',done:this.stats.gathered>=100},
-    {text:'Select villagers, open Build, and construct a house.',done:this.tutorialFlags.house},
+    {text:'Select villagers, open Build, and construct a house.',done:Boolean(this.tutorialFlags.house)},
     {text:'Select the barracks and train 3 spearmen.',done:this.owned(0,'unit','spearman').length>=3},
-    {text:touch?'Tap the ground to command your troops.':'Right-click the ground to command your troops.',done:this.tutorialFlags.command},
+    {text:touch?'Tap the ground to command your troops.':'Right-click the ground to command your troops.',done:Boolean(this.tutorialFlags.command)},
     {text:'Select the town center and advance to the Feudal Age.',done:this.players[0].age>=1},
   ];}
   end(won,reason){if(this.ended)return;this.ended={won,reason};this.emit('end',this.ended);}

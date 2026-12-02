@@ -10,7 +10,7 @@ import {ensureModels,buildingModel,unitModel,resourceModel,treeModel} from './mo
 import {renderModelPortrait} from './portrait-3d.js';
 import {nearViewport,markInstancePrefix,prepareViewport} from './render-batches.js';
 import {applySurfaceMaterials} from './surface-assets.js';
-import {attackFlight,updateFlight,FlightEffects} from './battle-effects.js';
+import {attackFlight,updateFlight,FlightEffects,witnessedEffect} from './battle-effects.js';
 import {fitFarmTerrain,farmSelectionGeometry} from './farm-grounding.js';
 import {groundBuildingFoundation,groundGatePortcullis,updateGatePortcullis,syncFoundationMaterials,fitBuildingSelectionRing} from './building-grounding.js';
 import {wallTier,FORTIFIED_WALL_TECH} from './fortified-walls.js';
