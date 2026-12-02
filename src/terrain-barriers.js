@@ -2,6 +2,7 @@ import {seededRandom} from './data.js';
 import {bridgeFootprint} from './bridge-layout.js';
 import {MinHeap} from './navigation.js';
 import {WALL_SPACING,linkPlannedWalls} from './walls.js';
+import {MEDIEVAL_EXPANSION_RULES_VERSION} from './replay.js';
 
 /**
  * Authoritative Continent-Wide Natural Terrain & Tactical Fortification System.
@@ -56,7 +57,7 @@ export function barrierCollision(sim,type,x,z,radius){
   return false;
 }
 
-function isSiteBlockedForBarrier(sim,x,z,r,passes=[],keepClear=[],replaceStartForest=false){
+function isSiteBlockedForBarrier(sim,x,z,r,passes=[],keepClear=[],replaceStartForest=false,preserveForest=false){
   if(Math.abs(x)>sim.halfWorld-2.5||Math.abs(z)>sim.halfWorld-2.5)return true;
   if(sim.isWater(x,z))return true;
   if(bridgeFootprint(sim.options?.map,x,z,r+3.5))return true;
@@ -68,7 +69,7 @@ function isSiteBlockedForBarrier(sim,x,z,r,passes=[],keepClear=[],replaceStartFo
   }
   for(const e of sim.entities){
     if(e.hp<=0)continue;
-    const protectedResource=e.kind==='resource'&&(e.startDeposit!==undefined||!replaceStartForest&&e.startForest!==undefined);
+    const protectedResource=e.kind==='resource'&&(preserveForest&&e.type==='wood'||e.startDeposit!==undefined||!replaceStartForest&&e.startForest!==undefined);
     const pad=e.kind==='building'?e.r+r+1.6:e.kind==='unit'?e.r+r+1.4:e.kind==='shrine'?e.r+r+4.5:protectedResource?e.r+r+.45:0;
     if(pad>0&&Math.hypot(e.x-x,e.z-z)<pad)return true;
   }
@@ -76,8 +77,8 @@ function isSiteBlockedForBarrier(sim,x,z,r,passes=[],keepClear=[],replaceStartFo
 }
 
 /** Adds a single impassable Blender-authored cliffwall escarpment or alpine mountain peak. */
-export function addNaturalBarrier(sim,x,z,{r=3.1,height=4.2,kind='cliffwall',angle=0,seed=0,passes=[],keepClear=[],replaceStartForest=false}={}){
-  if(isSiteBlockedForBarrier(sim,x,z,r,passes,keepClear,replaceStartForest))return null;
+export function addNaturalBarrier(sim,x,z,{r=3.1,height=4.2,kind='cliffwall',angle=0,seed=0,passes=[],keepClear=[],replaceStartForest=false,preserveForest=false}={}){
+  if(isSiteBlockedForBarrier(sim,x,z,r,passes,keepClear,replaceStartForest,preserveForest))return null;
   sim.barriers??=[];
   if(sim.barriers.some(b=>Math.hypot(b.x-x,b.z-z)<Math.min(b.r,r)*.48))return null;
   for(const e of sim.entities){
@@ -102,7 +103,7 @@ export function addNaturalBarrier(sim,x,z,{r=3.1,height=4.2,kind='cliffwall',ang
  * `from` to `to`, automatically anchoring ridge ends & pass mouths with towering
  * alpine mountain crags while leaving clear narrow tactical passes.
  */
-export function addCliffRidge(sim,from,to,{step=3.5,width=1,radius=3.1,height=4.4,wobble=2.4,passes=[],keepClear=[],seedOffset=0,withMountains=true,foothillTrees=false}={}){
+export function addCliffRidge(sim,from,to,{step=3.5,width=1,radius=3.1,height=4.4,wobble=2.4,passes=[],keepClear=[],seedOffset=0,withMountains=true,foothillTrees=false,preserveForest=false}={}){
   const rng=seededRandom((sim.options?.seed||2026)+6101+seedOffset);
   const dx=to.x-from.x,dz=to.z-from.z,len=Math.hypot(dx,dz);
   if(len<1)return [];
@@ -125,7 +126,7 @@ export function addCliffRidge(sim,from,to,{step=3.5,width=1,radius=3.1,height=4.
       const r=radius*(isMountain?1.24:.92+rng()*.24);
       const h=height*(isMountain?1.42:.90+rng()*.30);
       const ang=ridgeAngle+(rng()-.5)*.30;
-      const b=addNaturalBarrier(sim,bx,bz,{r,height:h,kind,angle:ang,seed:Math.floor(rng()*99999),passes,keepClear});
+      const b=addNaturalBarrier(sim,bx,bz,{r,height:h,kind,angle:ang,seed:Math.floor(rng()*99999),passes,keepClear,preserveForest});
       if(b){added.push(b);placedThisStep=true;}
     }
     if(foothillTrees&&placedThisStep&&i%2===0){
@@ -164,10 +165,10 @@ export function addCurvedCliffChain(sim,points,opts={}){
  * Sculpts an asymmetric, jagged alpine mountain massif (multiple peaks + stepped cliff
  * shoulders + foothill pines) for map corners, mountain headlands, and natural high ground.
  */
-export function addMountainMassif(sim,cx,cz,{radius=14,peaks=4,passes=[],keepClear=[],seedOffset=0,withTrees=true}={}){
+export function addMountainMassif(sim,cx,cz,{radius=14,peaks=4,passes=[],keepClear=[],seedOffset=0,withTrees=true,preserveForest=false}={}){
   const rng=seededRandom((sim.options?.seed||2026)+9307+seedOffset);
   const added=[];
-  const centerMtn=addNaturalBarrier(sim,cx,cz,{r:4.2,height:6.8,kind:'mountain',angle:rng()*Math.PI*2,seed:Math.floor(rng()*99999),passes,keepClear});
+  const centerMtn=addNaturalBarrier(sim,cx,cz,{r:4.2,height:6.8,kind:'mountain',angle:rng()*Math.PI*2,seed:Math.floor(rng()*99999),passes,keepClear,preserveForest});
   if(centerMtn)added.push(centerMtn);
   for(let i=0;i<peaks;i++){
     const a=(i/peaks)*Math.PI*2+(rng()-.5)*.65;
@@ -178,6 +179,7 @@ export function addMountainMassif(sim,cx,cz,{radius=14,peaks=4,passes=[],keepCle
       r:kind==='mountain'?3.6+rng()*.6:3.1+rng()*.5,
       height:kind==='mountain'?5.6+rng()*1.2:4.0+rng()*1.1,
       kind,
+      preserveForest,
       angle:a+Math.PI*.5+(rng()-.5)*.45,
       seed:Math.floor(rng()*99999),
       passes,
@@ -1176,5 +1178,13 @@ export function applyMapGeography(sim){
       });
     }
     scatterBiomeCliffs(sim,{count:4,ridgeLen:20,withMassifs:true,keepClear:[...bases.map(b=>({x:b.x,z:b.z,r:gladeR+2})),{x:0,z:0,r:14}],passes:[{x:0,z:0,r:15}],seedOffset:97});
+  }else if(map==='canyon'&&sim.simulationRules>=MEDIEVAL_EXPANSION_RULES_VERSION){
+    // The Iron Frontier: Natural outer rocky canyon bluffs framing the central mining basin while keeping all roads and starting clearings wide open.
+    const canyonPasses=[{x:0,z:0,r:24},{x:-30,z:0,r:14},{x:30,z:0,r:14},{x:0,z:-34,r:14},{x:0,z:34,r:14}];
+    const canyonKeep=[...bases.map(b=>({x:b.x,z:b.z,r:30})),...canyonPasses,{x:-60,z:-35,r:14},{x:60,z:-50,r:14},{x:45,z:55,r:14},{x:-15,z:-55,r:14},{x:0,z:40,r:14}];
+    addCurvedCliffChain(sim,[{x:-h*.76,z:-h*.68},{x:-h*.66,z:-h*.42},{x:-h*.72,z:-h*.18}],{step:3.8,width:1,radius:2.9,height:4.4,wobble:2.0,passes:canyonPasses,keepClear:canyonKeep,seedOffset:103,foothillTrees:false,preserveForest:true});
+    addCurvedCliffChain(sim,[{x:h*.76,z:h*.68},{x:h*.66,z:h*.42},{x:h*.72,z:h*.18}],{step:3.8,width:1,radius:2.9,height:4.4,wobble:2.0,passes:canyonPasses,keepClear:canyonKeep,seedOffset:107,foothillTrees:false,preserveForest:true});
+    addMountainMassif(sim,h*.68,-h*.66,{radius:11,peaks:3,passes:canyonPasses,keepClear:canyonKeep,seedOffset:111,withTrees:false,preserveForest:true});
+    addMountainMassif(sim,-h*.68,h*.66,{radius:11,peaks:3,passes:canyonPasses,keepClear:canyonKeep,seedOffset:113,withTrees:false,preserveForest:true});
   }
 }

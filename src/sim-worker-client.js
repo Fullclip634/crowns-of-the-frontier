@@ -1,7 +1,7 @@
 import {SIMULATION_STEP} from './simulation-pacing.js';
 import {wallBuildCost} from './fortified-walls.js';
 import {gateConversionPlan} from './gate-conversion.js';
-import {GARRISONS,garrisonCount} from './garrison.js';
+import {GARRISONS,garrisonCount,canGarrisonUnit} from './garrison.js';
 import {WORKER_COMMANDS,serializeCommandArgs,applyWorkerDelta} from './sim-worker-protocol.js';
 
 const MAX_QUEUED_STEPS=3;
@@ -11,9 +11,9 @@ function nowMs(){
   return typeof performance!=='undefined'&&typeof performance.now==='function'?performance.now():Date.now();
 }
 
-function canShelterAny(sim,ids,siteId=null,owner=0){
-  const villagers=(Array.isArray(ids)?ids:[]).map(id=>sim.get(id)).filter(u=>u&&u.owner===owner&&u.type==='villager'&&!u.embarked);
-  if(!villagers.length)return false;
+function canShelterAny(sim,ids,siteId=null,owner=0,allowMilitary=false){
+  const candidates=(Array.isArray(ids)?ids:[]).map(id=>sim.get(id)).filter(u=>allowMilitary?canGarrisonUnit(u,owner):(u&&u.owner===owner&&u.type==='villager'&&!u.embarked));
+  if(!candidates.length)return false;
   if(siteId!=null){
     const site=sim.get(siteId);
     return Boolean(site&&site.owner===owner&&site.progress>=1&&GARRISONS[site.type]&&garrisonCount(sim,site)<GARRISONS[site.type].capacity);
@@ -355,9 +355,9 @@ export class SimWorkerClient {
           send(method,args);
           return ok;
         }
-        if(method==='seekShelter'){
+        if(method==='seekShelter'||method==='garrisonUnits'){
           const [ids,siteId=null,owner=0]=args;
-          const ok=canShelterAny(sim,ids,siteId,owner);
+          const ok=canShelterAny(sim,ids,siteId,owner,method==='garrisonUnits');
           send(method,args);
           return ok;
         }

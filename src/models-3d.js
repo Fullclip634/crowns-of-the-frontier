@@ -394,6 +394,38 @@ export function buildingModel(view,e){
 
 export function resourceModel(view,e){
   ensureModels(view);
+  if(e.wildlife==='sheep'){
+    const g=new THREE.Group(),b=builder(view,g),m=view.materials;
+    const wool=m.sheepWool??=standardMaterial({color:0xf2ede0,roughness:.92});
+    const face=m.darkwood;
+    // Plump medieval woolly fleece, dark charcoal face, floppy ears, slender legs
+    b.oval(wool,0,.74,0,.46,.42,.68);
+    b.oval(wool,0,.86,-.18,.38,.34,.42);
+    b.oval(wool,0,.74,-.64,.16,.14,.14);
+    b.oval(face,0,.88,.66,.20,.20,.28);
+    b.oval(wool,0,1.02,.56,.18,.11,.18);
+    for(const sx of [-.20,.20])b.box(face,sx,.88,.58,.15,.08,.12,sx*.4);
+    for(const sx of [-.22,.22])for(const sz of [-.34,.34])b.rod(face,[sx,.04,sz],[sx,.48,sz],.055);
+    g.userData.model3d={kind:'resource',type:'food',wildlife:'sheep',volumetric:true};
+    return g;
+  }
+  if(e.wildlife==='boar'){
+    const g=new THREE.Group(),b=builder(view,g),m=view.materials;
+    const hide=m.boarHide??=standardMaterial({color:0x4b382a,roughness:.88});
+    const tusk=m.sheepWool??=standardMaterial({color:0xf2ede0,roughness:.92});
+    // Broad bristled wild boar with snout, dorsal mane, and curved ivory tusks
+    b.oval(hide,0,.76,-.04,.50,.46,.82);
+    b.box(hide,0,1.16,-.06,.14,.18,.95);
+    b.oval(hide,0,.78,.72,.32,.30,.40);
+    b.piece(view.geo.cylinder,hide,0,.70,1.02,.15,.22,.15);
+    for(const sx of [-.18,.18]){
+      b.rod(tusk,[sx,.62,.96],[sx*1.55,.86,1.18],.04);
+      b.box(hide,sx*1.25,1.02,.60,.12,.18,.10);
+    }
+    for(const sx of [-.26,.26])for(const sz of [-.44,.40])b.rod(hide,[sx,.04,sz],[sx,.48,sz],.075);
+    g.userData.model3d={kind:'resource',type:'food',wildlife:'boar',volumetric:true};
+    return g;
+  }
   if(e.wildlife){
     const key=e.wildlife==='doe'?'wildlife:doe':'wildlife:deer';
     const deer=cloneEpicProp(key);
@@ -415,6 +447,20 @@ export function resourceModel(view,e){
       deer.userData.model3d={kind:'resource',type:'food',wildlife:e.wildlife,authored:true};
       return deer;
     }
+  }
+  if(e.kind==='relic'){
+    const g=new THREE.Group(),b=builder(view,g),m=view.materials;
+    b.piece(view.geo.cylinder,m.stoneDark,0,.14,0,1.05,.28,1.05);
+    b.piece(view.geo.cylinder,m.stone,0,.42,0,.78,.32,.78);
+    b.piece(view.geo.cylinder,m.gold,0,.86,0,.22,.62,.22);
+    b.piece(view.geo.box,m.gold,0,1.35,0,.58,.46,.38);
+    b.roof(m.gold,0,1.68,0,.64,.38,.44);
+    b.rod(m.gold,[0,1.88,0],[0,2.35,0],.045);
+    b.rod(m.gold,[-.2,2.16,0],[.2,2.16,0],.04);
+    const halo=b.piece(view.geo.ring3d,m.relic||m.gold,0,1.42,0,.86,.86,.86);
+    halo.userData.relicHalo=true;
+    g.userData.model3d={kind:'relic',type:'relic',volumetric:true};
+    return g;
   }
   const authored=authoredResource(view,e);if(authored)return authored;
   ensureModels(view);const g=new THREE.Group(),b=builder(view,g),m=view.materials,rng=seededRandom(e.id*211+view.sim.options.seed);

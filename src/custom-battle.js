@@ -6,7 +6,10 @@ import {normalizePersonality} from './ai-personalities.js';
 import {plantStartingForests,reservedStartingLand} from './starting-forests.js';
 import {groupFieldForests} from './field-forests.js';
 import {bridgeFootprint} from './bridge-layout.js';
-import {seedArchipelagoFish} from './ai-waterways.js';
+import {seedArchipelagoFish,seedWaterwayFish} from './ai-waterways.js';
+import {seedDeerHerds,seedCountrysideLivestock} from './wildlife.js';
+import {seedSacredRelics} from './medieval-mechanics.js';
+import {MEDIEVAL_EXPANSION_RULES_VERSION} from './replay.js';
 import {applyMapGeography,finishStartingWoodlines} from './terrain-barriers.js';
 import {spawnHeroGeneral} from './heroes.js';
 import {clearStartingDeposits,clearStartingUnitPositions,ensureStartingSupplies,openStartingGateLanes,spaceStartingBuildings} from './battlefield-start.js';
@@ -186,6 +189,10 @@ function initializeBattle(sim){
     for(let i=0;i<Math.round(sim.worldSize/10);i++){const z=-sim.halfWorld+12+i*10,x=Math.sin(z*.03)*2+(sim.rng()-.5)*12,fish=sim.addNaturalResource('food',x,z,2600);fish.water=true;fish.r=2.1;}
   }
   if(sim.options.map==='archipelago')seedArchipelagoFish(sim);
+  if(['templelagoon','riverland','waterfallgorge','threecrowns','rivers'].includes(sim.options.map)&&sim.simulationRules>=MEDIEVAL_EXPANSION_RULES_VERSION)seedWaterwayFish(sim);
+  if(sim.simulationRules>=MEDIEVAL_EXPANSION_RULES_VERSION)seedDeerHerds(sim,{seedOffset:31});
+  seedCountrysideLivestock(sim,{seedOffset:41});
+  seedSacredRelics(sim,{seedOffset:37});
   for(let owner=0;owner<sim.players.length;owner++){
     sim.assignEconomy(owner);
     if(sim.players[owner]?.age>=2)spawnHeroGeneral(sim,owner);

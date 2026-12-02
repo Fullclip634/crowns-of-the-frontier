@@ -45,7 +45,7 @@ const fallbackAtmosphere=()=>({
 export function battlefieldFog(material,fog,unexploredAlpha){
   const surface=material.outputNode||output,scale=value(fog.scale),position=positionWorld.xz.mul(scale);
   const border=smoothstep(.5,scale.mul(4).add(.5),max(abs(position.x),abs(position.y)));
-  const fogUv=position.add(.5),fogStep=scale.mul(1.3),mask=fog.mask.value;
+  const fogUv=position.add(.5),fogStep=scale.mul(1.85),mask=fog.mask.value;
   const blur=fog.blur?value(fog.blur):float(1);
   // Five diagonal taps reuse the single mask TextureNode binding so WebGPU
   // compatibility sampler budgets stay unchanged, while Low skips the 4 blur taps via uniform branch.
@@ -53,16 +53,22 @@ export function battlefieldFog(material,fog,unexploredAlpha){
     const center=texture(mask,fogUv).a;
     const result=center.toVar();
     If(blur.greaterThan(.5),()=>{
-      result.assign(center.mul(.4)
+      result.assign(center.mul(.36)
         .add(texture(mask,fogUv.add(vec2(fogStep,fogStep))).a
           .add(texture(mask,fogUv.add(vec2(fogStep.negate(),fogStep))).a)
           .add(texture(mask,fogUv.add(vec2(fogStep,fogStep.negate()))).a)
-          .add(texture(mask,fogUv.add(vec2(fogStep.negate(),fogStep.negate()))).a).mul(.15)));
+          .add(texture(mask,fogUv.add(vec2(fogStep.negate(),fogStep.negate()))).a).mul(.16)));
     });
     return result;
   })();
-  const amount=mix(sampled,unexploredAlpha,border).mul(value(fog.enabled));
-  material.outputNode=vec4(mix(surface.rgb,value(fog.tint,'color'),amount),surface.a);
+  const wisp=sin(positionWorld.x.mul(.17).add(positionWorld.z.mul(.13)))
+    .mul(cos(positionWorld.x.mul(.09).sub(positionWorld.z.mul(.19))));
+  const edgeBand=sampled.mul(float(1).sub(sampled));
+  const softFog=clamp(mix(sampled,smoothstep(.05,.96,sampled),.42).add(wisp.mul(edgeBand).mul(.16)),0,1);
+  const amount=mix(softFog,unexploredAlpha,border).mul(value(fog.enabled));
+  const tint=value(fog.tint,'color');
+  const mistColor=mix(tint,tint.mul(1.38).add(vec3(.035,.045,.055)),clamp(edgeBand.mul(2.2),0,.45));
+  material.outputNode=vec4(mix(surface.rgb,mistColor,amount),surface.a);
   material.needsUpdate=true;
 }
 

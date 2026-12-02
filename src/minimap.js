@@ -147,6 +147,8 @@ export function drawMinimap(canvas,sim,view,settings,options={}){
     if(styleMode==='muted')ctx.globalAlpha=.34;
     if(e.kind==='shrine'){
       drawDiamond(ctx,ex,ez,3.4,fill,'#f6de7e');
+    }else if(e.kind==='relic'){
+      drawDiamond(ctx,ex,ez,3.2,'#ffe268','#ffffff');
     }else if(e.kind==='building'&&e.type==='towncenter'){
       const r=Math.max(3.2,e.r*scale);
       ctx.fillStyle=fill;ctx.fillRect(ex-r,ez-r,r*2,r*2);
@@ -193,12 +195,13 @@ export function drawMinimap(canvas,sim,view,settings,options={}){
     }
     const drawDynamic=list=>{
       for(const e of list){
-        if(e.hp<=0||e.embarked||!(e.owner===0||e.kind==='shrine'||sim.isVisible(e.x,e.z)))continue;
-        const fill=e.kind==='shrine'?(e.owner>=0?(sim.allied(0,e.owner)?'#91dbc9':'#df8582'):'#e8d69c'):e.owner>=0?(playerColors[e.owner]||'#e3d3a2'):'#e3d3a2';
+        if(e.hp<=0||e.embarked||!(e.owner===0||e.kind==='shrine'||sim.isVisible(e.x,e.z)||(e.kind==='relic'&&sim.isExplored(e.x,e.z))))continue;
+        const fill=e.kind==='relic'?'#ffe268':e.kind==='shrine'?(e.owner>=0?(sim.allied(0,e.owner)?'#91dbc9':'#df8582'):'#e8d69c'):e.owner>=0?(playerColors[e.owner]||'#e3d3a2'):'#e3d3a2';
         drawEntityMarker(e,fill,minimapFilterStyle(filter,e));
       }
     };
     drawDynamic(sim.candidatesFor('shrine'));
+    drawDynamic(sim.candidatesFor('relic'));
     drawDynamic(sim.candidatesFor('building'));
     drawDynamic(sim.candidatesFor('unit'));
   }else{
@@ -206,8 +209,8 @@ export function drawMinimap(canvas,sim,view,settings,options={}){
     else renderReliefBase(ctx,size,sim,view);
     for(const entity of sim.entities){
       const e=sim.resourceMemory?.get(entity.id)??entity;
-      if(e.hp<=0||e.embarked||!(e.owner===0||e.kind==='shrine'||sim.isVisible(e.x,e.z)||e.kind==='resource'&&sim.isExplored(e.x,e.z)))continue;
-      const fill=e.kind==='resource'?(e.type==='food'&&e.water?'#c5dee2':resourceColors[e.type]):e.kind==='shrine'?(e.owner>=0?(sim.allied(0,e.owner)?'#91dbc9':'#df8582'):'#e8d69c'):e.owner>=0?(playerColors[e.owner]||'#e3d3a2'):'#e3d3a2';
+      if(e.hp<=0||e.embarked||!(e.owner===0||e.kind==='shrine'||sim.isVisible(e.x,e.z)||(e.kind==='resource'||e.kind==='relic')&&sim.isExplored(e.x,e.z)))continue;
+      const fill=e.kind==='relic'?'#ffe268':e.kind==='resource'?(e.type==='food'&&e.water?'#c5dee2':resourceColors[e.type]):e.kind==='shrine'?(e.owner>=0?(sim.allied(0,e.owner)?'#91dbc9':'#df8582'):'#e8d69c'):e.owner>=0?(playerColors[e.owner]||'#e3d3a2'):'#e3d3a2';
       drawEntityMarker(e,fill,minimapFilterStyle(filter,e));
     }
   }

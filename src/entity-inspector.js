@@ -32,7 +32,9 @@ const ROLE_CALLOUTS=Object.freeze({
   hero_raven:'Auto-Cast Hero · Bloodlust & Axes',
   hero_iron:'Auto-Cast Hero · Earthshaker & Forge',
   hero_jade:'Auto-Cast Hero · Dragon Banner & Firestorm',
-  monk:'Auto-Heals Living Allies',
+  monk:'Heals Allies · Converts Foes · Carries Relics',
+  tradecart:'Market-to-Market Gold Caravan',
+  tradecog:'Harbor-to-Harbor Merchant Vessel',
   scout:'Wide Recon Vision',
   warship:'Bombards Fortifications',
   galley:'Anti-Ship Arrow Vessel',
@@ -43,6 +45,7 @@ const ROLE_CALLOUTS=Object.freeze({
 export function entityAffiliation(sim,e){
   if(!e)return 'neutral';
   if(e.kind==='resource')return 'resource';
+  if(e.kind==='relic')return 'shrine';
   if(e.kind==='shrine'){
     if(e.owner===0)return 'mine';
     if(e.owner>=0&&sim?.hostile?.(0,e.owner))return 'enemy';
@@ -60,6 +63,7 @@ export function entityDisplayName(sim,e){
   if(e.displayName)return e.displayName;
   if(e.water&&e.kind==='resource')return 'Fish shoal';
   if(e.kind==='resource')return RESOURCE_LABELS[e.type]||RESOURCE[e.type]||e.type;
+  if(e.kind==='relic')return 'Sacred relic';
   if(e.kind==='shrine')return 'Ancient shrine';
   if(e.kind==='building'&&(e.type==='wall'||e.type==='gate'))return wallDisplayName(sim,e);
   if(UNITS[e.type])return UNITS[e.type].name;
@@ -74,6 +78,7 @@ export function entityBarRatio(e){
     const initial=Math.max(1,e.initialAmount||e.amount||1);
     return Math.max(0,Math.min(1,(e.amount||0)/initial));
   }
+  if(e.kind==='relic')return 1;
   if(e.kind==='shrine'){
     if(e.owner>=0)return 1;
     return Math.max(0,Math.min(1,(e.progress||0)/SHRINE_CAPTURE_SECONDS));
@@ -91,6 +96,7 @@ export function entityStatusText(sim,e){
     const visible=sim?.isVisible?.(e.x,e.z);
     return visible?`${current} / ${initial} ${unitLabel}`:`${current} / ${initial} ${unitLabel} · last seen`;
   }
+  if(e.kind==='relic')return 'Sacred relic · Send a Monk to carry to a Monastery (+1.2 Gold/s)';
   if(e.kind==='shrine'){
     if(e.owner>=0){
       const label=e.owner===0?'Controlled by You':sim?.allied?.(0,e.owner)?`Controlled by ${sim.players[e.owner]?.name||'Ally'}`:`Controlled by ${sim.players[e.owner]?.name||'Enemy'}`;
@@ -174,17 +180,22 @@ export function inspectorStatsMarkup(sim,e){
     const arm=typeof sim?.unitArmor==='function'?sim.unitArmor(e):(d.armor||0);
     const rng=d.range?(d.range+(d.role==='ranged'&&!d.naval?(p.tech?.ranged||0):0)):0;
     if(atk>0)add('swords','ATK',atk,'Attack damage');
-    else if(e.type==='monk')add('church','HEAL',`${Math.round(12*(1+(p.tech?.sanctuary||0)*.4))}/s`,'Healing rate');
-    else if(e.type==='transport')add('anchor','LOAD',`${e.passengers?.length||0}/${d.capacity||8}`,'Embarked troops');
+    else if(e.type==='monk'){
+      add('church','HEAL',`${Math.round(12*(1+(p.tech?.sanctuary||0)*.4))}/s`,'Healing rate');
+      const cd=Math.ceil(e.faithCooldown||0);
+      add('sun','FAITH',cd>0?`${cd}s`:'Ready','Monk conversion readiness');
+    }else if(e.type==='transport')add('anchor','LOAD',`${e.passengers?.length||0}/${d.capacity||8}`,'Embarked troops');
+    else if(d.role==='trade')add('coins','CARGO',`${Math.round(e.carry||0)}g`,'Gold carried on active trade route');
     add('shield','ARM',arm,'Armor rating');
     if(rng>0)add('target','RNG',`${rng}m`,'Action range');
     add('wind','SPD',unitSpeedValue(sim,e),'Movement speed');
     add('spyglass','VIS',`${typeof sim?.unitVision==='function'?sim.unitVision(e):(d.vision||15)}m`,'Line of sight');
-    if(e.owner===0&&e.type!=='villager'&&e.type!=='fishingboat'&&e.type!=='cart'){
+    if(e.owner===0&&e.type!=='villager'&&e.type!=='fishingboat'&&e.type!=='cart'&&d.role!=='trade'){
       const stanceIcon=e.stance==='hold'?'shield-check':e.stance==='defensive'?'shield':'swords';
       const stanceLabel=e.stance==='hold'?'Hold':e.stance==='defensive'?'Defensive':'Engage';
       add(stanceIcon,'STANCE',stanceLabel,'Current combat stance','stat-stance');
     }
+    if(e.carryingRelic)chips.push('<span class="stat-tag stat-veteran" title="Escort this Monk to an allied Monastery for permanent passive Gold">✦ Carrying Sacred Relic</span>');
     if(e.vetRank>0){
       const vetNames=['','★ Veteran','★★ Elite','★★★ Champion'];
       chips.push(`<span class="stat-tag stat-veteran vet-tier-${e.vetRank}" title="${e.kills||0} confirmed kills · +${e.vetRank*10}% ATK & HP">${vetNames[e.vetRank]} (${e.kills||0})</span>`);
@@ -213,7 +224,11 @@ export function inspectorStatsMarkup(sim,e){
     if(GARRISONS[e.type]){
       const cap=GARRISONS[e.type].capacity;
       const val=isMineOrAlly?`${garrisonCount(sim,e)}/${cap}`:`Cap ${cap}`;
-      add('castle','GARR',val,'Villager shelter capacity');
+      add('castle','GARR',val,`Garrison capacity (heals +${GARRISONS[e.type].healRate} HP/s)`);
+    }
+    if(e.type==='monastery'){
+      const held=e.relics||0;
+      add('sun','RELICS',`${held}/5`,held?`Generating +${(held*1.2).toFixed(1)} Gold/s from enshrined Sacred Relics`:'House up to 5 Sacred Relics for +1.2 Gold/s each');
     }
     if(d.cap)add('users-round','POP',`+${d.cap}`,'Population capacity provided');
     if(d.vision)add('spyglass','VIS',`${d.vision}m`,'Sight radius');
@@ -250,6 +265,12 @@ export function inspectorStatsMarkup(sim,e){
     return `<div class="unit-attributes">${chips.join('')}</div>`;
   }
 
+  if(e.kind==='relic'){
+    add('coins','YIELD','+1.2 Gold/s','Generates steady gold when enshrined inside a Monastery');
+    add('church','CARRY','Monk','Send a Monk to pick up and carry this Sacred Relic');
+    return `<div class="unit-attributes">${chips.join('')}</div>`;
+  }
+
   if(e.kind==='shrine'){
     add('coins','YIELD','Gold','Generates steady gold while controlled');
     add('target','ZONE','7m','Capture perimeter radius');
@@ -265,7 +286,8 @@ export function inspectorStatsMarkup(sim,e){
 export function inspectorEyebrow(sim,e,listLength=1,buildingGroup=false){
   if(listLength>1)return `${listLength} ${buildingGroup?'BUILDINGS':'UNITS'} SELECTED`;
   if(!e)return 'THE FRONTIER';
-  if(e.kind==='resource')return e.water?'COASTAL FISHERY':'NATURAL RESOURCE';
+  if(e.kind==='resource')return e.water?'COASTAL FISHERY':e.wildlife==='sheep'?'HERDABLE FLOCK':e.wildlife==='boar'?'WILD GAME':e.wildlife?'WILDLIFE':'NATURAL RESOURCE';
+  if(e.kind==='relic')return 'SACRED RELIC';
   if(e.kind==='shrine')return 'ANCIENT SHRINE';
   if(e.owner===0){
     const p=sim?.players?.[0];

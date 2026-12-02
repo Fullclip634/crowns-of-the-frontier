@@ -4,7 +4,7 @@ const available=new Set(manifest.icons);
 
 export const ICON_MAP=Object.freeze({
   food:'wheat',wood:'logs',gold:'coins',stone:'mountain',pop:'users-round',population:'users-round',
-  villager:'user-round',scout:'spyglass',spearman:'spear',archer:'bow-arrow',skirmisher:'spear',swordsman:'sword',knight:'chess-knight',ram:'siege-ram',catapult:'trebuchet',trebuchet:'trebuchet',monk:'church',king:'crown',sentinel:'shield-half',marksman:'crossbow',outrider:'lance',ironbreaker:'hammer',chukonu:'crossbow',firelancer:'lance',hero_alder:'crown',hero_sun:'crown',hero_raven:'crown',hero_iron:'crown',hero_jade:'crown',cart:'shopping-cart',fishingboat:'fish',galley:'sailboat',warship:'ship',transport:'ship-cargo',
+  villager:'user-round',scout:'spyglass',spearman:'spear',archer:'bow-arrow',skirmisher:'spear',swordsman:'sword',knight:'chess-knight',ram:'siege-ram',catapult:'trebuchet',trebuchet:'trebuchet',monk:'church',king:'crown',sentinel:'shield-half',marksman:'crossbow',outrider:'lance',ironbreaker:'hammer',chukonu:'crossbow',firelancer:'lance',hero_alder:'crown',hero_sun:'crown',hero_raven:'crown',hero_iron:'crown',hero_jade:'crown',cart:'shopping-cart',tradecart:'shopping-cart',fishingboat:'fish',galley:'sailboat',warship:'ship',transport:'ship-cargo',tradecog:'ship-cargo',
   towncenter:'landmark',house:'house',farm:'farm-plot',mill:'wind',camp:'trees',mine:'pickaxe',barracks:'swords',range:'crossbow',stable:'lance',workshop:'hammer',blacksmith:'anvil',market:'store',tower:'watchtower',bombard:'bastion',keep:'castle',wall:'brick-wall',gate:'door-open',monastery:'church',wonder:'monument',dock:'anchor',
   economy:'coins',wheelbarrow:'shopping-cart',attack:'swords',armor:'shield',ranged:'bow-arrow',fortification:'brick-wall',fortifiedWall:'bastion',arrowslits:'watchtower',conscription:'shield-check',husbandry:'horseshoe',sanctuary:'church',shieldDrill:'shield-check',caravanLedger:'book-open',raidingParties:'spear',siegecraft:'anvil',imperialGunpowder:'sun',boilingOil:'bastion',fireArrows:'bow-arrow',seamanship:'ship-wheel',age:'crown',
   tutorial:'graduation-cap',skirmish:'swords',regicide:'crown',survival:'shield',dominion:'landmark',sandbox:'tent-tree',tides:'sailboat',koth:'crown',deathmatch:'swords',siege:'castle',custom:'users-round',campaign:'book-open',multiplayer:'network',
@@ -44,11 +44,11 @@ export const PAINTED_ICONS=Object.freeze({
   hero_raven:[24,'legendary'],
   hero_iron:[25,'legendary'],
   hero_jade:[26,'legendary'],
-  cart:[27,'common'],'shopping-cart':[27,'common'],
+  cart:[27,'common'],tradecart:[27,'uncommon'],'shopping-cart':[27,'common'],
   fishingboat:[28,'common'],fish:[28,'common'],
   galley:[29,'rare'],sailboat:[29,'rare'],tides:[29,'rare'],
   warship:[30,'rare'],ship:[30,'rare'],
-  transport:[31,'rare'],'ship-cargo':[31,'rare'],
+  transport:[31,'rare'],tradecog:[31,'uncommon'],'ship-cargo':[31,'rare'],
   // Buildings
   towncenter:[32,'uncommon'],landmark:[32,'uncommon'],dominion:[32,'rare'],
   house:[33,'common'],

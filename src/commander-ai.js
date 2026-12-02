@@ -13,6 +13,7 @@ import {fortifyKingdomWalls,fortificationReserved} from './ai-fortifications.js'
 import {healableUnit,mechanicalUnit} from './maintenance.js';
 import {applyPersonalityProfile} from './ai-personalities.js';
 import {orderCoastalTransport,usesSkirmishRules} from './skirmish-modes.js';
+import {MEDIEVAL_EXPANSION_RULES_VERSION} from './replay.js';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const WOUNDED_HP=.28,SIEGE_WOUNDED_HP=.5,RECOVERY_RELEASE_SECONDS=60,RECOVERY_RELEASE_HP=.4;
 const isWounded=unit=>unit.hp<unit.maxHp*(mechanicalUnit(unit)?SIEGE_WOUNDED_HP:WOUNDED_HP);
@@ -22,7 +23,7 @@ export const AI_PROFILES={
 };
 const freshState=()=>({known:{},phase:'opening',scoutIndex:0,lastOrders:-20,lastRebalance:-20,decision:0});
 const stateFor=(sim,owner)=>(sim.options.mode==='custom'||sim.players.length>2)?((sim.aiStates??={})[owner]??={...freshState(),nextAttack:DIFFICULTIES[sim.difficulty(owner)].attack}):(sim.commanderAI??=freshState());
-const military=unit=>unit.kind==='unit'&&!unit.embarked&&!['worker','fisher','quest'].includes(UNITS[unit.type].role)&&!['king','scout','transport'].includes(unit.type);
+const military=unit=>unit.kind==='unit'&&!unit.embarked&&!['worker','fisher','quest','trade'].includes(UNITS[unit.type].role)&&!['king','scout','transport'].includes(unit.type);
 const power=unit=>UNITS[unit.type].damage*(unit.hp/unit.maxHp)*(UNITS[unit.type].role==='siege'?.65:1);
 const countQueued=(sim,type,owner=1)=>sim.owned(owner,'building').reduce((n,b)=>n+b.queue.filter(q=>q.kind==='unit'&&q.type===type).length,0);
 
@@ -289,6 +290,30 @@ function assignGatherTypes(sim,e,owner,state,memory,types){
   return false;
 }
 
+export function rebalanceSurplusMarket(sim,owner,buildings){
+  if(sim.simulationRules<MEDIEVAL_EXPANSION_RULES_VERSION)return 0;
+  if(!buildings.some(b=>b.type==='market'&&b.progress>=1))return 0;
+  const res=sim.players[owner]?.resources;
+  if(!res)return 0;
+  let trades=0;
+  // Convert stockpiled late-game food/wood into gold so Hard/Brutal AI sustains siege, knights, and Imperial upgrades.
+  for(const type of ['food','wood']){
+    while(trades<3&&(res[type]||0)>2200&&(res.gold||0)<1400){
+      if(!sim.trade(type,false,owner))break;
+      trades++;
+    }
+  }
+  if((res.gold||0)>2400){
+    for(const type of ['food','wood']){
+      while(trades<3&&(res[type]||0)<450&&(res.gold||0)>2000){
+        if(!sim.trade(type,true,owner))break;
+        trades++;
+      }
+    }
+  }
+  return trades;
+}
+
 export function rebalanceEconomy(sim,state,owner,workers){
   const player=sim.players[owner];
   if(!player)return 0;
@@ -456,7 +481,7 @@ export function installCommanderAI(Simulation){
     // expansion, which is a worse opponent than a slow one.
     const surplus=!state.budget.savingAge&&workers.length>=16&&player.resources.wood>=260;
     for(const type of priorities){const limit=surplus?productionCap(type):1;if(buildings.filter(b=>b.type===type).length<limit){if(this.commanderBuild(type,null,owner))break;}}
-    if(this.time-state.lastRebalance>10){state.lastRebalance=this.time;rebalanceEconomy(this,state,owner,workers);}
+    if(this.time-state.lastRebalance>10){state.lastRebalance=this.time;rebalanceEconomy(this,state,owner,workers);rebalanceSurplusMarket(this,owner,buildings);}
     const plan=armyPlan(this,state,owner);
     for(const b of buildings.filter(b=>b.progress>=1&&b.queue.length<2)){
       const type=chooseArmyUnit(this,b,state,owner,plan);if(!type)continue;

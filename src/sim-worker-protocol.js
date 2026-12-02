@@ -9,7 +9,7 @@ export const WORKER_COMMANDS=Object.freeze([
   'build','buildWallLine','buildWallDraft','convertWallToGate','train','research',
   'cancelQueue','trade','donateResources','smartCommand','stop','unload','demolish',
   'assignWorker','patrol','guard','setStance','resign','townBell','returnToWork',
-  'seekShelter','toggleHeroAutoCast','castHeroSkill',
+  'seekShelter','garrisonUnits','toggleHeroAutoCast','castHeroSkill',
 ]);
 
 const FORWARDED_EVENTS=new Set([
@@ -17,6 +17,7 @@ const FORWARDED_EVENTS=new Set([
   'complete','trained','research','sound','alarm','raid','wave','capture',
   'attack','projectile-impact','death','heal','hero-skill','hero-levelup',
   'veteran','spoils','boiling-oil','wonder-started','wonder-completed',
+  'convert-chant','converted','relic-pickup','relic-deposit','relic-drop','trade-gold',
   'campaign-stage','campaign-event','campaign-sidequest','campaign-checkpoint','end',
 ]);
 
@@ -35,7 +36,7 @@ function buildingSignature(e){
   const rSig=r?`${r.x},${r.z},${r.target??''}`:'';
   const g=e.garrison?.length||0;
   const wl=e.wallLinks?.join(',')||'';
-  return `${e.hp}|${e.maxHp}|${e.progress??1}|${e.owner}|${qSig}|${rSig}|${g}|${e.wallTier??''}|${e.wallAngle??0}|${wl}|${e.capturer??-1}`;
+  return `${e.hp}|${e.maxHp}|${e.progress??1}|${e.owner}|${qSig}|${rSig}|${g}|${e.wallTier??''}|${e.wallAngle??0}|${wl}|${e.capturer??-1}|${e.relics??0}`;
 }
 
 function clonePlain(value){
@@ -75,6 +76,8 @@ function compactActor(entity){
   if(entity.embarked!==undefined)out.embarked=entity.embarked;
   if(entity.water!==undefined)out.water=entity.water;
   if(entity.wildlife!==undefined)out.wildlife=entity.wildlife;
+  if(entity.carryingRelic!==undefined)out.carryingRelic=entity.carryingRelic;
+  if(entity.relics!==undefined)out.relics=entity.relics;
   return out;
 }
 
@@ -196,8 +199,8 @@ export function createWorkerSession({options=null,save=null,recordReplay=false,m
   for(const entity of sim.entities){
     if(entity.kind==='resource'){
       resourceList.push(entity);
-      resourceState.set(entity.id,{hp:entity.hp,amount:entity.amount,x:entity.x,z:entity.z,angle:entity.angle});
-    }else if(entity.kind==='building'||entity.kind==='shrine'){
+      resourceState.set(entity.id,{hp:entity.hp,amount:entity.amount,x:entity.x,z:entity.z,angle:entity.angle,herdOwner:entity.herdOwner});
+    }else if(entity.kind==='building'||entity.kind==='shrine'||entity.kind==='relic'){
       if(entity.hp>0||entity.kind==='shrine')structureState.set(entity.id,buildingSignature(entity));
     }
   }
@@ -246,9 +249,9 @@ export function encodeWorkerDelta(session,{steps=0,tickMs=0,includeSaveMeta=fals
     const prev=session.resourceState.get(r.id);
     if(!prev)continue;
     if(r.wildlife){
-      if(r.hp!==prev.hp||r.amount!==prev.amount||r.x!==prev.x||r.z!==prev.z||r.angle!==prev.angle){
-        prev.hp=r.hp;prev.amount=r.amount;prev.x=r.x;prev.z=r.z;prev.angle=r.angle;
-        resourceUpdates.push({id:r.id,hp:r.hp,amount:r.amount,x:r.x,z:r.z,angle:r.angle,wandering:r.wandering,wanderX:r.wanderX,wanderZ:r.wanderZ,grazeTimer:r.grazeTimer});
+      if(r.hp!==prev.hp||r.amount!==prev.amount||r.x!==prev.x||r.z!==prev.z||r.angle!==prev.angle||r.herdOwner!==prev.herdOwner){
+        prev.hp=r.hp;prev.amount=r.amount;prev.x=r.x;prev.z=r.z;prev.angle=r.angle;prev.herdOwner=r.herdOwner;
+        resourceUpdates.push({id:r.id,hp:r.hp,amount:r.amount,x:r.x,z:r.z,angle:r.angle,wandering:r.wandering,wanderX:r.wanderX,wanderZ:r.wanderZ,grazeTimer:r.grazeTimer,herdOwner:r.herdOwner});
       }
     }else if(r.hp!==prev.hp||r.amount!==prev.amount){
       const felledUnseen=r.type==='wood'&&r.hp<=0&&prev.hp>0&&wasFelledOutOfSight(r);

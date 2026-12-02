@@ -1,5 +1,6 @@
 import {BUILDINGS,UNITS} from './data.js';
-import {landBank,waterChannels} from './map-water.js';
+import {bridgeFootprint} from './bridge-layout.js';
+import {landBank,waterChannels,fordAt} from './map-water.js';
 import {navigationRegions} from './navigation.js';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -21,6 +22,25 @@ export function seedArchipelagoFish(sim){
     fish.water=true;
     fish.r=2.1;
   }
+}
+
+export function seedWaterwayFish(sim,{spacing=26,baseAmount=1600}={}){
+  const map=sim.options?.map;
+  const channels=waterChannels(map);
+  if(!channels.length)return [];
+  const placed=[];
+  for(const channel of channels){
+    for(let z=-sim.halfWorld+18;z<sim.halfWorld-14;z+=spacing){
+      const x=channelX(channel,z);
+      if(!sim.isWater(x,z)||bridgeFootprint(map,x,z,6)||fordAt(map,x,z,5))continue;
+      if(sim.entities.some(e=>e.hp>0&&e.kind==='resource'&&e.water&&distance(e,{x,z})<10))continue;
+      const fish=sim.addNaturalResource('food',x,z,baseAmount);
+      fish.water=true;
+      fish.r=2.1;
+      placed.push(fish);
+    }
+  }
+  return placed;
 }
 
 function harborCandidates(sim,town){

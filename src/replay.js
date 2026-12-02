@@ -6,7 +6,8 @@ const MAX_REPLAYS=5;
 const MAX_COMMANDS=4000;
 export const REPLAY_VERSION=1;
 export const EPIC_TERRAIN_RULES_VERSION=4;
-export const SIMULATION_RULES_VERSION=EPIC_TERRAIN_RULES_VERSION;
+export const MEDIEVAL_EXPANSION_RULES_VERSION=5;
+export const SIMULATION_RULES_VERSION=MEDIEVAL_EXPANSION_RULES_VERSION;
 
 // Recordings from the first campaign upgrade carried no rules version.
 const CAMPAIGN_UPGRADE_LIVE_AT=Date.parse('2026-11-28T19:50:23.744Z');
@@ -26,7 +27,7 @@ export function replaySimulationOptions(record){
 const RECORDED_OPS=[
   'smartCommand','build','buildWallDraft','train','research','cancelQueue',
   'trade','stop','patrol','guard','setStance','townBell','returnToWork',
-  'demolish','convertWallToGate','unload','seekShelter','donateResources','resign',
+  'demolish','convertWallToGate','unload','seekShelter','garrisonUnits','donateResources','resign',
 ];
 
 function cloneArg(sim,arg){

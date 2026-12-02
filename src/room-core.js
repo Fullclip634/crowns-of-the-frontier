@@ -154,7 +154,7 @@ export function createRoomCore({maxRooms=8,tickInterval=100}={}){
     const s=room.sim;if(!s||s.ended||watching(room,player.side)||s.players[player.side]?.defeated||waiting(room))return;
     const owner=player.side,args=message.args||[],owns=id=>s.get(id)?.owner===owner,ids=list=>Array.isArray(list)?list.filter(owns).slice(0,160):[];
     switch(message.method){
-      case 'smartCommand':{const target=s.get(args[1]);if(target&&target.owner!==owner&&!s.canSee(owner,target)){const cell=target.kind==='resource'?s.cell(target.x,target.z):null;if(!cell||!room.explored[owner]?.[cell.z*s.gridSize+cell.x])return;}s.smartCommand(ids(args[0]),target,args[2],args[3],!!args[4],!!args[5],owner);break;}
+      case 'smartCommand':{const target=s.get(args[1]);if(target&&target.owner!==owner&&!s.canSee(owner,target)){const cell=(target.kind==='resource'||target.kind==='relic')?s.cell(target.x,target.z):null;if(!cell||!room.explored[owner]?.[cell.z*s.gridSize+cell.x])return;}s.smartCommand(ids(args[0]),target,args[2],args[3],!!args[4],!!args[5],owner);break;}
       case 'build':if(!s.canSee(owner,{x:args[1],z:args[2],r:0})){send(player.ws,{type:'error',message:'Construct buildings within your visible territory.'});break;}s.build(args[0],args[1],args[2],ids(args[3]),owner,!!args[5]);break;
       case 'buildWallLine':s.buildWallLine({x:args[0],z:args[1]},{x:args[2],z:args[3]},ids(args[4]),owner,true);break;
       case 'buildWallDraft':if(!s.buildWallDraft({x:args[0],z:args[1]},{x:args[2],z:args[3]},ids(args[4]),owner,true).length)send(player.ws,{type:'error',message:'No sections can be built there now. Check the wall preview.'});break;
@@ -169,6 +169,7 @@ export function createRoomCore({maxRooms=8,tickInterval=100}={}){
       case 'townBell':s.townBell(args[0],owner);break;
       case 'returnToWork':s.returnToWork(args[0],owner);break;
       case 'seekShelter':s.seekShelter(ids(args[0]),args[1]??null,owner);break;
+      case 'garrisonUnits':s.garrisonUnits(ids(args[0]),args[1]??null,owner);break;
       case 'assignWorker':if(owns(args[0])){const worker=s.get(args[0]);worker.order=null;s.assignWorker(worker);}break;
       case 'formation':if(['square','line','column'].includes(args[0]))s.players[owner].formation=args[0];break;
       case 'stance':s.setStance(ids(args[0]),['hold','defensive','aggressive'].includes(args[1])?args[1]:'aggressive',owner);break;

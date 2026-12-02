@@ -5,7 +5,8 @@ import {disembarkSlots} from './disembark.js';
 import {bridgeFootprint} from './bridge-layout.js';
 import {navigationRegions} from './navigation.js';
 import {takeFromResource} from './resource-vision.js';
-import {seedArchipelagoFish,waterwayRegion} from './ai-waterways.js';
+import {seedArchipelagoFish,seedWaterwayFish,waterwayRegion} from './ai-waterways.js';
+import {MEDIEVAL_EXPANSION_RULES_VERSION} from './replay.js';
 import {navalSpawnPoint,dockPierCenter,DOCK_PIER_RADIUS} from './naval-spacing.js';
 import {formationSlot} from './tactics.js';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -41,6 +42,7 @@ export function installFrontiers(Simulation){
   p.initialize=function(){this.intel={};if(this.options.mode==='tides')this.options.map='coast';if(this.options.mode==='siege')this.options.map='ironpass';original.initialize.call(this);
     this.players.forEach(player=>{player.tech.seamanship??=0;});
     if(this.options.map==='archipelago')seedArchipelagoFish(this);
+    if(['templelagoon','riverland','waterfallgorge','threecrowns','rivers'].includes(this.options.map)&&this.simulationRules>=MEDIEVAL_EXPANSION_RULES_VERSION)seedWaterwayFish(this);
     if(this.options.map==='coast'){
       // Recordings made before rules version 3 still start the Coast tutorial in Feudal.
       const teachAgeUp=this.options.mode==='tutorial'&&this.simulationRules>=3;

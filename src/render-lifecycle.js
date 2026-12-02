@@ -16,6 +16,9 @@ export function releaseRenderers(view){
   view.attackEffects?.dispose();
   view.bloomPipeline?.dispose?.();
   view.bloomPipeline=null;
+  view.webglBloomPipeline?.dispose?.();
+  view.webglBloomPipeline=null;
+  view.webglBloomLoading=false;
   disposeSkyDome(view);
   for(const key of ['forestShadowMap','epicWaterTex','epicMistTex','epicFireTex','epicSmokeTex','epicPlumeGeo','epicSmokeGeo','epicMistGeo']){
     view[key]?.dispose?.();

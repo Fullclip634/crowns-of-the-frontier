@@ -1,6 +1,7 @@
 import {seededRandom} from './data.js';
 import {bridgeFootprint} from './bridge-layout.js';
 import {isAridBiome,isVolcanicBiome} from './terrain-biomes.js';
+import {MEDIEVAL_EXPANSION_RULES_VERSION} from './replay.js';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 
@@ -71,21 +72,165 @@ export function seedDeerHerds(sim,options={}){
 }
 
 /**
- * Gently animates grazing deer herds across clearings without disrupting villagers
- * who are actively hunting them. Deterministic via entity ids and simulation time.
+ * Seeds medieval flocks of herdable sheep near starting settlements and wild boars
+ * in outer clearings (classic AoE2 Dark Age countryside economy). Uses its own
+ * deterministic RNG and skips rocky canyon/volcanic/arid maps and legacy replays.
+ */
+export function seedCountrysideLivestock(sim,options={}){
+  if(sim.simulationRules<MEDIEVAL_EXPANSION_RULES_VERSION)return [];
+  const map=sim.options?.map;
+  if(!map||map==='canyon'||isVolcanicBiome(map)||isAridBiome(map))return [];
+  if(sim.mission||sim.options?.mode==='tutorial')return [];
+  const rng=seededRandom((sim.options?.seed||2026)+9187+(options.seedOffset||0));
+  const half=sim.halfWorld-10;
+  const bases=(sim.players||[]).map((p,owner)=>p?.start?{...p.start,owner}:null).filter(Boolean);
+  const placed=[];
+
+  const spotClear=(x,z,minRes=1.7)=>{
+    if(Math.abs(x)>half||Math.abs(z)>half||sim.isWater(x,z)||bridgeFootprint(map,x,z,5))return false;
+    if(sim.barriers?.some(b=>Math.hypot(b.x-x,b.z-z)<b.r+3.5))return false;
+    if(sim.entities.some(e=>e.hp>0&&(
+      (e.kind==='building'||e.kind==='shrine'||e.kind==='relic')&&Math.hypot(e.x-x,e.z-z)<e.r+4.5||
+      e.kind==='resource'&&Math.hypot(e.x-x,e.z-z)<minRes
+    )))return false;
+    return true;
+  };
+
+  for(const base of bases){
+    // 1. Flock of 3 herdable sheep 14-21m from each starting Town Center
+    for(let attempt=0;attempt<20;attempt++){
+      const ang=rng()*Math.PI*2,dist=14+rng()*7;
+      const fx=base.x+Math.cos(ang)*dist,fz=base.z+Math.sin(ang)*dist;
+      if(!spotClear(fx,fz,2.6))continue;
+      let flockPlaced=0;
+      for(let s=0;s<3;s++){
+        const sa=(s/3)*Math.PI*2+rng()*.5,sr=1.2+rng()*1.4;
+        const sx=clamp(fx+Math.cos(sa)*sr,-half,half),sz=clamp(fz+Math.sin(sa)*sr,-half,half);
+        if(!spotClear(sx,sz,1.5))continue;
+        const sheep=sim.addResource('food',sx,sz,150);
+        sheep.wildlife='sheep';
+        sheep.displayName='Flock sheep';
+        sheep.r=.95;
+        sheep.herdOwner=-1;
+        sheep.homeX=fx;sheep.homeZ=fz;
+        sheep.angle=rng()*Math.PI*2;
+        sheep.grazeTimer=2+rng()*4;
+        sheep.wandering=false;
+        sheep.wanderX=sx;sheep.wanderZ=sz;
+        placed.push(sheep);
+        flockPlaced++;
+      }
+      if(flockPlaced>0)break;
+    }
+
+    // 2. One Wild Boar lurking 25-35m outside each settlement (high food, fights back briefly when hunted!)
+    for(let attempt=0;attempt<22;attempt++){
+      const ang=rng()*Math.PI*2,dist=25+rng()*10;
+      const bx=base.x+Math.cos(ang)*dist,bz=base.z+Math.sin(ang)*dist;
+      if(!spotClear(bx,bz,2.4))continue;
+      const boar=sim.addResource('food',bx,bz,340);
+      boar.wildlife='boar';
+      boar.displayName='Wild boar';
+      boar.r=1.15;
+      boar.homeX=bx;boar.homeZ=bz;
+      boar.angle=rng()*Math.PI*2;
+      boar.grazeTimer=2+rng()*4;
+      boar.wandering=false;
+      boar.wanderX=bx;boar.wanderZ=bz;
+      boar.boarCooldown=0;
+      placed.push(boar);
+      break;
+    }
+  }
+  return placed;
+}
+
+/**
+ * Gently animates grazing deer herds, herdable sheep flocks (claimed by scouts or
+ * villagers and trotting home to the nearest Town Center), and feisty wild boars
+ * that briefly gore solitary hunters. Deterministic via entity ids and simulation time.
  */
 export function tickWildlife(sim,dt){
   const list=sim.entities;
   if(!list?.length)return;
   const limit=sim.halfWorld-4;
+  const units=typeof sim.candidatesFor==='function'?sim.candidatesFor('unit'):list;
+  const buildings=typeof sim.candidatesFor==='function'?sim.candidatesFor('building'):list;
   for(let i=0;i<list.length;i++){
     const e=list[i];
     if(e.hp<=0||!e.wildlife)continue;
+
+    // Wild Boar counter-attack during the initial hunt phase (first ~100 food harvested)
+    if(e.wildlife==='boar'&&e.amount<e.initialAmount-1){
+      e.wandering=false;
+      if(e.amount>240){
+        e.boarCooldown=Math.max(0,(e.boarCooldown||0)-dt);
+        if(e.boarCooldown<=0){
+          let hunter=null,bestD=3.8;
+          for(let u=0;u<units.length;u++){
+            const candidate=units[u];
+            if(candidate.hp<=0||candidate.embarked||candidate.kind!=='unit'||candidate.type!=='villager')continue;
+            const d=Math.hypot(candidate.x-e.x,candidate.z-e.z);
+            if(d<bestD){bestD=d;hunter=candidate;}
+          }
+          if(hunter){
+            e.angle=Math.atan2(hunter.x-e.x,hunter.z-e.z);
+            e.boarCooldown=1.85;
+            if(hunter.hp>12)sim.hurt(hunter,5,null);
+          }
+        }
+      }
+      continue;
+    }
+
     // Pause movement once villagers begin harvesting so hunters never chase infinitely!
     if(e.amount<e.initialAmount-1){
       e.wandering=false;
       continue;
     }
+
+    // Herdable Sheep: claimed on sight by any nearby unit, trots home toward owner's Town Center!
+    if(e.wildlife==='sheep'){
+      let nearestUnit=null,nearestDist=9.2,allyGuard=false;
+      for(let u=0;u<units.length;u++){
+        const unit=units[u];
+        if(unit.hp<=0||unit.embarked||unit.kind!=='unit'||unit.owner<0)continue;
+        const d=Math.hypot(unit.x-e.x,unit.z-e.z);
+        if(e.herdOwner>=0&&sim.allied?.(e.herdOwner,unit.owner)&&d<9.2)allyGuard=true;
+        if(d<nearestDist){nearestDist=d;nearestUnit=unit;}
+      }
+      if(e.herdOwner<0&&nearestUnit){
+        e.herdOwner=nearestUnit.owner;
+      }else if(e.herdOwner>=0&&!allyGuard&&nearestUnit&&nearestDist<4.6&&!sim.allied?.(e.herdOwner,nearestUnit.owner)){
+        e.herdOwner=nearestUnit.owner;
+      }
+      if(e.herdOwner>=0){
+        let tc=null,tcDist=Infinity;
+        for(let b=0;b<buildings.length;b++){
+          const site=buildings[b];
+          if(site.hp<=0||site.kind!=='building'||site.owner!==e.herdOwner||site.type!=='towncenter'||site.progress<1)continue;
+          const d=Math.hypot(site.x-e.x,site.z-e.z);
+          if(d<tcDist){tcDist=d;tc=site;}
+        }
+        if(tc&&tcDist>7.8){
+          const dx=tc.x-e.x,dz=tc.z-e.z,step=Math.min(tcDist-7.2,dt*2.4);
+          const nx=clamp(e.x+(dx/tcDist)*step,-limit,limit);
+          const nz=clamp(e.z+(dz/tcDist)*step,-limit,limit);
+          const blocked=sim.isWater(nx,nz)||bridgeFootprint(sim.options.map,nx,nz,2.2)||
+            sim.barriers?.some(b=>Math.hypot(b.x-nx,b.z-nz)<b.r+1.8)||
+            buildings.some(b=>b.hp>0&&b.kind==='building'&&b!==tc&&Math.hypot(b.x-nx,b.z-nz)<b.r+1.8);
+          if(!blocked){
+            e.x=nx;e.z=nz;e.homeX=nx;e.homeZ=nz;
+            e.angle=Math.atan2(dx,dz);
+            e.wandering=true;
+            continue;
+          }
+        }
+        e.wandering=false;
+        continue;
+      }
+    }
+
     e.grazeTimer=(e.grazeTimer??2)-dt;
     if(e.wandering){
       const dx=(e.wanderX??e.x)-e.x,dz=(e.wanderZ??e.z)-e.z,dist=Math.hypot(dx,dz);
@@ -98,7 +243,7 @@ export function tickWildlife(sim,dt){
         const nz=clamp(e.z+(dz/dist)*step,-limit,limit);
         const blocked=sim.isWater(nx,nz)||bridgeFootprint(sim.options.map,nx,nz,2.5)||
           sim.barriers?.some(b=>Math.hypot(b.x-nx,b.z-nz)<b.r+2.0)||
-          sim.candidatesFor('building').some(b=>b.hp>0&&Math.hypot(b.x-nx,b.z-nz)<b.r+2.2);
+          buildings.some(b=>b.hp>0&&b.kind==='building'&&Math.hypot(b.x-nx,b.z-nz)<b.r+2.2);
         if(blocked){
           e.wandering=false;
           e.grazeTimer=2.5;

@@ -37,7 +37,7 @@ export const UNITS = {
   knight:{name:'Knight',desc:'Heavy cavalry. Devastates archers and skirmishers; beware of spearmen.',cost:{food:110,gold:65},hp:215,damage:24,armor:3,range:2.4,speed:6.2,time:29,age:2,at:['stable'],role:'cavalry',vision:18},
   ram:{name:'Battering ram',desc:'Slow, armored siege. Crushing damage to buildings. Villagers repair it using timber and gold.',cost:{wood:170,gold:50},hp:440,damage:38,armor:8,range:3.1,speed:2.5,time:32,age:2,at:['workshop'],role:'siege',vision:14},
   catapult:{name:'Mangonel',desc:'Castle Age splash siege. Hurls heavy rock volleys that smash packed archers, infantry, and outer defenses. Protect it from cavalry.',cost:{wood:195,gold:125},hp:170,damage:42,armor:1,range:19,speed:2.35,time:34,age:2,at:['workshop'],role:'siege',vision:22,cooldown:3.8,splashRadius:4},
-  monk:{name:'Healer',desc:'Automatically heals nearby living allies. Siege engines and ships need villager repairs. Cannot attack.',cost:{gold:90},hp:65,damage:0,range:10,speed:3.1,time:25,age:2,at:['monastery'],role:'healer',vision:18},
+  monk:{name:'Healer',desc:'Heals living allies, converts hostile soldiers to your banner, and gathers Sacred Relics for your Monastery.',cost:{gold:90},hp:65,damage:0,range:10,speed:3.1,time:25,age:2,at:['monastery'],role:'healer',vision:18},
   king:{name:'Sovereign',desc:'Your irreplaceable ruler in Crownfall mode. Protect the sovereign at all costs.',cost:{},hp:360,damage:15,armor:4,range:2,speed:4.2,time:0,age:2,at:[],role:'infantry',vision:20},
 };
 export const BUILDINGS = {
@@ -52,13 +52,13 @@ export const BUILDINGS = {
   stable:{name:'Stable',desc:'Trains scouts and knights.',cost:{wood:180},hp:1100,r:3.5,time:32,age:1},
   workshop:{name:'Siege workshop',desc:'Builds battering rams, mangonels, and giant trebuchets.',cost:{wood:220,gold:100},hp:1200,r:3.8,time:40,age:2},
   blacksmith:{name:'Blacksmith',desc:'Researches weapons, armor, and ranged upgrades.',cost:{wood:160},hp:900,r:2.8,time:30,age:1},
-  market:{name:'Market',desc:'Exchange resources for gold, or buy supplies. Economic research is available here.',cost:{wood:180},hp:900,r:3.4,time:32,age:1},
+  market:{name:'Market',desc:'Exchange resources for gold, train Trade Carts for gold routes, and research economic upgrades.',cost:{wood:180},hp:900,r:3.4,time:32,age:1},
   tower:{name:'Watchtower',desc:'Automatically fires on enemies. Provides excellent vision.',cost:{wood:90,stone:130},hp:1400,r:2,time:35,age:1,damage:18,range:20,vision:27,volley:3,reload:1.1},
   bombard:{name:'Bombard tower',desc:'Imperial cannon bastion. Fires heavy armor-piercing cannonballs that shatter battering rams, siege engines, and heavy cavalry.',cost:{stone:240,gold:140,wood:80},hp:2400,r:2.3,time:52,age:3,damage:78,penetration:5,siegeBonus:1.6,range:22,vision:29,volley:1,reload:3.2,splashRadius:2.4},
   keep:{name:'Castle',desc:'Powerful fortress with heavy fire and 20 population capacity.',cost:{stone:550,wood:160},hp:4000,r:4.8,time:120,age:2,damage:35,range:23,cap:20,vision:30,volley:5,reload:1},
   wall:{name:'Stone wall',desc:'Blocks ground movement and protects your settlement. Starts as a wooden palisade in Frontier and Feudal Ages and upgrades to stone in the Castle Age. Tap a start and end or drag, then choose Build wall.',cost:{stone:22},hp:1400,r:1.5,time:9,age:0},
   gate:{name:'Gatehouse',desc:'Friendly units can pass through. Blocks enemy movement. Starts as a wooden palisade gate and upgrades to a stone gatehouse in the Castle Age.',cost:{stone:90,wood:30},hp:1600,r:2.5,time:24,age:0},
-  monastery:{name:'Monastery',desc:'Trains healers and researches Sanctuary discipline.',cost:{wood:200,gold:80},hp:1100,r:3.4,time:35,age:2},
+  monastery:{name:'Monastery',desc:'Trains monks to heal, convert enemies, and house up to 5 Sacred Relics for steady passive gold.',cost:{wood:200,gold:80},hp:1100,r:3.4,time:35,age:2},
   wonder:{name:'Grand monument',desc:'Imperial achievement granting a permanent kingdom-wide Super-Power! In Wonder mode, defend it for 4 minutes to win.',cost:{wood:900,gold:900,stone:900},hp:5000,r:5.5,time:270,age:3},
 };
 export const TECHS = {
@@ -150,13 +150,15 @@ export function mapDefinition(id){
   return MAPS[id];
 }
 MAPS.coast={name:'The divided coast',desc:'Two kingdoms separated by a wide sea channel. Fish, fight, and land troops across the water.'};
-Object.assign(ICONS,{dock:'⚓',fishingboat:'⚓',galley:'⛵',warship:'⛵',transport:'⚓',king:'♛'});
-BUILDINGS.dock={name:'Harbor',desc:'Build near the shore. Trains fishing boats, warships, and transports; receives fish.',cost:{wood:180},hp:1400,r:3.6,time:35,age:0,drop:['food'],shore:true};
+Object.assign(ICONS,{dock:'⚓',fishingboat:'⚓',galley:'⛵',warship:'⛵',transport:'⚓',tradecart:'⚖',tradecog:'⛵',king:'♛'});
+BUILDINGS.dock={name:'Harbor',desc:'Build near the shore. Trains fishing boats, trade cogs, warships, and transports; receives fish.',cost:{wood:180},hp:1400,r:3.6,time:35,age:0,drop:['food'],shore:true};
 Object.assign(UNITS,{
   fishingboat:{name:'Fishing boat',desc:'Harvests fish shoals and returns its catch to a harbor. A vulnerable but efficient food economy.',cost:{wood:90},hp:110,damage:0,range:0,speed:4.5,time:20,age:0,at:['dock'],role:'fisher',naval:true,vision:16},
   galley:{name:'Galley',desc:'Swift arrow ship. Protects fishing boats and counters transports.',cost:{wood:180,gold:70},hp:240,damage:18,range:19,speed:5.7,time:30,age:1,at:['dock'],role:'ranged',naval:true,vision:24},
   warship:{name:'Siege galleon',desc:'Heavy, long-range artillery ship. Bombards shoreline fortifications.',cost:{wood:320,gold:220},hp:450,damage:50,armor:4,range:29,speed:3.8,time:45,age:3,at:['dock'],role:'siege',naval:true,vision:30,cooldown:3},
   transport:{name:'Transport ship',desc:'Carries up to 8 land troops. Command troops onto it, sail across, then select a shore to unload.',cost:{wood:140,gold:50},hp:340,damage:0,range:0,speed:5.3,time:25,age:0,at:['dock'],role:'transport',naval:true,vision:20,capacity:8},
+  tradecart:{name:'Trade cart',desc:'Merchant caravan that shuttles gold between your Market and an allied or distant Market. Longer routes yield more gold.',model:'cart',cost:{wood:75,gold:50},hp:75,damage:0,range:0,speed:4.8,time:24,age:1,at:['market'],role:'trade',vision:14,radius:1.1},
+  tradecog:{name:'Trade cog',desc:'Merchant vessel that sails between your Harbor and an allied or distant Harbor to generate steady gold.',model:'transport',cost:{wood:90,gold:50},hp:130,damage:0,range:0,speed:5.4,time:26,age:1,at:['dock'],role:'trade',naval:true,vision:16},
 });
 TECHS.seamanship={name:'Seamanship',desc:'+15% ship speed and +20% ship attack per level.',at:['dock'],cost:{wood:160,gold:120},max:2,age:1,time:35};
 ICONS.seamanship='⚓';

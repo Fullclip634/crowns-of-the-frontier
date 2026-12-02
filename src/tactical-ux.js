@@ -50,21 +50,28 @@ export function resolveCursorState(sim,selectedEntities=[],target=null,modes={})
   const hasWorkers=units.some(e=>e.type==='villager');
   const hasBoats=units.some(e=>e.type==='fishingboat');
   const hasMonks=units.some(e=>e.type==='monk');
+  const hasTradeCarts=units.some(e=>e.type==='tradecart');
+  const hasTradeCogs=units.some(e=>e.type==='tradecog');
   const hasLand=units.some(e=>!UNITS[e.type]?.naval);
-  const hasMilitary=units.some(e=>e.type!=='villager'&&e.type!=='fishingboat'&&e.type!=='cart');
+  const hasMilitary=units.some(e=>e.type!=='villager'&&e.type!=='fishingboat'&&e.type!=='cart'&&UNITS[e.type]?.role!=='trade');
+  const hasGarrisonable=units.some(e=>!UNITS[e.type]?.naval&&!['siege','trade','quest'].includes(UNITS[e.type]?.role)&&e.type!=='cart');
 
   if(target.owner>=0&&target.owner!==0&&sim?.hostile?.(0,target.owner)){
-    return hasMilitary||hasWorkers?'attack':'default';
+    return hasMilitary||hasWorkers||hasMonks?'attack':'default';
   }
+  if(target.kind==='relic')return hasMonks?'gather':'default';
   if(target.kind==='resource'){
     if(target.water)return hasBoats?'gather':'default';
     return hasWorkers?'gather':'default';
   }
-  if(target.owner===0&&target.kind==='building'){
-    if(target.type==='farm'&&hasWorkers)return 'gather';
+  if(target.kind==='building'&&sim?.allied?.(0,target.owner)){
+    if(target.owner===0&&target.type==='farm'&&hasWorkers)return 'gather';
     if(hasWorkers&&(target.progress<1||target.hp<target.maxHp))return 'repair';
-    if(target.type==='towncenter'||target.type==='keep'||target.type==='tower'||target.type==='bombard'){
-      return hasWorkers?'embark':'default';
+    if(target.type==='market'&&target.progress>=1&&hasTradeCarts)return 'gather';
+    if(target.type==='dock'&&target.progress>=1&&hasTradeCogs)return 'gather';
+    if(target.type==='monastery'&&target.progress>=1&&units.some(e=>e.type==='monk'&&e.carryingRelic))return 'embark';
+    if(target.owner===0&&target.progress>=1&&(target.type==='towncenter'||target.type==='keep'||target.type==='tower'||target.type==='bombard')){
+      return hasGarrisonable?'embark':'default';
     }
   }
   if(target.owner===0&&target.kind==='unit'){
@@ -98,14 +105,14 @@ export function minimapFilterStyle(filter,entity){
   if(!filter||filter==='all')return 'normal';
   if(filter==='combat'){
     if(entity.kind==='resource')return 'hidden';
-    if(entity.kind==='shrine')return 'normal';
-    if(entity.kind==='unit')return (entity.type==='villager'||entity.type==='fishingboat'||entity.type==='cart')?'muted':'highlight';
+    if(entity.kind==='shrine'||entity.kind==='relic')return 'normal';
+    if(entity.kind==='unit')return (entity.type==='villager'||entity.type==='fishingboat'||entity.type==='cart'||UNITS[entity.type]?.role==='trade')?'muted':'highlight';
     if(entity.kind==='building')return MILITARY_BUILDINGS.has(entity.type)?'highlight':'muted';
     return 'muted';
   }
   if(filter==='economy'){
-    if(entity.kind==='resource'||entity.kind==='shrine')return 'highlight';
-    if(entity.kind==='unit')return (entity.type==='villager'||entity.type==='fishingboat'||entity.type==='cart')?'highlight':'muted';
+    if(entity.kind==='resource'||entity.kind==='shrine'||entity.kind==='relic')return 'highlight';
+    if(entity.kind==='unit')return (entity.type==='villager'||entity.type==='fishingboat'||entity.type==='cart'||UNITS[entity.type]?.role==='trade')?'highlight':'muted';
     if(entity.kind==='building')return ECON_BUILDINGS.has(entity.type)?'highlight':'muted';
     return 'muted';
   }

@@ -38,19 +38,24 @@ export function shadeBattlefieldFog(material,view){
       vec2 fogPosition = vFrontierFogPosition * frontierFogScale;
       float fogAtBorder = smoothstep(0.5, 0.5 + 4.0 * frontierFogScale, max(abs(fogPosition.x), abs(fogPosition.y)));
       vec2 fogUv = fogPosition + 0.5;
-      float fogStep = 1.3 * frontierFogScale;
+      float fogStep = 1.85 * frontierFogScale;
       float fogCenter = texture2D(frontierFogMask, fogUv).a;
       float fogAtSurface = fogCenter;
       if (frontierFogBlur > 0.5) {
-        fogAtSurface = fogCenter * 0.40 + (
+        fogAtSurface = fogCenter * 0.36 + (
           texture2D(frontierFogMask, fogUv + vec2(fogStep, fogStep)).a +
           texture2D(frontierFogMask, fogUv + vec2(-fogStep, fogStep)).a +
           texture2D(frontierFogMask, fogUv + vec2(fogStep, -fogStep)).a +
           texture2D(frontierFogMask, fogUv + vec2(-fogStep, -fogStep)).a
-        ) * 0.15;
+        ) * 0.16;
       }
-      float fogAmount = mix(fogAtSurface, ${unexploredAlpha}, fogAtBorder) * frontierFogEnabled;
-      gl_FragColor.rgb = mix(gl_FragColor.rgb, frontierFogTint, fogAmount);
+      // Organic medieval mist contour dissolves blocky tile edges across all quality tiers without extra texture taps.
+      float fogWisp = sin(vFrontierFogPosition.x * 0.17 + vFrontierFogPosition.y * 0.13) * cos(vFrontierFogPosition.x * 0.09 - vFrontierFogPosition.y * 0.19);
+      float fogEdgeBand = fogAtSurface * (1.0 - fogAtSurface);
+      float fogSoft = clamp(mix(fogAtSurface, smoothstep(0.05, 0.96, fogAtSurface), 0.42) + fogWisp * fogEdgeBand * 0.16, 0.0, 1.0);
+      float fogAmount = mix(fogSoft, ${unexploredAlpha}, fogAtBorder) * frontierFogEnabled;
+      vec3 fogMistColor = mix(frontierFogTint, frontierFogTint * 1.38 + vec3(0.035, 0.045, 0.055), clamp(fogEdgeBand * 2.2, 0.0, 0.45));
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, fogMistColor, fogAmount);
     `);
   };
   material.customProgramCacheKey=()=>`${programKey}:battlefield-fog-v2`;

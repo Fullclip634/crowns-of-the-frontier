@@ -83,6 +83,9 @@ export class WorldView {
     this.renderer=renderer;this.gpuTimer=settings?.gpuTiming===true?createGpuFrameTimer(renderer):null;this.renderer.setPixelRatio(Math.min(devicePixelRatio,settings.quality==='high'?2:settings.quality==='low'?1:1.25));this.renderer.setSize(container.clientWidth||innerWidth,container.clientHeight||innerHeight,false);this.renderer.shadowMap.enabled=settings.quality!=='low';this.renderer.shadowMap.type=THREE.PCFShadowMap;this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.AgXToneMapping;this.renderer.toneMappingExposure=1.22;container.appendChild(this.renderer.domElement);
     this.atmosphereUniforms=createAtmosphereUniforms();
     this.bloomPipeline=null;
+    this.webglBloomPipeline=null;
+    this.webglBloomLoading=false;
+    this.webglBloomFailed=false;
     this.renderQuality=settings.quality;this.scene=new THREE.Scene();this.scene.background=new THREE.Color(0xb6cfdc);this.scene.fog=new THREE.Fog(0xb6cfdc,112,245);
     this.camera=new THREE.PerspectiveCamera(46,innerWidth/innerHeight,.5,400);this.raycaster=new THREE.Raycaster();this.mouse=new THREE.Vector2();this.plane=new THREE.Plane(new THREE.Vector3(0,1,0),0);this.clock=0;this.ruinClock=0;
     this.hemi=new THREE.HemisphereLight(0xddf2ff,0x6d844c,1.16);this.scene.add(this.hemi);this.sun=new THREE.DirectionalLight(0xfff1cf,3.12);this.sun.position.set(-48,62,32);this.sun.castShadow=true;this.sun.shadow.mapSize.set(settings.quality==='high'?2048:1024,settings.quality==='high'?2048:1024);this.sun.shadow.radius=settings.quality==='high'?1.85:2.15;Object.assign(this.sun.shadow.camera,{left:-55,right:55,top:55,bottom:-55,near:1,far:180});this.sun.shadow.bias=-.00025;this.sun.shadow.normalBias=.025;nodeRuntime()?.configureDirectionalShadow(this.sun,this.renderer);this.scene.add(this.sun,this.sun.target);
@@ -97,7 +100,7 @@ export class WorldView {
     this.disableFootPlacement=settings.quality==='low';
     this.marker=new THREE.Group();for(let i=0;i<4;i++){const m=new THREE.Mesh(this.geo.box,new THREE.MeshBasicMaterial({color:0xf5d991}));m.scale.set(.13,.06,1.4);m.position.set(Math.sin(i*Math.PI/2)*1.8,.45,Math.cos(i*Math.PI/2)*1.8);m.rotation.y=i*Math.PI/2;this.marker.add(m);}this.scene.add(this.marker);this.marker.visible=false;
     this.canvasRect=null;
-    this.ghost=new THREE.Group();this.scene.add(this.ghost);this.resize=()=>{const width=this.container.clientWidth||innerWidth,height=this.container.clientHeight||innerHeight;this.camera.aspect=width/height;this.camera.updateProjectionMatrix();this.renderer.setSize(width,height,false);this.canvasRect=null;this.updateCamera();};window.addEventListener('resize',this.resize);this.resize();
+    this.ghost=new THREE.Group();this.scene.add(this.ghost);this.resize=()=>{const width=this.container.clientWidth||innerWidth,height=this.container.clientHeight||innerHeight;this.camera.aspect=width/height;this.camera.updateProjectionMatrix();this.renderer.setSize(width,height,false);this.webglBloomPipeline?.setSize?.(width,height);this.canvasRect=null;this.updateCamera();};window.addEventListener('resize',this.resize);this.resize();
     this.buildingDamage=new BuildingDamageEffects(this.scene,settings.quality);
     this.selectionOverlays=new SelectionOverlays(this);
     this.hoverEntityId=null;
@@ -110,7 +113,7 @@ export class WorldView {
   mergeModel(group){
     group.updateMatrixWorld(true);const byMaterial=new Map(),remove=[];
     const inDeerHead=node=>{for(let p=node;p&&p!==group;p=p.parent)if(p.userData?.deerHead)return true;return false;};
-    group.traverse(child=>{if(!child.isMesh||child.userData.flag||child.parent.userData.windmill||child.parent.userData.gate||child.parent.userData.dockPier||inDeerHead(child))return;const key=child.material.uuid+':'+JSON.stringify(child.userData.motion||null);if(!byMaterial.has(key))byMaterial.set(key,{material:child.material,geometries:[],motion:child.userData.motion});const geometry=child.geometry.clone().applyMatrix4(child.matrixWorld);ensureModelIndices(geometry);byMaterial.get(key).geometries.push(geometry);remove.push(child);});
+    group.traverse(child=>{if(!child.isMesh||child.userData.flag||child.userData.relicHalo||child.parent.userData.windmill||child.parent.userData.gate||child.parent.userData.dockPier||inDeerHead(child))return;const key=child.material.uuid+':'+JSON.stringify(child.userData.motion||null);if(!byMaterial.has(key))byMaterial.set(key,{material:child.material,geometries:[],motion:child.userData.motion});const geometry=child.geometry.clone().applyMatrix4(child.matrixWorld);ensureModelIndices(geometry);byMaterial.get(key).geometries.push(geometry);remove.push(child);});
     for(const child of remove)child.removeFromParent();
     for(const {material,geometries,motion} of byMaterial.values()){normalizeMergeGeometries(geometries);const geometry=mergeGeometries(geometries);if(geometry){const mesh=new THREE.Mesh(geometry,material);mesh.castShadow=material!==this.materials.shadow;mesh.receiveShadow=true;mesh.userData.motion=motion;group.add(mesh);}for(const geo of geometries)geo.dispose();}
     return group;
@@ -166,7 +169,7 @@ export class WorldView {
     this.clearGroup(this.objects);this.clearGroup(this.terrain);this.nodes.clear();this.treeIndices.clear();for(const f of this.fx)releaseEffect(f);this.fx=[];this.flightEffects?.clearBatches();
     this.applyTeamColors(sim);
     this.buildLandscape(sim);if(camera){this.target.copy(camera.target);this.zoom=camera.zoom;this.angle=camera.angle;this.tilt=camera.tilt;this.updateCamera();}else{const home=sim.owned(0,'building','towncenter')[0]||sim.players[0].start||{x:-37,z:30};this.zoom=58;this.focus(home.x,home.z);}prepareViewport(this);this.buildForest(sim);
-    for(const entity of sim.entities){const e=sim.resourceMemory?.get(entity.id)??entity;if(e.hp>0&&!(e.kind==='resource'&&e.type==='wood'))sceneNodeFor(this,e,e.owner===0||e.kind==='shrine'||sim.isVisible(e.x,e.z)||e.kind==='resource'&&sim.isExplored(e.x,e.z));}
+    for(const entity of sim.entities){const e=sim.resourceMemory?.get(entity.id)??entity;if(e.hp>0&&!(e.kind==='resource'&&e.type==='wood'))sceneNodeFor(this,e,e.owner===0||e.kind==='shrine'||sim.isVisible(e.x,e.z)||(e.kind==='resource'||e.kind==='relic')&&sim.isExplored(e.x,e.z));}
     this.updateFog();
     trimAuthoredAssets(this);
     const activeMap=sim?.options?.map,activeQuality=this.renderQuality||this.settings.quality;
@@ -246,7 +249,7 @@ export class WorldView {
   }
   updateFog(){this.fogRevision=this.sim.fogRevision;return updateFogTexture(this);}
   groundPoint(clientX,clientY){const rect=this.renderer.domElement.getBoundingClientRect();this.mouse.set((clientX-rect.left)/rect.width*2-1,-(clientY-rect.top)/rect.height*2+1);this.raycaster.setFromCamera(this.mouse,this.camera);const point=this.landscape?this.landscape.rayPoint(this.raycaster.ray):this.raycaster.ray.intersectPlane(this.plane,new THREE.Vector3());return point&&insideMap(point.x,point.z,this.sim?.worldSize||WORLD)?point:null;}
-  pick(clientX,clientY){this.groundPoint(clientX,clientY);const hits=this.raycaster.intersectObjects(this.objects.children,true);for(const hit of hits){let id=hit.object.userData.entity;if(hit.object.userData.treeIds)id=hit.object.userData.treeIds[hit.instanceId];if(hit.object.userData.unitIds)id=hit.object.userData.unitIds[hit.instanceId];if(hit.object.userData.wallIds)id=hit.object.userData.wallIds[hit.instanceId];const e=this.sim.resourceMemory?.get(id)??this.sim.get(id);if(e&&!(e.hp<=0)&&(e.owner===0||e.kind==='shrine'||this.sim.isVisible?.(e.x,e.z)||(e.kind==='resource'&&this.sim.isExplored?.(e.x,e.z))))return e;}return pickFruitVolume(this);}
+  pick(clientX,clientY){this.groundPoint(clientX,clientY);const hits=this.raycaster.intersectObjects(this.objects.children,true);for(const hit of hits){let id=hit.object.userData.entity;if(hit.object.userData.treeIds)id=hit.object.userData.treeIds[hit.instanceId];if(hit.object.userData.unitIds)id=hit.object.userData.unitIds[hit.instanceId];if(hit.object.userData.wallIds)id=hit.object.userData.wallIds[hit.instanceId];const e=this.sim.resourceMemory?.get(id)??this.sim.get(id);if(e&&!(e.hp<=0)&&(e.owner===0||e.kind==='shrine'||this.sim.isVisible?.(e.x,e.z)||((e.kind==='resource'||e.kind==='relic')&&this.sim.isExplored?.(e.x,e.z))))return e;}return pickFruitVolume(this);}
   project(e,rect=this.renderer.domElement.getBoundingClientRect()){const x=e.renderX??e.x,z=e.renderZ??e.z,v=(this.projectVec??=new THREE.Vector3()).set(x,this.entityHeight(e,x,z)+(e.kind==='building'?7:UNITS[e.type]?.naval?5:3),z).project(this.camera);return {x:rect.left+(v.x+1)*rect.width/2,y:rect.top+(1-v.y)*rect.height/2,visible:v.z>-1&&v.z<1};}
   focus(x,z){if(!Number.isFinite(x)||!Number.isFinite(z))return;const limit=(this.sim?.worldSize||WORLD)/2-8,xx=Math.max(-limit,Math.min(limit,x)),zz=Math.max(-limit,Math.min(limit,z));this.target.set(xx,this.groundHeight?.(xx,zz)||0,zz);this.updateCamera();}
   pan(dx,dz){const c=Math.cos(this.angle),s=Math.sin(this.angle);this.focus(this.target.x+dx*c+dz*s,this.target.z-dx*s+dz*c);}
@@ -577,7 +580,7 @@ export class WorldView {
     for(const entity of renderEntities){const e=remembered?.get(entity.id)??entity;let node=this.nodes.get(e.id);if(e.kind==='resource'&&e.type==='wood'){
         if(e.hp<=0&&this.treeIndices.has(e.id)){const i=this.treeIndices.get(e.id),dummy=new THREE.Object3D();dummy.scale.set(0,0,0);dummy.updateMatrix();this.treeTrunks.setMatrixAt(i,dummy.matrix);this.treeLeaves.setMatrixAt(i*2,dummy.matrix);this.treeLeaves.setMatrixAt(i*2+1,dummy.matrix);this.treeTrunks.instanceMatrix.needsUpdate=true;this.treeLeaves.instanceMatrix.needsUpdate=true;this.treeIndices.delete(e.id);}continue;
       }
-      const visible=menu||e.owner===0||e.kind==='shrine'||this.sim.isVisible(e.x,e.z)||(e.kind==='resource'&&this.sim.isExplored(e.x,e.z));node=sceneNodeFor(this,e,visible);if(!node)continue;
+      const visible=menu||e.owner===0||e.kind==='shrine'||this.sim.isVisible(e.x,e.z)||((e.kind==='resource'||e.kind==='relic')&&this.sim.isExplored(e.x,e.z));node=sceneNodeFor(this,e,visible);if(!node)continue;
       if(node.userData.batch&&node.userData.unitVariant!==workerVisualTask(this,e)){releaseSceneNode(this,e,node);node=this.createNode(e);}
       node.visible=visible&&!e.embarked;
       // Hidden and embarked units keep their authoritative simulation state;
@@ -646,7 +649,25 @@ export class WorldView {
             if(batch.farParts)for(const part of batch.farParts){const rig=part.userData?.rigidRig;if(rig?.texture&&part.visible&&(rig.fullUpload||rig.dirtyRows?.size))this.renderer.initTexture(rig.texture);}
           }
         }
-        this.renderer.render(this.scene,this.camera);
+        const wantWebGLBloom=!this.renderer.isWebGPURenderer&&this.renderQuality==='high'&&this.settings?.bloom!==false&&!this.webglBloomFailed&&typeof window!=='undefined'&&typeof this.renderer?.getDrawingBufferSize==='function';
+        if(wantWebGLBloom&&!this.webglBloomPipeline&&!this.webglBloomLoading){
+          this.webglBloomLoading=true;
+          import('./webgl-bloom.js').then(({createWebGLBloomPipeline})=>{
+            this.webglBloomLoading=false;
+            if(this.renderingReleased||this.renderer?.isWebGPURenderer||this.renderQuality!=='high'||this.settings?.bloom===false||this.webglBloomFailed)return;
+            try{this.webglBloomPipeline=createWebGLBloomPipeline(this);}
+            catch{this.webglBloomFailed=true;this.webglBloomPipeline=null;}
+          }).catch(()=>{this.webglBloomLoading=false;this.webglBloomFailed=true;});
+        }else if(!wantWebGLBloom&&this.webglBloomPipeline){
+          try{this.webglBloomPipeline.dispose?.();}catch{}
+          this.webglBloomPipeline=null;
+        }
+        if(this.webglBloomPipeline){
+          try{this.webglBloomPipeline.render();}
+          catch{this.webglBloomFailed=true;try{this.webglBloomPipeline.dispose?.();}catch{}this.webglBloomPipeline=null;this.renderer.render(this.scene,this.camera);}
+        }else{
+          this.renderer.render(this.scene,this.camera);
+        }
       }
     }
     finally{this.gpuTimer?.end();}

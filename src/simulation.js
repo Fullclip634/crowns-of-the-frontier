@@ -1,6 +1,6 @@
 import {LIMESTONE_VALE,LEGACY_VALE,LEGACY_VALE_SIZE,isLimestoneVale,valeCliffAt,valeBuildBlocked} from './limestone-vale.js';
 import {buildLimestoneScenario} from './limestone-scenario.js';
-import {EPIC_TERRAIN_RULES_VERSION,SIMULATION_RULES_VERSION} from './replay.js';
+import {EPIC_TERRAIN_RULES_VERSION,MEDIEVAL_EXPANSION_RULES_VERSION,SIMULATION_RULES_VERSION} from './replay.js';
 import {retireDeadUnits} from './dead-unit-cleanup.js';
 import {revealVisionCircle} from './vision-circle.js';
 import {takeFromResource,revealResourceChanges,serializeResourceMemory,restoreResourceMemory} from './resource-vision.js';
@@ -35,7 +35,8 @@ import {ravineRoadAt} from './terrain-layout.js';
 import {deployCampaignTroops,legacyCampaignReplay,tickCampaignAttacks} from './campaign-attacks.js';
 import {deploySurvivalWave,placeSkirmishShrines,recoverSurvivalAttacker,usesSkirmishRules} from './skirmish-modes.js';
 import {biomeProfile,EPIC_FRONTIER_MAPS} from './terrain-biomes.js';
-import {seedDeerHerds,tickWildlife} from './wildlife.js';
+import {seedDeerHerds,seedCountrysideLivestock,tickWildlife} from './wildlife.js';
+import {installMedievalMechanics,seedSacredRelics} from './medieval-mechanics.js';
 import {tickHeroesAndWonders,awardHeroExperience,wonderPowerFor,HERO_DEFS,isHeroUnit,triggerHeroSkill,heroAttackMultiplier,heroArmorBonus} from './heroes.js';
 import {closestCandidates} from './closest-candidates.js';
 import {navalPairClearance,separationUnitVector,resolveNavalSpacing,navalDestinationOccupied} from './naval-spacing.js';
@@ -123,7 +124,7 @@ export class Simulation {
   ensureCandidateCache(){
     let cache=this.ownedCandidates;
     if(!cache||cache.entities!==this.entities||cache.length!==this.entities.length||cache.time!==this.time||cache.revision!==this.revision){
-      cache={entities:this.entities,length:this.entities.length,time:this.time,revision:this.revision,unit:[],building:[],shrine:[],nonWood:[],unitByOwner:new Map(),buildingByOwner:new Map()};
+      cache={entities:this.entities,length:this.entities.length,time:this.time,revision:this.revision,unit:[],building:[],shrine:[],relic:[],nonWood:[],unitByOwner:new Map(),buildingByOwner:new Map()};
       for(const e of this.entities){
         if(e.kind==='unit'){
           cache.unit.push(e);
@@ -137,6 +138,8 @@ export class Simulation {
           list.push(e);
         }else if(e.kind==='shrine'){
           cache.shrine.push(e);
+        }else if(e.kind==='relic'){
+          cache.relic.push(e);
         }
         if(!(e.kind==='resource'&&e.type==='wood'))cache.nonWood.push(e);
       }
@@ -145,7 +148,7 @@ export class Simulation {
     return cache;
   }
   candidatesFor(kind){
-    if(kind!=='unit'&&kind!=='building'&&kind!=='shrine'&&kind!=='nonWood')return this.entities;
+    if(kind!=='unit'&&kind!=='building'&&kind!=='shrine'&&kind!=='relic'&&kind!=='nonWood')return this.entities;
     return this.ensureCandidateCache()[kind];
   }
   ownedCandidatesFor(owner,kind){
@@ -310,7 +313,11 @@ export class Simulation {
     plantStartingForests(this);
     groupFieldForests(this);
     if(!mission)applyMapGeography(this);
-    if(!mission&&([...EPIC_FRONTIER_MAPS,'timbervale','oakhold','threecrowns','frostvale','ironring','sunderedpass'].includes(this.options.map)))seedDeerHerds(this);
+    const legacyDeerMaps=[...EPIC_FRONTIER_MAPS,'timbervale','oakhold','threecrowns','frostvale','ironring','sunderedpass'];
+    const livingDeerMaps=[...legacyDeerMaps,'highlands','valley','desert','winter','rivers','woodland','riverland','blackwood','bastion'];
+    if(!mission&&m!=='tutorial'&&(legacyDeerMaps.includes(this.options.map)||(this.simulationRules>=MEDIEVAL_EXPANSION_RULES_VERSION&&livingDeerMaps.includes(this.options.map))))seedDeerHerds(this);
+    seedCountrysideLivestock(this);
+    seedSacredRelics(this);
     if(m==='koth'){
       let spot={x:0,z:0},found=false;
       for(let r=0;r<=36&&!found;r+=3){
@@ -1046,4 +1053,5 @@ installCommanderAI(Simulation);
 installCampaigns(Simulation);
 installCustomBattle(Simulation);
 installGarrison(Simulation);
+installMedievalMechanics(Simulation);
 installProjectileCombat(Simulation);

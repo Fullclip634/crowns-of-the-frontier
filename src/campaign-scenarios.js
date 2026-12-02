@@ -4,6 +4,8 @@ import {addNaturalBarrier,addCliffRidge,addCurvedCliffChain,addMountainMassif,ad
 import {plantStartingForests} from './starting-forests.js';
 import {groupFieldForests} from './field-forests.js';
 import {seedDeerHerds} from './wildlife.js';
+import {seedWaterwayFish} from './ai-waterways.js';
+import {MEDIEVAL_EXPANSION_RULES_VERSION} from './replay.js';
 import {waterChannels,waterFords} from './map-water.js';
 import {ravineRoadAt} from './terrain-layout.js';
 import {bridgeSpans,spanZ} from './bridge-layout.js';
@@ -816,6 +818,7 @@ function buildActFiveScenario(sim){
     // Ancient sacred jungle shrine in the central temple island!
     const shrine=sim.addShrine(-6,-10);
     if(shrine)shrine.displayName='Emerald Temple Shrine';
+    if(sim.simulationRules>=MEDIEVAL_EXPANSION_RULES_VERSION)seedWaterwayFish(sim,{spacing:22,baseAmount:1800});
   }else if(mode==='campaign19'){
     // CHAPTER XIX — THE GRAND CLASH OF CROWNS (380x380, 3 vs 3 Imperial Finale across Deepwood Ravine!)
     const c0={x:-124,z:0},c4={x:-118,z:-108},c5={x:-118,z:108};

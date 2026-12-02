@@ -328,7 +328,7 @@ export function installRealm3D(WorldView){
     let node;
     if(e.kind==='unit')node=this.unitNode(e);
     else node=this.mergeModel(e.kind==='building'?this.makeBuilding(e):resourceModel(this,e));
-    if(e.kind==='resource'||e.kind==='shrine')fogScenery(this,node);
+    if(e.kind==='resource'||e.kind==='shrine'||e.kind==='relic')fogScenery(this,node);
     node.position.set(e.x,this.entityHeight(e),e.z);node.userData.entity=e.id;node.userData.model3d={...node.userData.model3d,kind:e.kind,type:e.water?'fish':e.type};
     if(e.kind==='building'&&!['farm','dock'].includes(e.type)){if(e.type==='wall'||e.type==='gate')node.rotation.y=e.wallAngle||0;groundBuildingFoundation(node,this.landscape);}
     if(e.type==='gate')groundGatePortcullis(node,this.landscape);
