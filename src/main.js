@@ -1266,7 +1266,10 @@ const net=new LanClient({
     button.addEventListener('click',()=>{button.disabled=true;retry();},{once:true});
   },
   begin:state=>{startGame(state.options,state);net.bind(sim);const tc=sim.owned(0,'building','towncenter')[0];if(tc)view.focus(tc.x,tc.z);toast(`${sim.options.spectator?`Watching room ${net.code} as its host.`:`Connected to room ${net.code}.`}`);},
-  state:(state,effects,waiting)=>{if(!playing||!net.active)return;view.networkSnapshotAt=performance.now();const snapshot=mergeSnapshotEntities(sim.entities,state,view.networkSnapshotAt);sim.visualProjectiles=state.visualProjectiles||[];sim.entities=snapshot.entities;sim.index=snapshot.index;for(const key of ['players','time','wave','nextWave','hold','enemyHold','wonderTime','stats','ended','revealedOwners'])sim[key]=state[key];sim.explored=state.explored;sim.visible=state.visible;sim.revision++;sim.grids={};view.pruneMissing(snapshot.index);
+  state:(state,effects,waiting)=>{if(!playing||!net.active)return;view.networkSnapshotAt=performance.now();const snapshot=mergeSnapshotEntities(sim.entities,state,view.networkSnapshotAt);sim.visualProjectiles=state.visualProjectiles||[];sim.entities=snapshot.entities;sim.index=snapshot.index;for(const key of ['players','time','wave','nextWave','hold','enemyHold','wonderTime','stats','ended','revealedOwners'])sim[key]=state[key];
+    if(state.customRelicGoal!==undefined)sim.customRelicGoal=state.customRelicGoal;
+    if(state.customRelicHold!==undefined)sim.customRelicHold=state.customRelicHold;
+    sim.explored=state.explored;sim.visible=state.visible;sim.revision++;sim.grids={};view.pruneMissing(snapshot.index);
     const delta=state.visibilityDelta;if(!delta||delta.visible.length||delta.explored.length)view.updateFog();
     for(const effect of effects)onEvent(effect);if(waiting)$('#alert-line').innerHTML='WAITING FOR THE OTHER COMMANDER TO RECONNECT';else if($('#alert-line').textContent.includes('WAITING'))$('#alert-line').innerHTML='';renderHUD();renderSelection();if(modal==='alliance')refreshAllianceIfOpen($('#modal-root'),sim,allianceRecipient);if(sim.ended&&modal!=='end')showEnd(sim.ended);},
 });

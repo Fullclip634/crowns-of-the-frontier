@@ -130,6 +130,17 @@ function dropRelicSafe(sim,x,z,angleOffset=0){
   return sim.addRelic(Math.max(-limit,Math.min(limit,x)),Math.max(-limit,Math.min(limit,z)));
 }
 
+export function releaseHeldRelics(sim,entity){
+  const count=entity.kind==='unit'&&entity.carryingRelic?1:
+    entity.kind==='building'&&entity.type==='monastery'?entity.relics||0:0;
+  if(!count)return;
+  const wasCarried=entity.kind==='unit';
+  if(wasCarried)entity.carryingRelic=false;
+  else entity.relics=0;
+  for(let i=0;i<count;i++)dropRelicSafe(sim,entity.x,entity.z,i*(Math.PI*2/count));
+  sim.emit('relic-drop',{x:entity.x,z:entity.z,owner:entity.owner,...(wasCarried?{}:{count})});
+}
+
 export function installMedievalMechanics(Simulation){
   const p=Simulation.prototype;
   const base={
@@ -336,29 +347,13 @@ export function installMedievalMechanics(Simulation){
   p.hurt=function(target,amount,attacker){
     const alive=target?.hp>0;
     base.hurt.call(this,target,amount,attacker);
-    if(alive&&target.hp<=0){
-      if(target.kind==='unit'&&target.carryingRelic){
-        target.carryingRelic=false;
-        dropRelicSafe(this,target.x,target.z,0);
-        this.emit('relic-drop',{x:target.x,z:target.z,owner:target.owner});
-      }else if(target.kind==='building'&&target.type==='monastery'&&target.relics>0){
-        const count=target.relics;
-        target.relics=0;
-        for(let i=0;i<count;i++)dropRelicSafe(this,target.x,target.z,i*(Math.PI*2/count));
-        this.emit('relic-drop',{x:target.x,z:target.z,owner:target.owner,count});
-      }
-    }
+    if(alive&&target.hp<=0)releaseHeldRelics(this,target);
   };
 
   p.demolish=function(id,owner=0){
     const site=this.get(id);
-    const held=site?.kind==='building'&&site.type==='monastery'?(site.relics||0):0;
     const result=base.demolish.call(this,id,owner);
-    if(result&&held>0&&site){
-      site.relics=0;
-      for(let i=0;i<held;i++)dropRelicSafe(this,site.x,site.z,i*(Math.PI*2/held));
-      this.emit('relic-drop',{x:site.x,z:site.z,owner:site.owner,count:held});
-    }
+    if(result&&site?.kind==='building')releaseHeldRelics(this,site);
     return result;
   };
 }

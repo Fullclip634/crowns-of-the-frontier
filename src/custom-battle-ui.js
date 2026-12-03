@@ -1,7 +1,7 @@
 import {difficultyLabel} from './ui-format.js';
 import {uiIcon} from './ui-icons.js';
 import {AGES,MAPS,FACTIONS,DIFFICULTIES,formatTime} from './data.js';
-import {AI_HEALTH_LEVELS,BATTLE_SIZES,POPULATION_LIMITS,VICTORY_RULES,CUSTOM_HOLD_VICTORY_SECONDS,CUSTOM_RELIC_VICTORY_COUNT,PLAYER_COLORS,landBattleSpawns,spawnContext,normalizeBattle} from './custom-battle.js';
+import {AI_HEALTH_LEVELS,BATTLE_SIZES,POPULATION_LIMITS,VICTORY_RULES,CUSTOM_HOLD_VICTORY_SECONDS,PLAYER_COLORS,landBattleSpawns,spawnContext,normalizeBattle} from './custom-battle.js';
 import {channelAt} from './map-water.js';
 import {AI_PACES} from './allied-ai.js';
 import {AI_PERSONALITIES} from './ai-personalities.js';
@@ -55,7 +55,9 @@ export function battleObjectiveMarkup(sim){
     for(const b of sim.candidatesFor('building'))if(b.hp>0&&b.type==='monastery'&&b.progress>=1&&sim.players[b.owner]?.team===team)allyRelics+=b.relics||0;
     const hold=sim.customRelicHold;
     const timer=hold?.team!=null?`<div class="objective-progress"><span>${hold.team===team?'RELIC VICTORY IN':`TEAM ${hold.team} RELIC VICTORY IN`}</span><strong>${formatTime(Math.max(0,Math.ceil(CUSTOM_HOLD_VICTORY_SECONDS-(hold.seconds||0))))}</strong></div>`:'';
-    tracker=`<div class="objective-progress"><span>ALLIANCE RELICS</span><strong>${allyRelics} / ${CUSTOM_RELIC_VICTORY_COUNT} enshrined</strong></div>${timer}`;
+    const goal=sim.customRelicGoal;
+    const progress=goal>0?`${allyRelics} / ${goal} enshrined`:'No relics on this battlefield';
+    tracker=`<div class="objective-progress"><span>ALLIANCE RELICS</span><strong>${progress}</strong></div>${timer}`;
   }else if(victory==='shrine'){
     const team=sim.players[0]?.team;
     const shrines=sim.candidatesFor('shrine').filter(s=>s.hp>0);

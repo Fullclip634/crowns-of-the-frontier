@@ -7,7 +7,9 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {Simulation} from '../src/simulation.js';
 import {MODES,TECHS} from '../src/data.js';
-import {MEDIEVAL_EXPANSION_RULES_VERSION} from '../src/replay.js';
+import {IMPERIAL_UPGRADES_RULES_VERSION,MEDIEVAL_EXPANSION_RULES_VERSION} from '../src/replay.js';
+import {dryFootprint} from '../src/battlefield-start.js';
+import {barrierCollision} from '../src/terrain-barriers.js';
 import {unitAttackRange} from '../src/combat-targeting.js';
 import {entityDisplayName,inspectorStatsMarkup,unitAttackValue} from '../src/entity-inspector.js';
 import {technologyState} from '../src/technology-tree.js';
@@ -189,16 +191,29 @@ test('Custom Battle supports Regicide, Sacred Relic Victory, and Sacred Shrines 
   const relicShadow=new Simulation(relicSim.options);
   const tc0=relicSim.owned(0,'building','towncenter')[0];
   const mon=relicSim.addBuilding('monastery',0,tc0.x+14,tc0.z,true);
-  mon.relics=5;
+  const relics=relicSim.entities.filter(e=>e.kind==='relic'&&e.hp>0);
+  assert.equal(relics.length,3);
+  assert.match(battleObjectiveMarkup(relicSim),/0 \/ 3 enshrined/);
+  for(const relic of relics){
+    const monk=relicSim.addUnit('monk',0,relic.x+1,relic.z);
+    monk.order={type:'pickup-relic',target:relic.id};
+    relicSim.tickUnit(monk,.1);
+    assert.equal(monk.carryingRelic,true);
+    Object.assign(monk,{x:mon.x,z:mon.z+mon.r+1,order:{type:'deposit-relic',target:mon.id}});
+    relicSim.tickUnit(monk,.1);
+  }
+  assert.equal(mon.relics,3);
   relicSim.tick(1.0);
-  assert.equal(relicSim.customRelicHold?.team,1,'Team 1 starts Relic Victory countdown with 5 enshrined relics');
+  assert.equal(relicSim.customRelicHold?.team,1,'Enshrining every generated relic starts the victory countdown');
   assert.ok(relicSim.customRelicHold.seconds>=1.0);
   const {packet}=encodeWorkerDelta(session,{steps:1});
   applyWorkerDelta(relicShadow,packet);
   assert.equal(relicShadow.customRelicHold?.team,1,'Worker delta syncs customRelicHold to main thread');
+  assert.equal(relicShadow.customRelicGoal,3);
+  assert.match(battleObjectiveMarkup(relicShadow),/3 \/ 3 enshrined/);
   assert.match(battleObjectiveMarkup(relicShadow),/RELIC VICTORY IN/);
   relicSim.tick(CUSTOM_HOLD_VICTORY_SECONDS);
-  assert.equal(relicSim.ended?.won,true,'Holding 5 Relics for 180s achieves Sacred Relic Victory');
+  assert.equal(relicSim.ended?.won,true,'Holding every relic for 180s achieves Sacred Relic Victory');
 
   // 3. Custom Sacred Shrines Dominion
   const shrineSim=new Simulation({
@@ -265,4 +280,53 @@ test('Endless Citadel Siege builds a fortified Castle Age citadel, spawns Boss W
   sim.checkVictory();
   assert.equal(sim.ended?.won,false,'Citadel defeat ends run gracefully with wave summary');
   assert.match(sim.ended.reason,/11 waves/);
+});
+
+
+test('Relic victory restores a fixed goal and returns relics held by a defeated kingdom',()=>{
+  const sim=new Simulation({mode:'custom',map:'highlands',mapSize:'spacious',seed:9302,victory:'relic'});
+  const [deposited,carried]=sim.entities.filter(e=>e.kind==='relic'&&e.hp>0);
+  const rival=sim.owned(2,'building','towncenter')[0];
+  const monastery=sim.addBuilding('monastery',2,rival.x+12,rival.z,true);
+  const monk=sim.addUnit('monk',2,rival.x+8,rival.z);
+  deposited.hp=0;
+  monastery.relics=1;
+  carried.hp=0;
+  monk.carryingRelic=true;
+
+  const save=JSON.parse(JSON.stringify(sim.serialize()));
+  const legacySave={...save,options:{...save.options,simulationRules:IMPERIAL_UPGRADES_RULES_VERSION}};
+  delete legacySave.customRelicGoal;
+  const restored=Simulation.restore(legacySave);
+  assert.equal(restored.customRelicGoal,3,'Older saves count relics on the ground, in transit and in monasteries');
+  assert.equal(Simulation.restore(save).customRelicGoal,3);
+  assert.equal(restored.resign(2),true);
+  assert.equal(restored.entities.filter(e=>e.kind==='relic'&&e.hp>0).length,3);
+  assert.equal(restored.customRelicGoal,3);
+
+  const large=new Simulation({...sim.options,mapSize:'large',seed:2026});
+  assert.equal(large.customRelicGoal,5);
+  const replay=new Simulation({...sim.options,replay:true,simulationRules:IMPERIAL_UPGRADES_RULES_VERSION});
+  assert.equal(replay.customRelicGoal,5,'Version-six replays keep the objective used when recorded');
+});
+
+test('Endless citadel places the keep and military buildings on clear ground across sizes and biomes',()=>{
+  for(const map of ['highlands','archipelago','ironpass'])for(const mapSize of ['spacious','large','epic']){
+    const sim=new Simulation({mode:'endless',map,mapSize,seed:2026});
+    const buildings=sim.owned(0,'building');
+    const label=`${map} ${mapSize}`;
+    for(const type of ['keep','range','stable','blacksmith','workshop','market']){
+      const b=buildings.find(entity=>entity.type===type);
+      assert.ok(b,`${label}: ${type} is present`);
+      assert.ok(dryFootprint(sim,b,b.r),`${label}: ${type} stands on dry land`);
+      assert.equal(barrierCollision(sim,type,b.x,b.z,b.r),false,`${label}: ${type} clears natural barriers`);
+      for(const other of buildings){
+        if(other===b)continue;
+        assert.ok(Math.hypot(b.x-other.x,b.z-other.z)>=b.r+other.r,`${label}: ${type} clears ${other.type}`);
+      }
+    }
+  }
+  const replay=new Simulation({mode:'endless',map:'highlands',mapSize:'large',seed:2026,replay:true,simulationRules:IMPERIAL_UPGRADES_RULES_VERSION});
+  const keep=replay.owned(0,'building','keep')[0];
+  assert.deepEqual([keep.x,keep.z],[-77,62],'Version-six recordings keep their original layout');
 });

@@ -345,6 +345,7 @@ export function encodeWorkerDelta(session,{steps=0,tickMs=0,includeSaveMeta=fals
     nextAttack:sim.nextAttack,
     hold:sim.hold,
     enemyHold:sim.enemyHold,
+    customRelicGoal:sim.customRelicGoal??null,
     customRelicHold:sim.customRelicHold?{...sim.customRelicHold}:null,
     customShrineHold:sim.customShrineHold?{...sim.customShrineHold}:null,
     wonderTime:sim.wonderTime?[...sim.wonderTime]:[0,0],
@@ -509,6 +510,7 @@ export function applyWorkerDelta(shadow,packet,{view=null,onEvent=null,paletteCo
   shadow.nextAttack=packet.nextAttack;
   shadow.hold=packet.hold;
   shadow.enemyHold=packet.enemyHold;
+  if(packet.customRelicGoal!==undefined)shadow.customRelicGoal=packet.customRelicGoal;
   if(packet.customRelicHold!==undefined)shadow.customRelicHold=packet.customRelicHold;
   if(packet.customShrineHold!==undefined)shadow.customShrineHold=packet.customShrineHold;
   shadow.wonderTime=packet.wonderTime;

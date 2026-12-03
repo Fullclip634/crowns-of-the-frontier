@@ -203,3 +203,29 @@ test('an online spectator host starts a read-only custom room and can reconnect 
   const resumed=await reconnect.inbox.next('begin');
   assert.equal(resumed.state.options.spectator,true);assert.ok(resumed.state.time>time);assert.equal(resumed.waiting,false);
 });
+
+test('Custom multiplayer sends the Spacious relic goal and active countdown to both commanders', async t=>{
+  const {service,connect}=await fixture(t);
+  const host=await connect();
+  const slots=battlePreset('2v2').map((slot,i)=>({...slot,controller:i<2?'human':'ai'}));
+  host.send({type:'create',protocol:2,name:'Host',options:{mode:'custom',map:'highlands',mapSize:'spacious',seed:512,victory:'relic',slots}});
+  const session=await host.inbox.next('session');
+  const guest=await connect();
+  guest.send({type:'join',protocol:2,name:'Guest',code:session.code});
+  await guest.inbox.next('session');
+  host.send({type:'ready',ready:true});
+  guest.send({type:'ready',ready:true});
+  while(!(await host.inbox.next('lobby')).canStart){}
+  host.send({type:'start'});
+  for(const client of [host,guest])assert.equal((await client.inbox.next('begin')).state.customRelicGoal,3);
+
+  const sim=service.rooms.get(session.code).sim;
+  sim.tick=()=>{};
+  sim.customRelicHold={team:sim.players[0].team,seconds:23};
+  for(const client of [host,guest]){
+    let state;
+    do{({state}=await client.inbox.next('state'));}while(state.customRelicHold?.seconds!==23);
+    assert.equal(state.customRelicGoal,3);
+    assert.deepEqual(state.customRelicHold,sim.customRelicHold);
+  }
+});

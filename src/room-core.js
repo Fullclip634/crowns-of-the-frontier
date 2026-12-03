@@ -80,6 +80,10 @@ export function createRoomCore({maxRooms=8,tickInterval=100}={}){
     const sim=room.sim,spectator=watching(room,side),order=orderFor(room,side),mapOwner=owner=>owner<0?owner:order.indexOf(owner),observer=observing(room,side);
     const explored=room.explored[side],visible=frameVisible||visibilityFor(sim,side,explored,observer),shown=e=>{const cell=sim.cell(e.x,e.z);return !!visible[cell.z*sim.gridSize+cell.x];};
     const data=compact?{time:sim.time,wave:sim.wave,nextWave:sim.nextWave,hold:sim.hold,enemyHold:sim.enemyHold,wonderTime:sim.wonderTime}:sim.serialize({omitProjectiles:true}),known=room.known[side],entities=[];
+    if(compact&&sim.options.victory==='relic'){
+      data.customRelicGoal=sim.customRelicGoal;
+      data.customRelicHold=sim.customRelicHold;
+    }
     if(!compact&&spectator)data.options={...data.options,spectator:true};
     data.projectiles=[];data.nextProjectileId=0;
     data.visualProjectiles=projectileVisualEvents(sim.projectiles,sim.time).map(event=>combatPerspective(sim,side,event,{observer})).filter(Boolean).map(event=>({...event,entity:{...event.entity,owner:mapOwner(event.entity.owner)},target:{...event.target,owner:mapOwner(event.target.owner)}}));
@@ -112,7 +116,7 @@ export function createRoomCore({maxRooms=8,tickInterval=100}={}){
     if(delta&&JSON.stringify(delta).length<visible.length*4+32)data.visibilityDelta=delta;
     else{data.visible=Array.from(visible);data.explored=Array.from(explored);if(deltaVisibility)data.visibilitySequence=sequence;}
     const state=compact?{}:data;
-    if(compact)for(const key of ['entities','players','time','wave','nextWave','hold','enemyHold','wonderTime','stats','ended','revealedOwners','visualProjectiles','projectiles','nextProjectileId','visible','explored','visibilitySequence','visibilityDelta','compactResources','resourceUpdates','aiStates','commanderAI','teamAlarms','intel'])if(key in data)state[key]=data[key];
+    if(compact)for(const key of ['entities','players','time','wave','nextWave','hold','enemyHold','wonderTime','customRelicGoal','customRelicHold','stats','ended','revealedOwners','visualProjectiles','projectiles','nextProjectileId','visible','explored','visibilitySequence','visibilityDelta','compactResources','resourceUpdates','aiStates','commanderAI','teamAlarms','intel'])if(key in data)state[key]=data[key];
     // send() serializes synchronously before the simulation can advance.
     // Only fog memory and committed baselines outlive this outgoing object.
     Object.defineProperty(state,snapshotCommit,{value:{visibility:deltaVisibility?{visible:visible.slice(),explored:explored.slice(),sequence}:null,resources:resourceChanges}});

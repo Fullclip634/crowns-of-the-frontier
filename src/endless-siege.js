@@ -1,7 +1,10 @@
-import {DIFFICULTIES,FACTIONS,WORLD} from './data.js';
-import {buildNaturalFortifiedBase} from './terrain-barriers.js';
+import {BUILDINGS,DIFFICULTIES,FACTIONS,WORLD} from './data.js';
+import {barrierCollision,buildNaturalFortifiedBase} from './terrain-barriers.js';
 import {deploySurvivalWave} from './skirmish-modes.js';
 import {spawnHeroGeneral} from './heroes.js';
+import {clearStartingUnitPositions,dryFootprint,nearbyPoint} from './battlefield-start.js';
+import {placementCollision} from './placement-obstacles.js';
+import {CITADEL_OBJECTIVES_RULES_VERSION} from './replay.js';
 
 export const ENDLESS_RECORD_KEY='crowns-endless-best';
 const BOSS_HERO_TYPES=['hero_raven','hero_iron','hero_sun','hero_jade','hero_alder'];
@@ -50,23 +53,21 @@ export function setupEndlessCitadel(sim){
   // Remove rival base entities if any were spawned by standard start
   for(const e of sim.owned(1)){e.hp=0;}
 
-  // Build fortified Castle Citadel around player's Town Center
-  const keepSpot={x:tc0.x+11,z:tc0.z-8};
-  if(!sim.owned(0,'building','keep').length){
-    sim.addBuilding('keep',0,keepSpot.x,keepSpot.z,true);
-  }
-  const supportBuildings=[
-    ['range',tc0.x-12,tc0.z-9],
-    ['stable',tc0.x+13,tc0.z+9],
-    ['blacksmith',tc0.x-10,tc0.z+11],
-    ['workshop',tc0.x+2,tc0.z-14],
-    ['market',tc0.x-15,tc0.z+2],
-    ['house',tc0.x-16,tc0.z-4],
-    ['house',tc0.x+16,tc0.z+2],
+  const legacy=sim.simulationRules<CITADEL_OBJECTIVES_RULES_VERSION;
+  const citadelBuildings=[
+    ['keep',11,-8],
+    ['range',-12,-9],
+    ['stable',13,9],
+    ['blacksmith',-10,11],
+    ['workshop',2,-14],
+    ['market',-15,2],
   ];
-  for(const [type,bx,bz] of supportBuildings){
-    if(Math.abs(bx)<sim.halfWorld-8&&Math.abs(bz)<sim.halfWorld-8&&!sim.isWater(bx,bz)&&!sim.owned(0,'building',type).length){
-      sim.addBuilding(type,0,bx,bz,true);
+  // Keep the original placement order for version-six recordings.
+  if(legacy){
+    for(const [type,dx,dz] of citadelBuildings){
+      const x=tc0.x+dx,z=tc0.z+dz;
+      if(type!=='keep'&&(Math.abs(x)>=sim.halfWorld-8||Math.abs(z)>=sim.halfWorld-8||sim.isWater(x,z)))continue;
+      if(!sim.owned(0,'building',type).length)sim.addBuilding(type,0,x,z,true);
     }
   }
 
@@ -83,12 +84,27 @@ export function setupEndlessCitadel(sim){
     backToBorder:false,
   });
 
+  if(!legacy){
+    for(const [type,dx,dz] of citadelBuildings){
+      if(sim.owned(0,'building',type).length)continue;
+      const preferred={x:tc0.x+dx,z:tc0.z+dz};
+      const radius=BUILDINGS[type].r;
+      const fits=point=>Math.hypot(point.x-tc0.x,point.z-tc0.z)+radius<=24&&
+        dryFootprint(sim,point,radius)&&
+        !barrierCollision(sim,type,point.x,point.z,radius)&&
+        !placementCollision(sim,type,point.x,point.z,radius);
+      const site=fits(preferred)?preferred:nearbyPoint(preferred,40,1.5,fits);
+      if(site)sim.addBuilding(type,0,site.x,site.z,true);
+    }
+  }
+
   // Deploy starting garrison + Hero General + extra workers
   for(let i=0;i<3;i++)sim.addUnit('villager',0,tc0.x-5+i*2.2,tc0.z+8);
   for(let i=0;i<4;i++)sim.addUnit('spearman',0,tc0.x+8+i*1.8,tc0.z+5);
   for(let i=0;i<4;i++)sim.addUnit('archer',0,tc0.x+6+i*1.8,tc0.z-3);
   for(let i=0;i<2;i++)sim.addUnit('knight',0,tc0.x+14+i*2.2,tc0.z-2);
   spawnHeroGeneral(sim,0);
+  if(!legacy)clearStartingUnitPositions(sim);
 
   sim.wave=0;
   sim.nextWave=55;
