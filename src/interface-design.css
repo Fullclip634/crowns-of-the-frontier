@@ -99,6 +99,7 @@
 .selection-portrait .ui-icon{width:28px;height:28px}
 .production-actions>button>span>.ui-icon,.production-choice button>span>.ui-icon{width:24px;height:24px}
 .production-actions small,.production-choice small{white-space:normal;line-height:1.4}
+.production-actions>button[data-research-pending]:disabled{opacity:.85;background:#20382b}
 .unit-tokens button>.ui-icon{width:22px;height:22px}
 .selection-details>.ui-icon,.command-options>.ui-icon{width:20px;height:20px}
 .objective-icon>.ui-icon{width:16px;height:16px}
@@ -821,8 +822,9 @@ html,body{overflow:hidden;overflow-x:clip;max-width:100%}
 #hud #alert-line .alert-jump:hover{border-color:#ffaaa2;background:linear-gradient(180deg,rgba(112,30,27,.96),rgba(64,16,14,.98))}
 #hud #alert-line .alert-jump small{font-size:9px;font-weight:600;letter-spacing:.04em;color:#ffc49c;opacity:.92;padding-left:6px;border-left:1px solid rgba(255,160,150,.35)}
 
-/* Armed Demolish Confirm State */
-.demolish.armed{color:#ff9e8e!important;font-weight:700;text-decoration:underline}
+.demolition-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
+#modal-root .demolish-confirm{background:#532e29;border-color:#a16758;color:#ffe1d8}
+#modal-root .demolish-confirm:hover{background:#693930}
 
 /* Tactile button press feedback */
 #hud button:active:not(:disabled){transform:translateY(1px)}

@@ -20,14 +20,13 @@ export const MINIMAP_FILTERS=Object.freeze([
   {id:'economy',label:'Eco',title:'Economy view (emphasize resources, villagers & trade)'},
 ]);
 
-const HIGH_VALUE_BUILDINGS=new Set(['towncenter','keep','bombard','wonder','market','blacksmith','monastery','dock']);
 const RALLY_BUILDINGS=new Set(Object.values(UNITS).flatMap(u=>u.at||[]));
 const ECON_BUILDINGS=new Set(['towncenter','mill','camp','mine','market','dock','farm','house']);
 const MILITARY_BUILDINGS=new Set(['barracks','range','stable','workshop','tower','bombard','keep','wall','gate','monastery','towncenter']);
 
-/** High-value completed buildings require a 2-click confirm to prevent accidental deletion. */
-export function needsDemolishConfirm(entity){
-  return !!(entity&&entity.kind==='building'&&entity.progress>=1&&HIGH_VALUE_BUILDINGS.has(entity.type));
+export function canRequestDemolition(sim,building){
+  return !!building&&building.kind==='building'&&building.owner===0&&building.hp>0&&
+    (building.type!=='towncenter'||sim.count(0,'building','towncenter')>1);
 }
 
 /** Resolve desktop semantic cursor mode from active selection, hover target, and modal command state. */

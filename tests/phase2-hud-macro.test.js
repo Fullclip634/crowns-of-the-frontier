@@ -12,6 +12,8 @@ import {
   kingdomScore,
   multiSelectCardsMarkup,
   resourceWorkerCounts,
+  queuedResearchStates,
+  researchButtonMarkup,
   scoreboardMarkup,
 } from '../src/hud-macro.js';
 import {resourceBarMarkup} from '../src/resource-bar.js';
@@ -207,4 +209,34 @@ test('earlyAgeBuildingScale calibrates Age 1 & Age 2 structures proportionally w
   assert.equal(earlyAgeBuildingScale('gate',0),1);
   assert.equal(earlyAgeBuildingScale('farm',0),1);
   assert.equal(earlyAgeBuildingScale('towncenter',2),1);
+});
+
+test('building research reflects the kingdom queue, including completion and cancellation',()=>{
+  const sim=new Simulation({mode:'sandbox',faction:'alder'});
+  const town=sim.owned(0,'building','towncenter')[0],castle=sim.addBuilding('keep',0,15,25,true);
+  const masonry='fortification';
+  const button=(site,type=masonry)=>researchButtonMarkup(sim,site,type,queuedResearchStates(sim,site.owner).get(type));
+  assert.doesNotMatch(button(town),/disabled/);
+
+  assert.equal(sim.train(town.id,'villager'),true);
+  assert.equal(sim.research(town.id,masonry),true);
+  for(const site of [town,castle]){
+    assert.match(button(site),/disabled data-research-pending/);
+    assert.match(button(site),/<small>Queued<\/small>/);
+  }
+  assert.doesNotMatch(button(town,'wheelbarrow'),/disabled/);
+  const saved=Simulation.restore(JSON.parse(JSON.stringify(sim.serialize())));
+  assert.equal(queuedResearchStates(saved,0).get(masonry),'Queued');
+
+  sim.cancelQueue(town.id,0);
+  assert.match(button(castle),/<small>Researching…<\/small>/);
+  sim.cancelQueue(town.id,0);
+  assert.doesNotMatch(button(castle),/disabled|data-research-pending/);
+
+  assert.equal(sim.research(castle.id,masonry),true);
+  assert.equal(queuedResearchStates(sim,1).has(masonry),false);
+  for(let step=0;step<360;step++)sim.tick(.1);
+  assert.equal(sim.players[0].tech[masonry],1);
+  assert.match(button(town),/Masonry 2/);
+  assert.doesNotMatch(button(town),/disabled|data-research-pending/);
 });

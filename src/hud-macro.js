@@ -42,6 +42,15 @@ export function resourceWorkerCounts(sim,owner=0){
   return counts;
 }
 
+export function demolitionConfirmationMarkup(building,name){
+  const unfinished=building.progress<1;
+  const action=unfinished?'Cancel construction':'Demolish';
+  const refund=unfinished?70:20;
+  return `<h2>${action} ${esc(name)}?</h2><p class="modal-intro" id="demolition-refund">You’ll recover ${refund}% of the building cost.</p>
+    <div class="demolition-actions"><button class="secondary" data-action="close">Keep building</button>
+    <button class="secondary demolish-confirm" data-confirm-demolish="${building.id}" data-unfinished="${unfinished}">${action}</button></div>`;
+}
+
 /** Check whether an Age advancement is currently researching at any owned Town Center. */
 export function ageProgressState(sim,owner=0){
   if(!sim)return null;
@@ -57,6 +66,24 @@ export function ageProgressState(sim,owner=0){
     }
   }
   return null;
+}
+
+export function queuedResearchStates(sim,owner){
+  const states=new Map();
+  for(const building of sim.owned(owner,'building')){
+    for(const [index,item] of building.queue.entries()){
+      if(item.kind==='tech')states.set(item.type,index===0?'Researching…':'Queued');
+    }
+  }
+  return states;
+}
+
+export function researchButtonMarkup(sim,building,type,status){
+  const def=TECHS[type],player=sim.players[building.owner],level=player.tech[type]+1;
+  const name=def.max>1?`${def.name} ${level}`:def.name;
+  const disabled=!!status||player.age<def.age||player.tech[type]>=Math.min(def.max,player.age+1);
+  const detail=status||costText(Object.fromEntries(Object.entries(def.cost).map(([resource,amount])=>[resource,amount*level])));
+  return `<button data-research="${type}" data-building="${building.id}" title="${esc(def.desc)}" ${disabled?'disabled':''}${status?' data-research-pending':''}><span>${productionItemIcon(sim,{kind:'tech',type})}</span><strong>${name}</strong><small>${detail}</small></button>`;
 }
 
 /** Collect active front-of-queue training & research items across the entire empire. */

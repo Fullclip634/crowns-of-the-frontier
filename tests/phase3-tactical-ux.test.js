@@ -6,10 +6,11 @@ import {
   MINIMAP_FILTERS,
   TacticalAlerts,
   minimapFilterStyle,
-  needsDemolishConfirm,
+  canRequestDemolition,
   resolveCommandDecalKind,
   resolveCursorState,
 } from '../src/tactical-ux.js';
+import {demolitionConfirmationMarkup} from '../src/hud-macro.js';
 import {SelectionOverlays} from '../src/selection-overlays.js';
 import {drawMinimap} from '../src/minimap.js';
 import {DEFAULT_BINDINGS, controlForKey, readBindings} from '../src/controls.js';
@@ -63,7 +64,7 @@ test('TacticalAlerts coalesces danger spam, cycles alert history, and expires ol
   assert.equal(alerts.activeRipples(12000).length,0);
 });
 
-test('minimapFilterStyle emphasizes war vs economy targets and needsDemolishConfirm guards key structures',()=>{
+test('minimapFilterStyle emphasizes war vs economy targets',()=>{
   assert.deepEqual(MINIMAP_FILTERS.map(f=>f.id),['all','combat','economy']);
   assert.equal(minimapFilterStyle('combat',{kind:'resource',type:'gold'}),'hidden');
   assert.equal(minimapFilterStyle('combat',{kind:'unit',type:'knight'}),'highlight');
@@ -71,11 +72,6 @@ test('minimapFilterStyle emphasizes war vs economy targets and needsDemolishConf
   assert.equal(minimapFilterStyle('economy',{kind:'resource',type:'gold'}),'highlight');
   assert.equal(minimapFilterStyle('economy',{kind:'unit',type:'villager'}),'highlight');
   assert.equal(minimapFilterStyle('economy',{kind:'unit',type:'knight'}),'muted');
-
-  assert.equal(needsDemolishConfirm({kind:'building',type:'keep',progress:1}),true);
-  assert.equal(needsDemolishConfirm({kind:'building',type:'wonder',progress:1}),true);
-  assert.equal(needsDemolishConfirm({kind:'building',type:'house',progress:1}),false);
-  assert.equal(needsDemolishConfirm({kind:'building',type:'keep',progress:.5}),false);
 });
 
 test('SelectionOverlays renders command decals, Shift-queue waypoints, and flare beacons in existing batches',()=>{
@@ -130,4 +126,28 @@ test('drawMinimap renders a clean rectangular camera locator rather than a skewe
   assert.ok(rectStrokes.length>=1,'camera viewport drawn via crisp strokeRect');
   const camRect=rectStrokes.at(-1);
   assert.ok(camRect.w>10&&camRect.w<110&&camRect.h>10&&camRect.h<110,`compact square/rectangular radar frame (${camRect.w.toFixed(1)}x${camRect.h.toFixed(1)})`);
+});
+
+test('demolition prompts show the correct action and refund and protect the last town center',()=>{
+  const sim=new Simulation({mode:'sandbox'});
+  const town=sim.owned(0,'building','towncenter')[0],house=sim.addBuilding('house',0,15,25,true);
+  assert.equal(canRequestDemolition(sim,town),false);
+  assert.equal(canRequestDemolition(sim,house),true);
+  assert.equal(canRequestDemolition(sim,{...house,owner:1}),false);
+  assert.equal(canRequestDemolition(sim,{...house,hp:0}),false);
+  const second=sim.addBuilding('towncenter',0,25,25,true);
+  assert.equal(canRequestDemolition(sim,town),true);
+  assert.equal(sim.demolish(second.id),true);
+  assert.equal(canRequestDemolition(sim,town),false);
+
+  const completed=demolitionConfirmationMarkup(house,'House');
+  assert.match(completed,/<h2>Demolish House\?<\/h2>/);
+  assert.match(completed,/20%/);
+  assert.match(completed,/data-action="close">Keep building/);
+  assert.match(completed,new RegExp(`data-confirm-demolish="${house.id}" data-unfinished="false"`));
+
+  const unfinished=demolitionConfirmationMarkup({...house,progress:.5},'<House>');
+  assert.match(unfinished,/<h2>Cancel construction &lt;House&gt;\?<\/h2>/);
+  assert.match(unfinished,/70%/);
+  assert.match(unfinished,/data-unfinished="true"/);
 });
