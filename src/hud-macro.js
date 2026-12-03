@@ -1,4 +1,5 @@
 import {AGES,BUILDINGS,FACTIONS,TECHS,UNITS,costText} from './data.js';
+import {isHeroUnit} from './heroes.js';
 import {wallBuildCost,wallDisplayName} from './fortified-walls.js';
 import {unitLineDisplayName} from './unit-upgrades.js';
 import {UI_ICONS as ICONS,uiIcon,unitLineIcon,productionIconKey,productionItemIcon} from './ui-icons.js';
@@ -49,6 +50,11 @@ export function demolitionConfirmationMarkup(building,name){
   return `<h2>${action} ${esc(name)}?</h2><p class="modal-intro" id="demolition-refund">You’ll recover ${refund}% of the building cost.</p>
     <div class="demolition-actions"><button class="secondary" data-action="close">Keep building</button>
     <button class="secondary demolish-confirm" data-confirm-demolish="${building.id}" data-unfinished="${unfinished}">${action}</button></div>`;
+}
+
+export function selectableHero(sim,owner=0){
+  return sim.ownedCandidatesFor(owner,'unit').find(unit=>
+    unit.owner===owner&&unit.hp>0&&!unit.embarked&&isHeroUnit(unit));
 }
 
 /** Check whether an Age advancement is currently researching at any owned Town Center. */

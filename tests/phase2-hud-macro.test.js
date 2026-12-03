@@ -14,6 +14,7 @@ import {
   resourceWorkerCounts,
   queuedResearchStates,
   researchButtonMarkup,
+  selectableHero,
   scoreboardMarkup,
 } from '../src/hud-macro.js';
 import {resourceBarMarkup} from '../src/resource-bar.js';
@@ -239,4 +240,19 @@ test('building research reflects the kingdom queue, including completion and can
   assert.equal(sim.players[0].tech[masonry],1);
   assert.match(button(town),/Masonry 2/);
   assert.doesNotMatch(button(town),/disabled|data-research-pending/);
+});
+
+test('hero shortcut tracks live selectable heroes and ignores allied and unavailable heroes',()=>{
+  const sim=new Simulation({mode:'sandbox',faction:'alder'});
+  sim.addUnit('hero_raven',1,10,15);
+  assert.equal(selectableHero(sim),undefined);
+  const hero=sim.addUnit('hero_alder',0,10,20);
+  assert.equal(selectableHero(sim),hero);
+  hero.embarked=true;
+  assert.equal(selectableHero(sim),undefined);
+  hero.embarked=false;
+  hero.hp=0;
+  assert.equal(selectableHero(sim),undefined);
+  const revived=sim.addUnit('hero_alder',0,10,20);
+  assert.equal(selectableHero(sim),revived);
 });

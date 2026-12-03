@@ -829,6 +829,22 @@ html,body{overflow:hidden;overflow-x:clip;max-width:100%}
 /* Tactile button press feedback */
 #hud button:active:not(:disabled){transform:translateY(1px)}
 
+#hud .hero-shortcut{
+  position:absolute;inset-inline-start:calc(12px + var(--safe-left,0px));top:calc(100% + 5px);
+  display:grid;grid-template-rows:1fr 3px;gap:2px;place-items:center;width:44px;height:44px;
+  padding:3px;border:1px solid #a98f51;border-radius:6px;background:#172820;
+  box-shadow:0 3px 10px #0007;
+}
+#hud .hero-shortcut.hidden,#hud.panels-hidden .hero-shortcut,#hud.wall-placing .hero-shortcut{display:none}
+#hud:not(.wall-placing):has(.hero-shortcut:not(.hidden)) .objective-panel{
+  margin-inline-start:50px;
+  max-width:min(340px,calc(100% - 76px - var(--safe-left,0px) - var(--safe-right,0px)));
+}
+#hud .hero-shortcut:hover,#hud .hero-shortcut[aria-pressed="true"]{border-color:#f5d582;background:#3b3a24}
+.hero-shortcut-portrait,.hero-shortcut-portrait .ui-icon{display:block;width:32px;height:32px}
+.hero-shortcut-health{width:100%;height:100%;overflow:hidden;border-radius:2px;background:#0b1510}
+.hero-shortcut-health i{display:block;width:0;height:100%;background:#82ca88}
+
 /* Hero General Auto-Cast & Active Skills Strip */
 .hero-strip{
   margin:4px 0 6px;
