@@ -930,6 +930,11 @@ html,body{overflow:hidden;overflow-x:clip;max-width:100%}
   filter:drop-shadow(0 1px 2px rgba(0,0,0,.62));
 }
 .ui-icon-painted>.ui-icon-fallback{display:none}
+.ui-masonry-icon{
+  background-image:url('./ui-art/masonry.svg');
+  background-size:contain;
+  background-position:center;
+}
 .ui-line-icon{
   background-image:url('./ui-art/unit-line-atlas.webp');
   background-size:400% 300%;

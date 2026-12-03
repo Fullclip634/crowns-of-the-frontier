@@ -42,7 +42,9 @@
     "crest-sun",
     "crest-raven",
     "crest-iron",
-    "crest-jade"
+    "crest-jade",
+    "masonry",
+    "shelter-entry"
   ],
   "paintedAtlas": {
     "file": "medieval-icons-atlas.webp",
@@ -154,7 +156,9 @@
     "crest-sun",
     "crest-raven",
     "crest-iron",
-    "crest-jade"
+    "crest-jade",
+    "masonry",
+    "shelter-entry"
   ],
-  "spriteSHA256": "5c822f14e743bdcb370d8210b1b4641a1e288d83386a1f8d5fa9d97f9d9bb875"
+  "spriteSHA256": "d31b690b7b5da6f002c181e7bd4b9e66fdc9256f3711e63ef3eea6ed3c88e591"
 }

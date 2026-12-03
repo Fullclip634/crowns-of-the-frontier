@@ -29,6 +29,8 @@ const customSymbols=[
   ['crest-raven','<path d="M12 21V5" /><path d="M12 4c-2.5 2-6 3-9 2 1 4 4 7 9 8 5-1 8-4 9-8-3 1-6.5 0-9-2z" /><path d="M6.5 10.5 12 12l5.5-1.5" />'],
   ['crest-iron','<path d="M3 19h18" /><path d="M6 19v-3h12v3" /><path d="M8 16v-3l-4-2h16l-4 2v3" /><path d="m5 11 4-6 3 4 3-4 4 6" />'],
   ['crest-jade','<path d="M4 20h16" /><path d="M7 20v-5h10v5" /><path d="M4 15c3-.5 5-2 8-4 3 2 5 3.5 8 4" /><path d="M6 10c2.5-.5 4-1.5 6-3.5 2 2 3.5 3 6 3.5" /><path d="M12 3v3.5" />'],
+  ['masonry','<path d="M3 16h8v5H3zM11 16h10v5H11M6 11h9v5H6" /><path d="m13 4 2-2 6 6-2 2zM16 7l-5 5" />'],
+  ['shelter-entry','<path d="M9 9V6l6-3 6 3v15H9v-4M13 21v-4m4 4V9h-4v1M3 13h10m-3-3 3 3-3 3" />'],
 ];
 const get=async url=>{const r=await fetch(url,{signal:AbortSignal.timeout(30000)});assert.ok(r.ok,url+' '+r.status);return Buffer.from(await r.arrayBuffer());};
 const packedFile=path.join(root,'.tools/lucide-static-'+version+'.tgz');fs.mkdirSync(path.dirname(packedFile),{recursive:true});let packed=fs.existsSync(packedFile)?fs.readFileSync(packedFile):await get('https://registry.npmjs.org/lucide-static/-/lucide-static-'+version+'.tgz');

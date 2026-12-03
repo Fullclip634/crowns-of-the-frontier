@@ -98,3 +98,11 @@ test('demolishing an occupied fortress releases its villagers without injury or 
   const {sim,site,workers}=fixture('keep'),tree=sim.addResource('wood',site.x-15,site.z,500);for(const u of workers.slice(0,15))u.order={type:'gather',target:tree.id};sim.seekShelter(workers.slice(0,15).map(w=>w.id),site.id);enter(sim,workers);assert.equal(garrisonCount(sim,site),15);assert.equal(sim.demolish(site.id),true);for(const u of workers.slice(0,15)){assert.equal(u.hp,u.maxHp);assert.equal(u.embarked,false);assert.equal(u.order?.target,tree.id);}
   const own=fixture();own.sim.seekShelter([own.workers[0].id],own.site.id);enter(own.sim,own.workers);assert.equal(own.sim.demolish(own.site.id),false);assert.equal(own.workers[0].embarked,true,'refusing removal of the last town center preserves its protection');
 });
+
+test('villager, building and troop shelter controls share the entry icon',()=>{
+  const {sim,site,workers}=fixture();
+  const troop=sim.addUnit('spearman',0,site.x+10,site.z);
+  for(const selection of [[site],[workers[0]],[troop]]){
+    assert.match(shelterControls(sim,selection),/#icon-shelter-entry/);
+  }
+});

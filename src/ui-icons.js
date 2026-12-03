@@ -14,7 +14,7 @@ export const ICON_MAP=Object.freeze({
   food:'wheat',wood:'logs',gold:'coins',stone:'mountain',pop:'users-round',population:'users-round',
   villager:'user-round',scout:'spyglass',spearman:'spear',archer:'bow-arrow',skirmisher:'spear',swordsman:'sword',knight:'chess-knight',ram:'siege-ram',catapult:'trebuchet',trebuchet:'trebuchet',monk:'church',king:'crown',sentinel:'shield-half',marksman:'crossbow',outrider:'lance',ironbreaker:'hammer',chukonu:'crossbow',firelancer:'lance',hero_alder:'crown',hero_sun:'crown',hero_raven:'crown',hero_iron:'crown',hero_jade:'crown',cart:'shopping-cart',tradecart:'shopping-cart',fishingboat:'fish',galley:'sailboat',warship:'ship',transport:'ship-cargo',tradecog:'ship-cargo',
   towncenter:'landmark',house:'house',farm:'farm-plot',mill:'wind',camp:'trees',mine:'pickaxe',barracks:'swords',range:'crossbow',stable:'lance',workshop:'hammer',blacksmith:'anvil',market:'store',tower:'watchtower',bombard:'bastion',keep:'castle',wall:'brick-wall',gate:'door-open',monastery:'church',wonder:'monument',dock:'anchor',
-  economy:'coins',wheelbarrow:'shopping-cart',attack:'swords',armor:'shield',ranged:'bow-arrow',fortification:'brick-wall',fortifiedWall:'bastion',arrowslits:'watchtower',conscription:'shield-check',husbandry:'horseshoe',sanctuary:'church',shieldDrill:'shield-check',caravanLedger:'book-open',raidingParties:'spear',siegecraft:'anvil',imperialGunpowder:'sun',boilingOil:'bastion',fireArrows:'bow-arrow',seamanship:'ship-wheel',age:'crown',
+  economy:'coins',wheelbarrow:'shopping-cart',attack:'swords',armor:'shield',ranged:'bow-arrow',fortification:'masonry',fortifiedWall:'bastion',arrowslits:'watchtower',conscription:'shield-check',husbandry:'horseshoe',sanctuary:'church',shieldDrill:'shield-check',caravanLedger:'book-open',raidingParties:'spear',siegecraft:'anvil',imperialGunpowder:'sun',boilingOil:'bastion',fireArrows:'bow-arrow',seamanship:'ship-wheel',age:'crown',
   pikeman:'spear',halberdier:'spear',longswordsman:'sword',champion:'sword',crossbowman:'crossbow',arbalester:'crossbow',cavalier:'chess-knight',paladin:'chess-knight',
   tutorial:'graduation-cap',skirmish:'swords',regicide:'crown',survival:'shield',endless:'castle',dominion:'landmark',sandbox:'tent-tree',tides:'sailboat',koth:'crown',deathmatch:'swords',siege:'castle',custom:'users-round',campaign:'book-open',multiplayer:'network',
 });
@@ -82,7 +82,7 @@ export const PAINTED_ICONS=Object.freeze({
   swords:[51,'uncommon'],attack:[51,'uncommon'],skirmish:[51,'uncommon'],deathmatch:[51,'epic'],
   shield:[52,'uncommon'],armor:[52,'uncommon'],survival:[52,'rare'],
   fireArrows:[53,'epic'],ranged:[53,'uncommon'],
-  bastion:[54,'epic'],fortification:[54,'rare'],fortifiedWall:[54,'epic'],
+  bastion:[54,'epic'],fortification:[0,'rare','ui-masonry-icon'],fortifiedWall:[54,'epic'],
   husbandry:[55,'rare'],horseshoe:[55,'rare'],
   shieldDrill:[56,'rare'],'shield-check':[56,'rare'],conscription:[56,'epic'],
   'book-open':[57,'uncommon'],caravanLedger:[57,'rare'],campaign:[57,'legendary'],tutorial:[57,'uncommon'],'graduation-cap':[57,'uncommon'],
@@ -128,7 +128,7 @@ export function uiVectorIcon(name,extraClass=''){
 export function uiIcon(name,variant){
   const painted=PAINTED_ICONS[name];
   if(!painted)return uiVectorIcon(name);
-  const [idx,tier]=painted;
+  const [idx,tier,artClass='']=painted;
   const rank=Object.hasOwn(UNIT_LINE_ICON_TILES,name)?UNIT_LINE_ICON_TILES[name]:undefined;
   if(rank!==undefined){
     const x=(rank%4)*100/3,y=Math.floor(rank/4)*50;
@@ -136,8 +136,9 @@ export function uiIcon(name,variant){
     return `<bdi class="ui-icon ui-icon-painted ui-tier-${tier} ui-line-icon${mode}" style="--line-x:${x}%;--line-y:${y}%" aria-hidden="true"><svg class="ui-line-silhouette" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="${rankSilhouettes}#unit-icon-${name}"></use></svg></bdi>`;
   }
   const svg=uiVectorIcon(name);
+  const art=artClass?` ${artClass}`:'';
   const x=((idx%ATLAS_COLS)/(ATLAS_COLS-1)*100).toFixed(3),y=(Math.floor(idx/ATLAS_COLS)/(ATLAS_ROWS-1)*100).toFixed(3);
-  return `<bdi class="ui-icon ui-icon-painted ui-tier-${tier}" style="--pi-x:${x}%;--pi-y:${y}%" aria-hidden="true">${svg.replace('class="ui-icon"','class="ui-icon-fallback"')}</bdi>`;
+  return `<bdi class="ui-icon ui-icon-painted ui-tier-${tier}${art}" style="--pi-x:${x}%;--pi-y:${y}%" aria-hidden="true">${svg.replace('class="ui-icon"','class="ui-icon-fallback"')}</bdi>`;
 }
 export const UI_ICONS=Object.freeze(Object.fromEntries(Object.keys(ICON_MAP).map(key=>[key,uiIcon(key)])));
 const compactLineIcons=Object.fromEntries(lineTiles.map(key=>[key,uiIcon(key,'compact')]));

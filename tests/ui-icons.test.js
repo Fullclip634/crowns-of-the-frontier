@@ -81,3 +81,10 @@ test('each unit upgrade has a distinct painted tile and compact silhouette',()=>
   }
   assert.equal(productionItemIcon({}, {type:'villager',kind:'unit'}),UI_ICONS.villager);
 });
+
+test('Masonry uses dedicated artwork and Fortified walls keeps the bastion',()=>{
+  assert.match(UI_ICONS.fortification,/ui-masonry-icon/);
+  assert.match(UI_ICONS.fortification,/#icon-masonry/);
+  assert.doesNotMatch(UI_ICONS.fortifiedWall,/ui-masonry-icon/);
+  assert.match(UI_ICONS.fortifiedWall,/#icon-bastion/);
+});
