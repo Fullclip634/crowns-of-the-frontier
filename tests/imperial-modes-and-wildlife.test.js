@@ -330,3 +330,29 @@ test('Endless citadel places the keep and military buildings on clear ground acr
   const keep=replay.owned(0,'building','keep')[0];
   assert.deepEqual([keep.x,keep.z],[-77,62],'Version-six recordings keep their original layout');
 });
+
+test('Endless Siege expands the defensive perimeter and keeps wider routes between support buildings',()=>{
+  const options={mode:'endless',map:'highlands',mapSize:'large',seed:2026};
+  const original=new Simulation({...options,replay:true,simulationRules:7});
+  const expanded=new Simulation(options);
+  const center=sim=>sim.owned(0,'building','towncenter')[0];
+  const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+  const innerGateRadius=sim=>Math.min(...sim.owned(0,'building','gate').map(gate=>distance(center(sim),gate)));
+  assert.ok(innerGateRadius(expanded)>innerGateRadius(original)+7);
+
+  const supportTypes=['keep','range','stable','blacksmith','workshop','market'];
+  const buildings=expanded.owned(0,'building');
+  const support=buildings.filter(building=>supportTypes.includes(building.type));
+  assert.equal(support.length,supportTypes.length);
+  for(const building of support){
+    assert.ok(dryFootprint(expanded,building,building.r));
+    for(const other of buildings){
+      if(building===other)continue;
+      assert.ok(distance(building,other)>=building.r+other.r+2,
+        `${building.type} should leave a clear aisle next to ${other.type}`);
+    }
+  }
+  spawnEndlessWave(expanded);
+  assert.equal(expanded.wave,1);
+  assert.ok(expanded.owned(1,'unit').every(unit=>unit.order));
+});

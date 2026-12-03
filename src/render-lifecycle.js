@@ -12,6 +12,7 @@ export function releaseRenderers(view){
   view.impactEffects?.dispose();
   view.buildingDamage?.dispose();
   view.selectionOverlays?.dispose();
+  view.unitOcclusion?.dispose();
   view.flightEffects?.dispose();
   view.attackEffects?.dispose();
   view.bloomPipeline?.dispose?.();

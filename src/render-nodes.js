@@ -513,10 +513,10 @@ export function structurePalette(material,u){
   material.needsUpdate=true;
 }
 
-export function rigidPose(material,rig){
-  rig.poseNode=texture(rig.texture);
+export function rigidPose(material,rig,selectedRow){
+  rig.poseNode??=texture(rig.texture);
   const pose=Fn(()=>{
-    const row=int(instanceIndex);
+    const row=selectedRow?int(value(selectedRow)):int(instanceIndex);
     const primaryCol=int(attribute('unitJoint','float').add(.5)).mul(4);
     const secondaryCol=int(attribute('unitSkinJoint','float').add(.5)).mul(4);
     const weight=clamp(attribute('unitSkinWeight','float'),0,1);
@@ -678,4 +678,19 @@ export function coolAshlarStone(material){
   const silverMask=Fn(builder=>builder.object?.instanceColor?smoothstep(.02,.07,instanceColor.b.sub(instanceColor.r)):float(0))();
   material.colorNode=mix(warmStone,silverStone,silverMask);
   material.needsUpdate=true;
+}
+
+export function createSelectionOutlineMaterial(mask,texel){
+  const material=new MeshBasicNodeMaterial({transparent:true,depthTest:false,depthWrite:false,toneMapped:false});
+  const coords=uv(),offset=value(texel,'vec2');
+  const center=texture(mask,coords).a;
+  const neighbor=(x,y)=>texture(mask,coords.add(offset.mul(vec2(x,y))));
+  const samples=[neighbor(1,0),neighbor(-1,0),neighbor(0,1),neighbor(0,-1)];
+  const alpha=max(max(samples[0].a,samples[1].a),max(samples[2].a,samples[3].a));
+  const color=samples.reduce((sum,sample)=>sum.add(sample.rgb),vec3(0));
+  const count=samples.reduce((sum,sample)=>sum.add(sample.a),float(0));
+  material.vertexNode=vec4(positionGeometry.xy,0,1);
+  material.colorNode=color.div(max(count,.001));
+  material.opacityNode=alpha.mul(float(1).sub(center)).mul(.94);
+  return material;
 }

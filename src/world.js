@@ -42,6 +42,7 @@ import {graphicsCheckpoint} from './graphics-checkpoint.js';
 import {installCombatPresentation,combatTime} from './combat-presentation.js';
 import {projectileTargetHeight} from './combat-timing.js';
 import {createAtmosphereUniforms} from './atmosphere-uniforms.js';
+import {UnitOcclusion} from './unit-occlusion.js';
 import {SelectionOverlays,selectionColorHex} from './selection-overlays.js';
 
 const CANONICAL_MERGE_ATTRS=new Set(['position','normal','uv','color']);
@@ -103,6 +104,7 @@ export class WorldView {
     this.ghost=new THREE.Group();this.scene.add(this.ghost);this.resize=()=>{const width=this.container.clientWidth||innerWidth,height=this.container.clientHeight||innerHeight;this.camera.aspect=width/height;this.camera.updateProjectionMatrix();this.renderer.setSize(width,height,false);this.webglBloomPipeline?.setSize?.(width,height);this.canvasRect=null;this.updateCamera();};window.addEventListener('resize',this.resize);this.resize();
     this.buildingDamage=new BuildingDamageEffects(this.scene,settings.quality);
     this.selectionOverlays=new SelectionOverlays(this);
+    this.unitOcclusion=new UnitOcclusion(this);
     this.hoverEntityId=null;
   }
   piece(parent,geometry,material,x,y,z,sx=1,sy=1,sz=1,ry=0){const m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.rotation.y=ry;m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
@@ -153,6 +155,7 @@ export class WorldView {
   }
   attach(sim){const camera=this.sim===sim?{target:this.target.clone(),zoom:this.zoom,angle:this.angle,tilt:this.tilt}:null;this.sim=sim;this.canvasRect=null;
     this.wallVisuals?.dispose();this.wallVisuals=null;
+    this.unitOcclusion?.reset();
     if(this.selectionOverlays){this.selectionOverlays.treeForestRef=null;this.selectionOverlays.treeCoords=null;this.selectionOverlays.rangeKey='';}
     this.hoverEntityId=null;
     this.jointPoseCache=new Map();this.jointPoseSlots=[];this.jointPoseEntity=null;this.jointPoseRoot=null;
@@ -625,6 +628,7 @@ export class WorldView {
     // time and belongs to the other half of the timing comparison.
     this.gpuTimer?.begin();
     try{
+      this.unitOcclusion?.update(menu);
       const wantBloom=this.renderer?.backend?.isWebGPUBackend&&this.renderQuality==='high'&&this.settings?.bloom!==false&&!this.bloomFailed;
       if(wantBloom&&!this.bloomPipeline&&nodeRuntime()?.createBloomPipeline){
         try{this.bloomPipeline=nodeRuntime().createBloomPipeline(this);}

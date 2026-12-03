@@ -27,9 +27,11 @@ mat4 frontierRigMatrix() {
   return m0 * unitSkinWeight + m1 * (1.0 - unitSkinWeight);
 }`;
 
-export function applyRigShader(shader,uniform){
+export function applyRigShader(shader,uniform,row){
   shader.uniforms.frontierRigPoses=uniform;
-  shader.vertexShader=rigShader+'\n'+shader.vertexShader;
+  if(row)shader.uniforms.frontierRigRow=row;
+  const header=row?'uniform int frontierRigRow;\n'+rigShader.replace('gl_InstanceID','frontierRigRow'):rigShader;
+  shader.vertexShader=header+'\n'+shader.vertexShader;
   shader.vertexShader=shader.vertexShader.replace('void main() {','void main() {\nmat4 frontierPose = frontierRigMatrix();');
   // Match Three.js defaultnormal_vertex's per-instance inverse-scale step.
   shader.vertexShader=shader.vertexShader.replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>

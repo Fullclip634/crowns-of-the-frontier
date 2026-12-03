@@ -4,7 +4,7 @@ import {deploySurvivalWave} from './skirmish-modes.js';
 import {spawnHeroGeneral} from './heroes.js';
 import {clearStartingUnitPositions,dryFootprint,nearbyPoint} from './battlefield-start.js';
 import {placementCollision} from './placement-obstacles.js';
-import {CITADEL_OBJECTIVES_RULES_VERSION} from './replay.js';
+import {CITADEL_OBJECTIVES_RULES_VERSION,WIDE_CITADEL_RULES_VERSION} from './replay.js';
 
 export const ENDLESS_RECORD_KEY='crowns-endless-best';
 const BOSS_HERO_TYPES=['hero_raven','hero_iron','hero_sun','hero_jade','hero_alder'];
@@ -54,7 +54,16 @@ export function setupEndlessCitadel(sim){
   for(const e of sim.owned(1)){e.hp=0;}
 
   const legacy=sim.simulationRules<CITADEL_OBJECTIVES_RULES_VERSION;
-  const citadelBuildings=[
+  const wide=sim.simulationRules>=WIDE_CITADEL_RULES_VERSION;
+  const radius=wide?37:27;
+  const citadelBuildings=wide?[
+    ['keep',19,-15],
+    ['range',-19,-11],
+    ['stable',21,12],
+    ['blacksmith',-13,17],
+    ['workshop',2,-21],
+    ['market',-22,2],
+  ]:[
     ['keep',11,-8],
     ['range',-12,-9],
     ['stable',13,9],
@@ -73,7 +82,7 @@ export function setupEndlessCitadel(sim){
 
   // Enclose citadel in stone walls, watchtowers, and twin gatehouses
   buildNaturalFortifiedBase(sim,0,{x:tc0.x,z:tc0.z},{
-    radius:27,
+    radius,
     gates:['north','east'],
     towers:true,
     complete:true,
@@ -88,12 +97,13 @@ export function setupEndlessCitadel(sim){
     for(const [type,dx,dz] of citadelBuildings){
       if(sim.owned(0,'building',type).length)continue;
       const preferred={x:tc0.x+dx,z:tc0.z+dz};
-      const radius=BUILDINGS[type].r;
-      const fits=point=>Math.hypot(point.x-tc0.x,point.z-tc0.z)+radius<=24&&
-        dryFootprint(sim,point,radius)&&
-        !barrierCollision(sim,type,point.x,point.z,radius)&&
-        !placementCollision(sim,type,point.x,point.z,radius);
-      const site=fits(preferred)?preferred:nearbyPoint(preferred,40,1.5,fits);
+      const footprint=BUILDINGS[type].r;
+      const fits=(point,aisle)=>Math.hypot(point.x-tc0.x,point.z-tc0.z)+footprint<=radius-(wide?5:3)&&
+        dryFootprint(sim,point,footprint)&&
+        !barrierCollision(sim,type,point.x,point.z,footprint+aisle)&&
+        !placementCollision(sim,type,point.x,point.z,footprint+aisle);
+      const findSite=aisle=>fits(preferred,aisle)?preferred:nearbyPoint(preferred,wide?56:40,1.5,point=>fits(point,aisle));
+      const site=findSite(wide?2:0)||(wide?findSite(0):null);
       if(site)sim.addBuilding(type,0,site.x,site.z,true);
     }
   }
