@@ -9,8 +9,10 @@ import {terrainWeights} from '../src/terrain-layout.js';
 import {waterChannels,channelAt,dryBankFootprint,landBank} from '../src/map-water.js';
 import {bridgeSpans} from '../src/bridge-layout.js';
 import {terrainBiome,biomeProfile,isSnowBiome,isAridBiome,treePalette,LEGACY_MEADOW_MAPS,NEW_BIOME_MAPS} from '../src/terrain-biomes.js';
-import {updateBattlePreview} from '../src/custom-battle-ui.js';
-import {BATTLE_SIZES} from '../src/custom-battle.js';
+import {drawBattlePreviewCanvas} from '../src/map-preview.js';
+import {BATTLE_SIZES,battlePreset,normalizeBattle} from '../src/custom-battle.js';
+import {customMapMarkers} from '../src/custom-map-preview.js';
+import {customMapTerrain} from '../src/sim-worker-protocol.js';
 
 const hex=value=>new THREE.Color(value);
 
@@ -200,36 +202,8 @@ test('custom battle preview aligns water channels with authoritative map geometr
     };
     Object.defineProperty(ctx,'strokeStyle',{get:()=>activeStyle,set:v=>{activeStyle=v;}});
     Object.defineProperty(ctx,'lineWidth',{get:()=>activeWidth,set:v=>{activeWidth=v;}});
-    const canvas={width:260,height:260,getContext:()=>ctx};
-    const fields=new Map([
-      ['battle-preview',canvas],
-      ['custom-player-slot',{value:'1'}],['custom-pace',{value:'balanced'}],
-      ['custom-map',{value:map}],['custom-size',{value:'vast'}],
-      ['custom-age',{value:'0'}],['custom-resources',{value:'standard'}],
-      ['custom-population',{value:'80'}],['custom-seed',{value:'512'}],
-      ['custom-victory',{value:'annihilation'}],['custom-vision',{checked:true}],
-      ['custom-remnants',{checked:true}],
-      ['battle-summary',{textContent:''}],['battle-rule',{textContent:''}],
-      ['custom-network-note',{textContent:''}],
-    ]);
-    for(let i=0;i<8;i++){
-      fields.set(`custom-name-${i}`,{value:`Kingdom ${i+1}`});
-      fields.set(`custom-type-${i}`,{value:i<4?'ai':'closed'});
-      fields.set(`custom-faction-${i}`,{value:'alder'});
-      fields.set(`custom-team-${i}`,{value:i<2?'1':'2'});
-      fields.set(`custom-difficulty-${i}`,{value:'normal'});
-    }
-    const root={
-      querySelector(sel){
-        if(sel==='.custom-validation')return {textContent:''};
-        if(sel==='[data-action=custom-start]')return {innerHTML:'',disabled:false};
-        if(sel==='[data-action=custom-host]')return {disabled:false,title:''};
-        return fields.get(sel.replace(/^#/,''));
-      },
-      querySelectorAll(){return [];},
-    };
-    updateBattlePreview(root);
     const channels=waterChannels(map),worldSize=BATTLE_SIZES.vast.size;
+    drawBattlePreviewCanvas(ctx,{map,worldSize,seed:512,size:260});
     assert.equal(strokes.length,channels.length,map+' preview draws each channel');
     channels.forEach((ch,idx)=>{
       const [px,py]=strokes[idx].points[0],z=(py/260-.5)*worldSize;
@@ -279,4 +253,36 @@ test('shoreline saves retain the saved opening positions and terrain footprints'
   assert.deepEqual({x:site.x,z:site.z},savedStart);
   assert.deepEqual(legacy.startingSites.filter(site=>site.owner===0).map(({x,z})=>[x,z]),sim.startingSites.filter(site=>site.owner===0).map(({x,z})=>[x+dx,z+dz]));
   assert.ok(legacy.isVisible(site.x,site.z));
+});
+
+
+test('Custom map preview markers match eight-kingdom starts and identify each relationship',()=>{
+  for(const map of Object.keys(MAPS)){
+    const battle=normalizeBattle({
+      mode:'custom',map,mapSize:'large',seed:2026,slots:battlePreset('4v4'),playerSlot:3,
+    });
+    const markers=customMapMarkers(battle);
+    const detail=customMapTerrain(battle);
+    assert.equal(markers.length,8,map);
+    assert.deepEqual(markers.filter(m=>m.role==='you').map(m=>m.slotNumber),[3],map);
+    assert.equal(markers.filter(m=>m.role==='ally').length,3,map);
+    assert.equal(markers.filter(m=>m.role==='rival').length,4,map);
+    for(const marker of markers){
+      const start=detail.starts[marker.slotNumber];
+      assert.ok(Math.abs(marker.x-(start.x/battle.worldSize+.5))<1e-9,map);
+      assert.ok(Math.abs(marker.y-(start.z/battle.worldSize+.5))<1e-9,map);
+    }
+  }
+  const battle=normalizeBattle({mode:'custom',map:'highlands',slots:battlePreset('ffa8'),spectator:true,playerSlot:0});
+  assert.ok(customMapMarkers(battle).every(marker=>marker.role==='kingdom'));
+});
+
+test('the enlarged map data contains the generated cliffs, woodlines and minerals for the selected seed',()=>{
+  const options={mode:'custom',map:'waterfallgorge',mapSize:'spacious',seed:512,slots:battlePreset('ffa8')};
+  const sim=new Simulation(options),detail=customMapTerrain(options);
+  assert.ok(detail.barriers.length>0);
+  assert.deepEqual(detail.barriers,sim.barriers.map(({x,z,r})=>({x,z,r})));
+  assert.equal(detail.resources.length,sim.entities.filter(e=>e.kind==='resource'&&e.hp>0&&['wood','gold','stone'].includes(e.type)).length);
+  assert.ok(detail.resources.some(resource=>resource.type==='wood'));
+  assert.notDeepEqual(customMapTerrain({...options,seed:513}).resources,detail.resources);
 });

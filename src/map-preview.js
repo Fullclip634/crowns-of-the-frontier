@@ -1,6 +1,6 @@
 import {seededRandom} from './data.js';
 import {waterChannels,waterFords} from './map-water.js';
-import {bridgeSpans,spanZ} from './bridge-layout.js';
+import {bridgeSpans,spanRoadHalfWidth,spanZ} from './bridge-layout.js';
 import {terrainBiome,treePalette,isSnowBiome,isAridBiome,isVolcanicBiome,isJungleBiome} from './terrain-biomes.js';
 import {terrainRelief,terrainPhase} from './terrain-elevation.js';
 
@@ -211,7 +211,7 @@ export function mapCartography(map){
  * Preserves exact channel stroke count (1 ctx.stroke() per water channel) for test parity
  * by rendering all hills, forests, ridges, peaks, bridges, and frames via ctx.fill().
  */
-export function drawBattlePreviewCanvas(ctx,{map,worldSize=480,seed=2026,size=260}){
+export function drawBattlePreviewCanvas(ctx,{map,worldSize=480,seed=2026,size=260,detail=null}){
   const biome=terrainBiome(map),trees=treePalette(map);
   const snow=isSnowBiome(map),volcanic=isVolcanicBiome(map),arid=isAridBiome(map);
   const phase=terrainPhase(seed);
@@ -237,10 +237,12 @@ export function drawBattlePreviewCanvas(ctx,{map,worldSize=480,seed=2026,size=26
   }
 
   const carto=mapCartography(map);
+  const pixel=world=>size*(world/worldSize+.5);
+  const units=size/worldSize;
 
   // 3. Woodland tracts & glade canopies (soft ground shadow + organic foliage crown blobs)
   const canopyBase=trees.minimap||'#264c30';
-  for(const f of carto.forests){
+  for(const f of detail?[]:carto.forests){
     const fx=f.x*size,fy=f.y*size,fr=f.r*size;
     ctx.fillStyle='rgba(12,24,16,0.22)';
     ctx.beginPath();ctx.arc(fx+1.5,fy+2,fr*1.04,0,Math.PI*2);ctx.fill();
@@ -250,6 +252,17 @@ export function drawBattlePreviewCanvas(ctx,{map,worldSize=480,seed=2026,size=26
     ctx.beginPath();ctx.arc(fx-fr*.22,fy-fr*.22,fr*.58,0,Math.PI*2);ctx.fill();
   }
 
+  if(detail){
+    ctx.fillStyle=canopyBase;
+    ctx.beginPath();
+    for(const tree of detail.resources){
+      if(tree.type!=='wood')continue;
+      const x=pixel(tree.x),y=pixel(tree.z),radius=Math.max(1.25,(tree.r+.65)*units);
+      ctx.moveTo(x+radius,y);ctx.arc(x,y,radius,0,Math.PI*2);
+    }
+    ctx.fill();
+  }
+
   // 4. Authoritative water channels (exact 1 stroke per channel!) + shallow fords + stone/timber bridges
   const channels=waterChannels(map);
   const jungle=isJungleBiome(map);
@@ -257,21 +270,33 @@ export function drawBattlePreviewCanvas(ctx,{map,worldSize=480,seed=2026,size=26
     const previewScale=size/worldSize;
     ctx.strokeStyle=volcanic?'#8a6a54':snow?'#7ca6b8':jungle?'#48c2b8':'#65a2ad';
     for(const channel of channels){
-      ctx.lineWidth=Math.max(4,channel.width*2*previewScale);
+      const center=y=>pixel(channel.center+Math.sin((y/size-.5)*worldSize*channel.frequency)*channel.bend);
       ctx.beginPath();
-      for(let y=0;y<=size;y+=4){
-        const z=(y/size-.5)*worldSize;
-        const x=((channel.center+Math.sin(z*channel.frequency)*channel.bend)/worldSize+.5)*size;
-        if(!y)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+      if(detail){
+        const half=channel.width*units;
+        ctx.moveTo(center(0)-half,0);
+        for(let y=4;y<size;y+=4)ctx.lineTo(center(y)-half,y);
+        ctx.lineTo(center(size)-half,size);
+        for(let y=size;y>=0;y-=4)ctx.lineTo(center(y)+half,y);
+        ctx.lineTo(center(0)+half,0);
+        ctx.closePath();
+        ctx.fillStyle=ctx.strokeStyle;
+        ctx.fill();
+      }else{
+        ctx.lineWidth=Math.max(4,channel.width*2*previewScale);
+        for(let y=0;y<=size;y+=4){
+          if(!y)ctx.moveTo(center(y),y);else ctx.lineTo(center(y),y);
+        }
+        ctx.stroke();
       }
-      ctx.stroke();
     }
     // Crossable shallow river fords (warm sandy shoal overlay)
     for(const ford of waterFords(map)){
       const ch=channels.find(c=>c.center===ford.center);
       const mid=ch?ch.center+Math.sin(ford.z*ch.frequency)*ch.bend:ford.center;
       const fx=(mid/worldSize+.5)*size,fy=(ford.z/worldSize+.5)*size;
-      const fw=Math.max(8,ford.halfLength*1.6*previewScale),fh=Math.max(5,ford.halfWidth*1.4*previewScale);
+      const fw=detail?ford.halfLength*2*units:Math.max(8,ford.halfLength*1.6*previewScale);
+      const fh=detail?ford.halfWidth*2*units:Math.max(5,ford.halfWidth*1.4*previewScale);
       ctx.fillStyle='rgba(222,208,164,0.78)';
       ctx.fillRect(fx-fw*.5,fy-fh*.5,fw,fh);
     }
@@ -282,13 +307,14 @@ export function drawBattlePreviewCanvas(ctx,{map,worldSize=480,seed=2026,size=26
     const previewScale=size/worldSize;
     for(const b of bridges){
       const bx=(b.center/worldSize+.5)*size,by=(spanZ(b)/worldSize+.5)*size;
-      const bw=Math.max(10,(b.halfLength*2)*previewScale+4),bh=b.style==='timber'?4.5:6;
+      const bw=detail?b.halfLength*2*units:Math.max(10,(b.halfLength*2)*previewScale+4);
+      const bh=detail?Math.max(3,spanRoadHalfWidth(b)*2*units):b.style==='timber'?4.5:6;
       ctx.fillStyle='rgba(24,20,16,0.45)';
       ctx.fillRect(bx-bw*.5,by-bh*.5+1.5,bw,bh);
       ctx.fillStyle=b.style==='timber'?'#9b7044':'#c9be9e';
       ctx.fillRect(bx-bw*.5,by-bh*.5,bw,bh);
       ctx.fillStyle=b.style==='timber'?'#c79a66':'#efe6cb';
-      ctx.fillRect(bx-bw*.5+1,by-bh*.5+1,bw-2,2);
+      ctx.fillRect(bx-bw*.5+1,by-bh*.5+1,Math.max(0,bw-2),Math.min(2,bh-1));
     }
   }
 
@@ -296,7 +322,7 @@ export function drawBattlePreviewCanvas(ctx,{map,worldSize=480,seed=2026,size=26
   const rockShadow=volcanic?'rgba(14,10,10,0.68)':snow?'rgba(48,66,78,0.44)':arid?'rgba(96,62,32,0.46)':'rgba(32,38,34,0.52)';
   const rockBody=volcanic?'#3b3330':snow?'#8fa5b2':arid?'#a97c4c':'#6d7268';
   const rockCap=volcanic?'#645750':snow?'#edf5f8':arid?'#d9b47a':'#b6baab';
-  for(const m of carto.mountains){
+  for(const m of detail?[]:carto.mountains){
     const mx=m.x*size,my=m.y*size,mr=m.r*size;
     ctx.fillStyle=rockShadow;
     ctx.beginPath();ctx.arc(mx+1.6,my+2.2,mr*1.08,0,Math.PI*2);ctx.fill();
@@ -312,8 +338,18 @@ export function drawBattlePreviewCanvas(ctx,{map,worldSize=480,seed=2026,size=26
     }
   }
 
+  if(detail){
+    ctx.fillStyle='#564e46';
+    ctx.beginPath();
+    for(const barrier of detail.barriers){
+      const x=pixel(barrier.x),y=pixel(barrier.z),radius=barrier.r*units;
+      ctx.moveTo(x+radius,y);ctx.arc(x,y,radius,0,Math.PI*2);
+    }
+    ctx.fill();
+  }
+
   // 6. Contested gold & stone basins (subtle amber/slate pips)
-  for(const res of carto.minerals){
+  for(const res of detail?detail.resources.filter(r=>r.type!=='wood').map(r=>({...r,x:r.x/worldSize+.5,y:r.z/worldSize+.5})):carto.minerals){
     const rx=res.x*size,ry=res.y*size;
     ctx.fillStyle=res.type==='gold'?'#e7bd56':'#cbd0c8';
     ctx.beginPath();ctx.arc(rx,ry,2.8,0,Math.PI*2);ctx.fill();

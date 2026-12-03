@@ -581,7 +581,20 @@ function nowMs(){
   return typeof performance!=='undefined'&&typeof performance.now==='function'?performance.now():Date.now();
 }
 
+export function customMapTerrain(options){
+  const sim=new Simulation({...options,mode:'custom'});
+  const starts=Object.fromEntries(sim.options.slots.map((slot,index)=>[slot.slotNumber,sim.spawnPositions[index]]));
+  const resources=sim.entities.filter(e=>e.kind==='resource'&&e.hp>0&&['wood','gold','stone'].includes(e.type))
+    .map(({type,x,z,r})=>({type,x,z,r}));
+  const barriers=sim.barriers.map(({x,z,r})=>({x,z,r}));
+  return {starts,resources,barriers};
+}
+
 export function handleWorkerMessage(session,message,post){
+  if(message?.type==='custom-map-terrain'){
+    post({type:'custom-map-terrain',detail:customMapTerrain(message.options)});
+    return session;
+  }
   if(!message||typeof message!=='object')return session;
 
   if(message.type==='init'){
