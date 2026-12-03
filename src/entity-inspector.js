@@ -3,6 +3,7 @@ import {GARRISONS,garrisonArrows,garrisonCount} from './garrison.js';
 import {wallArmorBonus,wallDisplayName,wallTier} from './fortified-walls.js';
 import {heroAttackMultiplier,wonderPowerFor} from './heroes.js';
 import {uiVectorIcon} from './ui-icons.js';
+import {isLiveWildlife,wildlifeHuntMaxHp} from './wildlife.js';
 
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -75,6 +76,11 @@ export function entityDisplayName(sim,e){
 export function entityBarRatio(e){
   if(!e)return 0;
   if(e.kind==='resource'){
+    if(isLiveWildlife(e)){
+      const max=Math.max(1,e.huntMaxHp||wildlifeHuntMaxHp(e.wildlife));
+      const cur=e.huntHp??max;
+      return Math.max(0,Math.min(1,cur/max));
+    }
     const initial=Math.max(1,e.initialAmount||e.amount||1);
     return Math.max(0,Math.min(1,(e.amount||0)/initial));
   }
@@ -92,8 +98,18 @@ export function entityStatusText(sim,e){
   if(e.kind==='resource'){
     const current=Math.max(0,Math.round(e.amount||0));
     const initial=Math.max(current,Math.round(e.initialAmount||current));
-    const unitLabel=e.water?'Food':(RESOURCE[e.type]||e.type);
     const visible=sim?.isVisible?.(e.x,e.z);
+    if(isLiveWildlife(e)){
+      const max=Math.round(e.huntMaxHp||wildlifeHuntMaxHp(e.wildlife));
+      const hp=Math.max(0,Math.round(e.huntHp??max));
+      const verb=e.wildlife==='sheep'?'Slaughter':'Hunt';
+      const ownerTag=e.wildlife==='sheep'&&e.herdOwner>=0?(e.herdOwner===0?' · Yours':sim?.allied?.(0,e.herdOwner)?` · ${sim.players?.[e.herdOwner]?.name||'Ally'}`:' · Rival'):'';
+      return `${hp} / ${max} HP${ownerTag} · ${verb} first for ${current} Food`;
+    }
+    if(e.wildlife&&e.carcass){
+      return visible?`Carcass · ${current} / ${initial} Food (+35% hunt)`:`Carcass · ${current} / ${initial} Food · last seen`;
+    }
+    const unitLabel=e.water?'Food':(RESOURCE[e.type]||e.type);
     return visible?`${current} / ${initial} ${unitLabel}`:`${current} / ${initial} ${unitLabel} · last seen`;
   }
   if(e.kind==='relic')return 'Sacred relic · Send a Monk to carry to a Monastery (+1.2 Gold/s)';

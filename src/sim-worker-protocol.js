@@ -15,7 +15,7 @@ export const WORKER_COMMANDS=Object.freeze([
 const FORWARDED_EVENTS=new Set([
   'notice','kingdom-defeated','remnants-revealed','ally-support','donation',
   'complete','trained','research','sound','alarm','raid','wave','capture',
-  'attack','projectile-impact','death','heal','hero-skill','hero-levelup',
+  'attack','projectile-impact','death','heal','wildlife-killed','hero-skill','hero-levelup',
   'veteran','spoils','boiling-oil','wonder-started','wonder-completed',
   'convert-chant','converted','relic-pickup','relic-deposit','relic-drop','trade-gold',
   'campaign-stage','campaign-event','campaign-sidequest','campaign-checkpoint','end',
@@ -76,6 +76,11 @@ function compactActor(entity){
   if(entity.embarked!==undefined)out.embarked=entity.embarked;
   if(entity.water!==undefined)out.water=entity.water;
   if(entity.wildlife!==undefined)out.wildlife=entity.wildlife;
+  if(entity.carcass!==undefined)out.carcass=entity.carcass;
+  if(entity.huntHp!==undefined)out.huntHp=entity.huntHp;
+  if(entity.huntMaxHp!==undefined)out.huntMaxHp=entity.huntMaxHp;
+  if(entity.herdOwner!==undefined)out.herdOwner=entity.herdOwner;
+  if(entity.carcassOwner!==undefined)out.carcassOwner=entity.carcassOwner;
   if(entity.carryingRelic!==undefined)out.carryingRelic=entity.carryingRelic;
   if(entity.relics!==undefined)out.relics=entity.relics;
   return out;
@@ -199,7 +204,7 @@ export function createWorkerSession({options=null,save=null,recordReplay=false,m
   for(const entity of sim.entities){
     if(entity.kind==='resource'){
       resourceList.push(entity);
-      resourceState.set(entity.id,{hp:entity.hp,amount:entity.amount,x:entity.x,z:entity.z,angle:entity.angle,herdOwner:entity.herdOwner});
+      resourceState.set(entity.id,{hp:entity.hp,amount:entity.amount,x:entity.x,z:entity.z,angle:entity.angle,herdOwner:entity.herdOwner,huntHp:entity.huntHp,huntMaxHp:entity.huntMaxHp,carcass:entity.carcass,carcassOwner:entity.carcassOwner,displayName:entity.displayName});
     }else if(entity.kind==='building'||entity.kind==='shrine'||entity.kind==='relic'){
       if(entity.hp>0||entity.kind==='shrine')structureState.set(entity.id,buildingSignature(entity));
     }
@@ -238,7 +243,7 @@ export function encodeWorkerDelta(session,{steps=0,tickMs=0,includeSaveMeta=fals
     for(const entity of sim.entities){
       if(entity.kind==='resource'&&!session.resourceState.has(entity.id)){
         session.resourceList.push(entity);
-        session.resourceState.set(entity.id,{hp:entity.hp,amount:entity.amount,x:entity.x,z:entity.z,angle:entity.angle});
+        session.resourceState.set(entity.id,{hp:entity.hp,amount:entity.amount,x:entity.x,z:entity.z,angle:entity.angle,herdOwner:entity.herdOwner,huntHp:entity.huntHp,huntMaxHp:entity.huntMaxHp,carcass:entity.carcass,carcassOwner:entity.carcassOwner,displayName:entity.displayName});
         resourceUpdates.push({full:true,entity:{...entity}});
       }
     }
@@ -249,9 +254,9 @@ export function encodeWorkerDelta(session,{steps=0,tickMs=0,includeSaveMeta=fals
     const prev=session.resourceState.get(r.id);
     if(!prev)continue;
     if(r.wildlife){
-      if(r.hp!==prev.hp||r.amount!==prev.amount||r.x!==prev.x||r.z!==prev.z||r.angle!==prev.angle||r.herdOwner!==prev.herdOwner){
-        prev.hp=r.hp;prev.amount=r.amount;prev.x=r.x;prev.z=r.z;prev.angle=r.angle;prev.herdOwner=r.herdOwner;
-        resourceUpdates.push({id:r.id,hp:r.hp,amount:r.amount,x:r.x,z:r.z,angle:r.angle,wandering:r.wandering,wanderX:r.wanderX,wanderZ:r.wanderZ,grazeTimer:r.grazeTimer,herdOwner:r.herdOwner});
+      if(r.hp!==prev.hp||r.amount!==prev.amount||r.x!==prev.x||r.z!==prev.z||r.angle!==prev.angle||r.herdOwner!==prev.herdOwner||r.huntHp!==prev.huntHp||r.carcass!==prev.carcass||r.carcassOwner!==prev.carcassOwner||r.displayName!==prev.displayName){
+        prev.hp=r.hp;prev.amount=r.amount;prev.x=r.x;prev.z=r.z;prev.angle=r.angle;prev.herdOwner=r.herdOwner;prev.huntHp=r.huntHp;prev.huntMaxHp=r.huntMaxHp;prev.carcass=r.carcass;prev.carcassOwner=r.carcassOwner;prev.displayName=r.displayName;
+        resourceUpdates.push({id:r.id,hp:r.hp,amount:r.amount,x:r.x,z:r.z,angle:r.angle,wandering:r.wandering,wanderX:r.wanderX,wanderZ:r.wanderZ,grazeTimer:r.grazeTimer,herdOwner:r.herdOwner,huntHp:r.huntHp,huntMaxHp:r.huntMaxHp,carcass:r.carcass,carcassOwner:r.carcassOwner,displayName:r.displayName});
       }
     }else if(r.hp!==prev.hp||r.amount!==prev.amount){
       const felledUnseen=r.type==='wood'&&r.hp<=0&&prev.hp>0&&wasFelledOutOfSight(r);
@@ -436,6 +441,12 @@ export function applyWorkerDelta(shadow,packet,{view=null,onEvent=null,paletteCo
         site.x=u.x;site.z=u.z;site.angle=u.angle;
         site.wandering=u.wandering;site.wanderX=u.wanderX;site.wanderZ=u.wanderZ;site.grazeTimer=u.grazeTimer;
       }
+      if(u.herdOwner!==undefined)site.herdOwner=u.herdOwner;
+      if(u.huntHp!==undefined)site.huntHp=u.huntHp;
+      if(u.huntMaxHp!==undefined)site.huntMaxHp=u.huntMaxHp;
+      if(u.carcass!==undefined)site.carcass=u.carcass;
+      if(u.carcassOwner!==undefined)site.carcassOwner=u.carcassOwner;
+      if(u.displayName!==undefined)site.displayName=u.displayName;
       if(u.unseen)markFelledOutOfSight(site);
     }
   }

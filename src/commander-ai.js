@@ -14,6 +14,7 @@ import {healableUnit,mechanicalUnit} from './maintenance.js';
 import {applyPersonalityProfile} from './ai-personalities.js';
 import {orderCoastalTransport,usesSkirmishRules} from './skirmish-modes.js';
 import {MEDIEVAL_EXPANSION_RULES_VERSION} from './replay.js';
+import {canGatherWildlife} from './wildlife.js';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const WOUNDED_HP=.28,SIEGE_WOUNDED_HP=.5,RECOVERY_RELEASE_SECONDS=60,RECOVERY_RELEASE_HP=.4;
 const isWounded=unit=>unit.hp<unit.maxHp*(mechanicalUnit(unit)?SIEGE_WOUNDED_HP:WOUNDED_HP);
@@ -278,7 +279,7 @@ export function dynamicEconomyWeights(player){
 function assignGatherTypes(sim,e,owner,state,memory,types){
   for(const type of types){
     const sources=closestCandidates(sim.entities,5,
-      t=>t.hp>0&&(t.kind==='resource'&&!t.water&&t.type===type&&t.amount>0||type==='food'&&t.type==='farm'&&t.owner===owner&&t.progress>=1)&&!economicDanger(state,t,0,memory),
+      t=>t.hp>0&&(t.kind==='resource'&&!t.water&&t.type===type&&t.amount>0&&canGatherWildlife(sim,owner,t)||type==='food'&&t.type==='farm'&&t.owner===owner&&t.progress>=1)&&!economicDanger(state,t,0,memory),
       source=>distance(e,source));
     for(const source of sources){
       const range=gatheringPathRange(e,source),route=sim.pathTo(e,source,range);
@@ -297,8 +298,10 @@ export function rebalanceSurplusMarket(sim,owner,buildings){
   if(!res)return 0;
   let trades=0;
   // Convert stockpiled late-game food/wood into gold so Hard/Brutal AI sustains siege, knights, and Imperial upgrades.
+  const goldTarget=(sim.players[owner]?.age||0)>=3?2200:1400;
   for(const type of ['food','wood']){
-    while(trades<3&&(res[type]||0)>2200&&(res.gold||0)<1400){
+    const floor=type==='food'&&(sim.players[owner]?.age||0)>=3&&(res.gold||0)>=1400?3600:2200;
+    while(trades<3&&(res[type]||0)>floor&&(res.gold||0)<goldTarget){
       if(!sim.trade(type,false,owner))break;
       trades++;
     }
@@ -350,7 +353,7 @@ export function manageFarming(sim,owner,workers,buildings,towns){
   if(!player||!farmDef||player.age<farmDef.age)return false;
   const dropSites=buildings.filter(b=>b.progress>=1&&(b.type==='towncenter'||b.type==='mill'));
   if(!dropSites.length)return false;
-  const naturalFood=sim.entities.filter(e=>e.hp>0&&e.kind==='resource'&&e.type==='food'&&!e.water&&e.amount>0&&dropSites.some(base=>distance(e,base)<52)).reduce((n,e)=>n+e.amount,0);
+  const naturalFood=sim.entities.filter(e=>e.hp>0&&e.kind==='resource'&&e.type==='food'&&!e.water&&e.amount>0&&canGatherWildlife(sim,owner,e)&&dropSites.some(base=>distance(e,base)<52)).reduce((n,e)=>n+e.amount,0);
   const farms=buildings.filter(b=>b.type==='farm'),completedFarms=farms.filter(b=>b.progress>=1),buildingFarms=farms.length-completedFarms.length;
   // When no fruits remain, keep food workers actively harvesting completed farms —
   // unless food is already heavily stockpiled while timber is needed elsewhere.
@@ -475,7 +478,7 @@ export function installCommanderAI(Simulation){
     // Every settlement already starts with a mill, and farms are placed next to
     // a town centre, so a second mill only competed for early timber.
     const priorities=['barracks',...(player.age>=1?['range','stable','blacksmith','market']:[]),...(player.age>=2?['workshop','monastery']:[])];
-    const productionCap=type=>type==='barracks'?1+Math.min(2,player.age):['range','stable'].includes(type)?1+Math.min(1,Math.max(0,player.age-1)):1;
+    const productionCap=type=>type==='barracks'?1+Math.min(2,player.age):['range','stable'].includes(type)?1+Math.min(1,Math.max(0,player.age-1)):type==='workshop'?(player.age>=3&&this.simulationRules>=MEDIEVAL_EXPANSION_RULES_VERSION?2:1):1;
     // Extra production only when the economy can actually carry it. Spending the
     // timber a settlement needs for camps and farms on a second barracks starved
     // expansion, which is a worse opponent than a slow one.

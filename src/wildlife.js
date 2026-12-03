@@ -6,6 +6,69 @@ import {forEachNearbyUnit} from './spatial-buckets.js';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 
+export function wildlifeHuntMaxHp(kind){
+  if(kind==='sheep')return 12;
+  if(kind==='boar')return 40;
+  return 24;
+}
+
+export function isLiveWildlife(entity){
+  if(!entity||entity.hp<=0||entity.kind!=='resource'||!entity.wildlife)return false;
+  // Backward compatibility for legacy saves that partially gathered a live animal before kill-first rules.
+  if(entity.carcass===undefined&&Number.isFinite(entity.initialAmount)&&entity.amount<entity.initialAmount-1){
+    entity.carcass=true;
+    entity.huntHp=0;
+    return false;
+  }
+  return !entity.carcass;
+}
+
+export function canGatherWildlife(sim,owner,target){
+  if(!target||!target.wildlife)return true;
+  // Claimed or slaughtered sheep belong to their owner; allied villagers must not steal a teammate's flock.
+  if(target.wildlife==='sheep'&&target.herdOwner>=0&&target.herdOwner!==owner&&sim?.allied?.(owner,target.herdOwner)){
+    return false;
+  }
+  // Hunted boar/deer carcasses belong to the hunter's kingdom so allied AI villagers do not poach them.
+  if(target.carcass&&target.carcassOwner>=0&&target.carcassOwner!==owner&&sim?.allied?.(owner,target.carcassOwner)){
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Villager must hunt/slaughter a living sheep, wild boar, or deer before any
+ * food can be harvested from it. Returns true while the animal is still alive
+ * (or on the killing blow tick), and false once it is a harvestable carcass.
+ */
+export function huntWildlife(sim,hunter,animal,dt){
+  if(!isLiveWildlife(animal))return false;
+  animal.huntMaxHp??=wildlifeHuntMaxHp(animal.wildlife);
+  animal.huntHp??=animal.huntMaxHp;
+  hunter.heading=Math.atan2(animal.x-hunter.x,animal.z-hunter.z);
+  hunter.work=(hunter.work||0)+dt;
+  if((hunter.cooldown||0)<=0){
+    const damage=14;
+    animal.huntHp=Math.max(0,animal.huntHp-damage);
+    hunter.cooldown=.95;
+    animal.wandering=false;
+    if(animal.wildlife==='boar'&&animal.huntHp>0){
+      animal.hunterId=hunter.id;
+    }
+    sim.emit('attack',{entity:hunter,target:animal});
+    if(animal.huntHp<=0){
+      animal.carcass=true;
+      animal.wandering=false;
+      animal.hunterId=null;
+      animal.carcassOwner=hunter.owner;
+      if(animal.wildlife==='sheep')animal.herdOwner=hunter.owner;
+      animal.displayName=animal.wildlife==='sheep'?'Slaughtered sheep':animal.wildlife==='boar'?'Hunted boar':'Hunted deer';
+      sim.emit('wildlife-killed',{entity:animal,hunter,owner:hunter.owner,x:animal.x,z:animal.z});
+    }
+  }
+  return true;
+}
+
 function buildingBlocksWildlife(sim,buildings,nx,nz,pad,ignore=null){
   const buckets=sim.entityBuckets;
   if(buckets?.size){
@@ -90,6 +153,9 @@ export function seedDeerHerds(sim,options={}){
       deer.wildlife=i===0?'deer':'doe';
       deer.displayName=i===0?'Wild stag':'Wild deer';
       deer.r=1.2;
+      deer.huntMaxHp=wildlifeHuntMaxHp(deer.wildlife);
+      deer.huntHp=deer.huntMaxHp;
+      deer.carcass=false;
       deer.herdId=herdIdx+1;
       deer.homeX=spot.x;
       deer.homeZ=spot.z;
@@ -144,6 +210,9 @@ export function seedCountrysideLivestock(sim,options={}){
         sheep.wildlife='sheep';
         sheep.displayName='Flock sheep';
         sheep.r=.95;
+        sheep.huntMaxHp=wildlifeHuntMaxHp('sheep');
+        sheep.huntHp=sheep.huntMaxHp;
+        sheep.carcass=false;
         sheep.herdOwner=-1;
         sheep.homeX=fx;sheep.homeZ=fz;
         sheep.angle=rng()*Math.PI*2;
@@ -165,6 +234,9 @@ export function seedCountrysideLivestock(sim,options={}){
       boar.wildlife='boar';
       boar.displayName='Wild boar';
       boar.r=1.15;
+      boar.huntMaxHp=wildlifeHuntMaxHp('boar');
+      boar.huntHp=boar.huntMaxHp;
+      boar.carcass=false;
       boar.homeX=bx;boar.homeZ=bz;
       boar.angle=rng()*Math.PI*2;
       boar.grazeTimer=2+rng()*4;
@@ -200,30 +272,56 @@ export function tickWildlife(sim,dt){
     const e=animals[i];
     if(e.hp<=0||!e.wildlife)continue;
 
-    // Wild Boar counter-attack during the initial hunt phase (first ~100 food harvested)
-    if(e.wildlife==='boar'&&e.amount<e.initialAmount-1){
+    // Killed carcasses lie still on the ground ready for food harvesting.
+    if(!isLiveWildlife(e)){
       e.wandering=false;
-      if(e.amount>240){
-        e.boarCooldown=Math.max(0,(e.boarCooldown||0)-dt);
-        if(e.boarCooldown<=0){
-          let hunter=null,bestD=3.8;
-          forEachNearbyUnit(sim,e.x,e.z,3.8,candidate=>{
-            if(candidate.hp<=0||candidate.embarked||candidate.kind!=='unit'||candidate.type!=='villager')return;
-            const d=Math.hypot(candidate.x-e.x,candidate.z-e.z);
-            if(d<bestD||(d===bestD&&hunter&&candidate.id<hunter.id)){bestD=d;hunter=candidate;}
-          });
-          if(hunter){
-            e.angle=Math.atan2(hunter.x-e.x,hunter.z-e.z);
-            e.boarCooldown=1.85;
-            if(hunter.hp>12)sim.hurt(hunter,5,null);
-          }
+      e.hunterId=null;
+      continue;
+    }
+
+    const huntMax=e.huntMaxHp??wildlifeHuntMaxHp(e.wildlife);
+    const huntHp=e.huntHp??huntMax;
+
+    // Living Wild Boar aggros, chases, and gores hunters until slain!
+    if(e.wildlife==='boar'&&(huntHp<huntMax||e.hunterId!=null)){
+      e.boarCooldown=Math.max(0,(e.boarCooldown||0)-dt);
+      let hunter=e.hunterId!=null?sim.get?.(e.hunterId):null;
+      if(!hunter||hunter.hp<=0||hunter.embarked||hunter.kind!=='unit'||Math.hypot(hunter.x-e.x,hunter.z-e.z)>14||Math.hypot(e.x-(e.homeX??e.x),e.z-(e.homeZ??e.z))>24){
+        hunter=null;
+        let bestD=4.8;
+        forEachNearbyUnit(sim,e.x,e.z,4.8,candidate=>{
+          if(candidate.hp<=0||candidate.embarked||candidate.kind!=='unit'||candidate.type!=='villager')return;
+          const d=Math.hypot(candidate.x-e.x,candidate.z-e.z);
+          if(d<bestD||(d===bestD&&hunter&&candidate.id<hunter.id)){bestD=d;hunter=candidate;}
+        });
+      }
+      if(hunter){
+        const dx=hunter.x-e.x,dz=hunter.z-e.z,dist=Math.hypot(dx,dz);
+        e.angle=Math.atan2(dx,dz);
+        if(dist>2.2){
+          const step=Math.min(dist-1.8,dt*2.9);
+          const nx=clamp(e.x+(dx/dist)*step,-limit,limit);
+          const nz=clamp(e.z+(dz/dist)*step,-limit,limit);
+          const blocked=sim.isWater(nx,nz)||bridgeFootprint(sim.options.map,nx,nz,2.2)||
+            sim.barriers?.some(b=>Math.hypot(b.x-nx,b.z-nz)<b.r+1.8)||
+            buildingBlocksWildlife(sim,buildings,nx,nz,1.8);
+          if(!blocked){e.x=nx;e.z=nz;e.wandering=true;}else{e.wandering=false;}
+        }else{
+          e.wandering=false;
         }
+        if(dist<=3.8&&e.boarCooldown<=0){
+          e.boarCooldown=1.45;
+          if(hunter.hp>10)sim.hurt(hunter,5,null);
+        }
+      }else{
+        e.hunterId=null;
+        e.wandering=false;
       }
       continue;
     }
 
-    // Pause movement once villagers begin harvesting so hunters never chase infinitely!
-    if(e.amount<e.initialAmount-1){
+    // Pause movement while being actively hunted/slaughtered so hunters finish cleanly.
+    if(huntHp<huntMax){
       e.wandering=false;
       continue;
     }

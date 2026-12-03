@@ -85,17 +85,29 @@ test('Roaming wildlife deer herds spawn, roam, pause when hunted, and grant +35%
   for(let i=0;i<20;i++)tickWildlife(sim,0.25);
   assert.ok(Number.isFinite(sample.x)&&Number.isFinite(sample.z));
 
-  // Verify hunting speed is +35% faster than gathering a berry bush
+  // Verify live deer must be hunted/killed first, then harvested +35% faster than berries
   const berry=sim.addResource('food',-45,45,400);
   const stag=sim.addResource('food',-30,45,280);
   stag.wildlife='deer';
+  stag.huntMaxHp=24;
+  stag.huntHp=24;
+  stag.carcass=false;
   const v1=sim.addUnit('villager',0,berry.x+1.5,berry.z);
   const v2=sim.addUnit('villager',0,stag.x+1.5,stag.z);
   v1.order={type:'gather',target:berry.id};
   v2.order={type:'gather',target:stag.id};
+  // First hunting strike wounds the live stag without gathering any food yet
+  sim.tickUnit(v2,0.5);
+  assert.equal(v2.carry,0,'No food gathered while wild stag is still alive');
+  assert.ok(stag.huntHp<24&&!stag.carcass,'Stag took hunting damage before dying');
+  // Second strike kills the stag into a carcass
+  sim.tickUnit(v2,1.0);
+  assert.equal(stag.carcass,true,'Stag became a carcass after being hunted down');
+  assert.equal(v2.carry,0,'Killing blow tick produces carcass before harvesting begins');
+  // Now compare 1.0s of harvesting the slain carcass vs a berry bush
   sim.tickUnit(v1,1.0);
   sim.tickUnit(v2,1.0);
-  assert.ok(v2.carry>v1.carry*1.30,`Expected deer hunting (${v2.carry}) to be ~35% faster than berries (${v1.carry})`);
+  assert.ok(v2.carry>v1.carry*1.30,`Expected deer carcass hunting (${v2.carry}) to be ~35% faster than berries (${v1.carry})`);
 });
 
 test('Act V Chapter XV (The Gates of Ironfall) creates 2 united walled bases behind a narrow pass vs 4 outer enemy bases',()=>{

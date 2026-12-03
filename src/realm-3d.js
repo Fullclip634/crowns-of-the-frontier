@@ -487,10 +487,20 @@ export function installRealm3D(WorldView){
         const node=this.nodes.get(e.id);
         if(!node)continue;
         const h=this.entityHeight(e);
+        const headPivot=node.userData.deerHead;
+        if(e.carcass){
+          // Slain sheep / boar / deer rests on its side on the terrain as a harvestable carcass!
+          node.position.set(e.x,h+.16,e.z);
+          node.rotation.y=e.angle||0;
+          node.rotation.x=0;
+          node.rotation.z=Math.PI*.48;
+          if(headPivot){headPivot.rotation.x=0;headPivot.rotation.y=0;}
+          continue;
+        }
         const hop=e.wandering?Math.abs(Math.sin(this.clock*7.5+e.id))*.065:0;
         node.position.set(e.x,h+hop,e.z);
         node.rotation.y=e.angle||0;
-        const headPivot=node.userData.deerHead;
+        node.rotation.z=0;
         if(headPivot){
           // Articulated neck/head grazing & alert glances while all 4 hooves stay grounded!
           node.rotation.x=e.wandering?Math.sin(this.clock*7.5+e.id)*.028:0;

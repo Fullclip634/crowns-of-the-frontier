@@ -35,7 +35,7 @@ import {ravineRoadAt} from './terrain-layout.js';
 import {deployCampaignTroops,legacyCampaignReplay,tickCampaignAttacks} from './campaign-attacks.js';
 import {deploySurvivalWave,placeSkirmishShrines,recoverSurvivalAttacker,usesSkirmishRules} from './skirmish-modes.js';
 import {biomeProfile,EPIC_FRONTIER_MAPS} from './terrain-biomes.js';
-import {seedDeerHerds,seedCountrysideLivestock,tickWildlife} from './wildlife.js';
+import {seedDeerHerds,seedCountrysideLivestock,tickWildlife,canGatherWildlife,huntWildlife} from './wildlife.js';
 import {installMedievalMechanics,seedSacredRelics} from './medieval-mechanics.js';
 import {tickHeroesAndWonders,awardHeroExperience,wonderPowerFor,HERO_DEFS,isHeroUnit,triggerHeroSkill,heroAttackMultiplier,heroArmorBonus} from './heroes.js';
 import {closestCandidates} from './closest-candidates.js';
@@ -481,7 +481,7 @@ export class Simulation {
     const move={type:attackMove?'attackmove':'move',x,z},moving=[];
     for(const unit of units){let order=move;
       if(this.hostile(owner,target?.owner)&&target.kind!=='resource')order={type:'attack',target:target.id};
-      else if(unit.type==='villager'&&target?.kind==='resource')order={type:'gather',target:target.id};
+      else if(unit.type==='villager'&&target?.kind==='resource'&&canGatherWildlife(this,owner,target))order={type:'gather',target:target.id};
       else if(unit.type==='villager'&&target?.kind==='building'&&this.allied(owner,target.owner)){order=target.owner===owner&&target.progress<1?{type:'build',target:target.id}:target.type==='farm'&&target.owner===owner?{type:'gather',target:target.id}:target.progress>=1?{type:'repair',target:target.id}:order;}
       else if(unit.type==='villager'&&mechanicalUnit(target)&&this.allied(owner,target.owner)&&target.hp<target.maxHp)order={type:'repair',target:target.id};
       else if(unit.type==='monk'&&this.allied(owner,target?.owner)&&healableUnit(target))order={type:'heal',target:target.id};
@@ -756,7 +756,7 @@ export class Simulation {
       if(order.type==='gather'){
         if(e.orders.length){this.finishOrder(e);return;}
         if(this.players[e.owner].controller==='ai'||e.owner>0&&this.players[e.owner].controller!=='human'){this.assignWorker(e);return;}
-        const eligible=t=>t.hp>0&&(t.kind==='resource'&&!t.water&&t.type===(e.gatherType||'wood')&&t.amount>0||t.type==='farm'&&e.gatherType==='food'&&t.owner===e.owner&&t.progress>=1);
+        const eligible=t=>t.hp>0&&(t.kind==='resource'&&!t.water&&t.type===(e.gatherType||'wood')&&t.amount>0&&canGatherWildlife(this,e.owner,t)||t.type==='farm'&&e.gatherType==='food'&&t.owner===e.owner&&t.progress>=1);
         const tryAssign=resource=>{
           const range=gatheringPathRange(e,resource),route=this.pathTo(e,resource,range);
           if(e.pathStatus==='blocked'||!route.length||distance(route.at(-1),resource)>gatheringRange(e,resource))return false;
@@ -800,7 +800,9 @@ export class Simulation {
         e.heading=Math.atan2(drop.x-e.x,drop.z-e.z);
         this.players[e.owner].resources[e.carryType||type]+=e.carry;this.emit('gathered',{owner:e.owner,amount:e.carry,resource:e.carryType||type});if(e.owner===0){this.stats.gathered+=e.carry;this.tutorialFlags.gather=true;}e.carry=0;e.carryType=null;order.returning=false;e.path=[];e.repath=0;return;
       }
+      if(!canGatherWildlife(this,e.owner,target)){this.finishOrder(e);return;}
       if(distance(e,target)>gatheringRange(e,target)){this.move(e,target,dt,gatheringApproach(e,target));return;}
+      if(huntWildlife(this,e,target,dt))return;
       e.heading=Math.atan2(target.x-e.x,target.z-e.z);
       const f=this.faction(e.owner),mineBonus=(type==='gold'||type==='stone')?(f.mineGather||1):1;
       const huntBonus=target.wildlife?1.35:1;
@@ -829,7 +831,7 @@ export class Simulation {
     }
   }
   assignWorker(e){const types=['food','wood','gold','stone'],counts={food:0,wood:0,gold:0,stone:0},res=this.players[e.owner]?.resources||{};for(const worker of this.owned(e.owner,'unit','villager'))if(worker.gatherType in counts)counts[worker.gatherType]++;const weight=t=>(t==='wood'?4:t==='food'?4:t==='gold'?1.5:1)/(1+Math.max(0,(res[t]||0)-600)/1200);let type=types.reduce((a,b)=>(counts[a]/weight(a))<(counts[b]/weight(b))?a:b);
-    let resource=this.nearest(e,t=>t.kind==='resource'&&!t.water&&t.type===type&&t.amount>0);if(!resource)resource=this.nearest(e,t=>t.type==='farm'&&t.owner===e.owner&&t.progress>=1);if(resource){e.gatherType=resource.type==='farm'?'food':resource.type;e.order={type:'gather',target:resource.id};e.path=[];}}
+    let resource=this.nearest(e,t=>t.kind==='resource'&&!t.water&&t.type===type&&t.amount>0&&canGatherWildlife(this,e.owner,t));if(!resource)resource=this.nearest(e,t=>t.type==='farm'&&t.owner===e.owner&&t.progress>=1);if(resource){e.gatherType=resource.type==='farm'?'food':resource.type;e.order={type:'gather',target:resource.id};e.path=[];}}
   assignEconomy(owner){for(const e of this.owned(owner,'unit','villager'))if(!e.order)this.assignWorker(e);}
   aiBuild(type,owner=1){const tc=this.owned(owner,'building','towncenter')[0];if(!tc)return false;const worker=this.owned(owner,'unit','villager').find(w=>!['build','repair'].includes(w.order?.type));if(!worker)return false;
     const limit=this.halfWorld-9;
