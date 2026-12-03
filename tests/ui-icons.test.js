@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import {createHash} from 'node:crypto';import {inflateSync} from 'node:zlib';
-import {UNITS,BUILDINGS,TECHS,MODES,FACTIONS,costText} from '../src/data.js';import {HERO_DEFS} from '../src/heroes.js';import {uiIcon,uiVectorIcon,UI_ICONS,ICON_MAP,FACTION_CREST_ICONS,HERO_SKILL_ICONS} from '../src/ui-icons.js';import {NEARBY_ICONS} from '../src/nearby-ui.js';import manifest from '../src/ui-art/icon-manifest.json' with {type:'json'};
+import {UNITS,BUILDINGS,TECHS,MODES,FACTIONS,costText} from '../src/data.js';import {HERO_DEFS} from '../src/heroes.js';import {uiIcon,uiVectorIcon,UI_ICONS,ICON_MAP,FACTION_CREST_ICONS,HERO_SKILL_ICONS,UNIT_LINE_ICON_TILES,unitLineIcon,productionItemIcon} from '../src/ui-icons.js';import {NEARBY_ICONS} from '../src/nearby-ui.js';import manifest from '../src/ui-art/icon-manifest.json' with {type:'json'};
 
 function pngCornerPixel(bytes){
   const colorType=bytes[25],idats=[];
@@ -48,4 +48,36 @@ test('phone and installed-app icon exports match the attributed vector source wi
     assert.ok(app.icons.some(icon=>icon.sizes===`${size}x${size}`&&icon.type==='image/png'&&icon.purpose==='maskable'),`manifest has dedicated ${size}px maskable icon`);
   }
   assert.ok(app.icons.every(icon=>icon.purpose!=='any maskable'),'manifest avoids deprecated combined "any maskable" purpose');
+});
+
+
+test('each unit upgrade has a distinct painted tile and compact silhouette',()=>{
+  const lines=[
+    ['spearman','pikeman','halberdier'],
+    ['swordsman','longswordsman','champion'],
+    ['archer','crossbowman','arbalester'],
+    ['knight','cavalier','paladin'],
+  ];
+  const keys=lines.flat();
+  assert.equal(new Set(keys.map(key=>UNIT_LINE_ICON_TILES[key])).size,12);
+  const silhouettes=fs.readFileSync(new URL('../src/ui-art/unit-line-silhouettes.svg',import.meta.url),'utf8');
+  const shapes=[...silhouettes.matchAll(/<symbol id="unit-icon-([^"]+)"[^>]*>([\s\S]*?)<\/symbol>/g)];
+  assert.deepEqual(new Set(shapes.map(match=>match[1])),new Set(keys));
+  assert.equal(new Set(shapes.map(match=>match[2])).size,12);
+  const atlas=fs.readFileSync(new URL('../src/ui-art/unit-line-atlas.webp',import.meta.url));
+  assert.equal(atlas.subarray(8,12).toString('ascii'),'WEBP');
+  assert.ok(atlas.length<55000);
+  for(const [base,castle,imperial] of lines){
+    const sim={players:[{tech:{}}]};
+    assert.match(unitLineIcon(sim,base),new RegExp(`#unit-icon-${base}`));
+    sim.players[0].tech[castle]=1;
+    assert.match(unitLineIcon(sim,base),new RegExp(`#unit-icon-${castle}`));
+    sim.players[0].tech[imperial]=1;
+    const queued=productionItemIcon(sim,{type:base,kind:'unit'});
+    assert.match(queued,/ui-line-compact/);
+    assert.match(queued,new RegExp(`#unit-icon-${imperial}`));
+    assert.match(UI_ICONS[imperial],/ui-line-icon/);
+    assert.doesNotMatch(UI_ICONS[imperial],/ui-line-compact/);
+  }
+  assert.equal(productionItemIcon({}, {type:'villager',kind:'unit'}),UI_ICONS.villager);
 });

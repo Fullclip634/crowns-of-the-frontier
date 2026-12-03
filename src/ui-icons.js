@@ -1,6 +1,14 @@
+import {unitUpgradeSpec} from './unit-upgrades.js';
 import manifest from './ui-art/icon-manifest.json' with {type:'json'};
 const sprite=new URL('./ui-art/icons.svg',import.meta.url).href;
 const available=new Set(manifest.icons);
+const rankSilhouettes=new URL('./ui-art/unit-line-silhouettes.svg?no-inline',import.meta.url).href;
+const lineTiles=Object.freeze([
+  'spearman','swordsman','archer','knight',
+  'pikeman','longswordsman','crossbowman','cavalier',
+  'halberdier','champion','arbalester','paladin',
+]);
+export const UNIT_LINE_ICON_TILES=Object.freeze(Object.fromEntries(lineTiles.map((type,index)=>[type,index])));
 
 export const ICON_MAP=Object.freeze({
   food:'wheat',wood:'logs',gold:'coins',stone:'mountain',pop:'users-round',population:'users-round',
@@ -117,12 +125,40 @@ export function uiVectorIcon(name,extraClass=''){
   const cls=extraClass?`ui-icon ${extraClass}`:'ui-icon';
   return `<svg class="${cls}" width="20" height="20" viewBox="0 0 ${id==='siege-ram'||id==='trebuchet'?'512 512':'24 24'}" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="${sprite}#icon-${id}"></use></svg>`;
 }
-export function uiIcon(name){
-  const svg=uiVectorIcon(name);
+export function uiIcon(name,variant){
   const painted=PAINTED_ICONS[name];
-  if(!painted)return svg;
+  if(!painted)return uiVectorIcon(name);
   const [idx,tier]=painted;
+  const rank=Object.hasOwn(UNIT_LINE_ICON_TILES,name)?UNIT_LINE_ICON_TILES[name]:undefined;
+  if(rank!==undefined){
+    const x=(rank%4)*100/3,y=Math.floor(rank/4)*50;
+    const mode=variant==='compact'?' ui-line-compact':variant==='adaptive'?' ui-line-adaptive':'';
+    return `<bdi class="ui-icon ui-icon-painted ui-tier-${tier} ui-line-icon${mode}" style="--line-x:${x}%;--line-y:${y}%" aria-hidden="true"><svg class="ui-line-silhouette" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="${rankSilhouettes}#unit-icon-${name}"></use></svg></bdi>`;
+  }
+  const svg=uiVectorIcon(name);
   const x=((idx%ATLAS_COLS)/(ATLAS_COLS-1)*100).toFixed(3),y=(Math.floor(idx/ATLAS_COLS)/(ATLAS_ROWS-1)*100).toFixed(3);
   return `<bdi class="ui-icon ui-icon-painted ui-tier-${tier}" style="--pi-x:${x}%;--pi-y:${y}%" aria-hidden="true">${svg.replace('class="ui-icon"','class="ui-icon-fallback"')}</bdi>`;
 }
 export const UI_ICONS=Object.freeze(Object.fromEntries(Object.keys(ICON_MAP).map(key=>[key,uiIcon(key)])));
+const compactLineIcons=Object.fromEntries(lineTiles.map(key=>[key,uiIcon(key,'compact')]));
+const adaptiveLineIcons=Object.fromEntries(lineTiles.map(key=>[key,uiIcon(key,'adaptive')]));
+
+
+export function unitLineIconKey(sim,type,owner=0){
+  return unitUpgradeSpec(sim,owner,type)?.tech??type;
+}
+
+export function unitLineIcon(sim,type,owner=0,variant='adaptive'){
+  const key=unitLineIconKey(sim,type,owner);
+  const variants=variant==='compact'?compactLineIcons:adaptiveLineIcons;
+  return variants[key]??UI_ICONS[key]??uiIcon('user-round');
+}
+
+export function productionIconKey(sim,item,owner=0){
+  return item.kind==='unit'?unitLineIconKey(sim,item.type,owner):item.kind==='age'?'age':item.type;
+}
+
+export function productionItemIcon(sim,item,owner=0){
+  const key=productionIconKey(sim,item,owner);
+  return compactLineIcons[key]??UI_ICONS[key]??UI_ICONS.age;
+}

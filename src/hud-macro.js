@@ -1,6 +1,7 @@
 import {AGES,BUILDINGS,FACTIONS,TECHS,UNITS,costText} from './data.js';
 import {wallBuildCost,wallDisplayName} from './fortified-walls.js';
-import {UI_ICONS as ICONS,uiIcon} from './ui-icons.js';
+import {unitLineDisplayName} from './unit-upgrades.js';
+import {UI_ICONS as ICONS,uiIcon,unitLineIcon,productionIconKey,productionItemIcon} from './ui-icons.js';
 
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const AGE_ROMAN=Object.freeze(['I','II','III','IV']);
@@ -69,14 +70,15 @@ export function globalProductionItems(sim,owner=0,limit=8){
     const q=b.queue[0];
     const total=Math.max(1,q.total||1);
     const percent=Math.max(0,Math.min(100,Math.round((1-(q.remaining||0)/total)*100)));
-    const label=q.kind==='age'?(AGES[player.age+1]||'Next Age'):((UNITS[q.type]||TECHS[q.type])?.name||q.type);
-    const icon=q.kind==='age'?uiIcon('age'):(ICONS[q.type]||uiIcon('age'));
+    const label=q.kind==='age'?(AGES[player.age+1]||'Next Age'):q.kind==='unit'?unitLineDisplayName(sim,q.type,owner,UNITS[q.type]?.name||q.type):(TECHS[q.type]?.name||q.type);
+    const icon=productionItemIcon(sim,q,owner);
     items.push({
       buildingId:b.id,
       kind:q.kind,
       type:q.type||'age',
       label,
       icon,
+      iconKey:productionIconKey(sim,q,owner),
       remaining:Math.max(0,Math.ceil(q.remaining||0)),
       percent,
       queued:b.queue.length,
@@ -101,7 +103,7 @@ export function updateGlobalQueueStrip(root,items){
     if(prev?.key){root.innerHTML='';liveQueueStrips.set(root,{key:'',rows:[]});}
     return;
   }
-  const key=items.map(i=>`${i.buildingId}:${i.kind}:${i.type}`).join('|');
+  const key=items.map(i=>`${i.buildingId}:${i.kind}:${i.type}:${i.iconKey??''}`).join('|');
   let state=liveQueueStrips.get(root);
   if(!state||state.key!==key||state.rows.length!==items.length||root.firstElementChild!==state.rows[0]?.btn){
     root.innerHTML=globalQueueMarkup(items);
@@ -181,15 +183,15 @@ export function categorizedBuildMarkup(sim,activeCategory='economy',{touch=false
  * Multi-selection portrait card grid (AoE2:DE style) with individual mini HP bars.
  * Clicking a card focuses/selects that single unit; Shift-click removes it from the group.
  */
-export function multiSelectCardsMarkup(ordered,maxVisible=18){
+export function multiSelectCardsMarkup(ordered,maxVisible=18,sim){
   if(!ordered||ordered.length<2)return '';
   const visible=ordered.slice(0,maxVisible);
   const extra=ordered.length-visible.length;
   const cards=visible.map(e=>{
     const ratio=Math.max(0,Math.min(1,(e.hp||0)/Math.max(1,e.maxHp||1)));
     const hpCls=ratio<=.35?'low':ratio<=.65?'mid':'';
-    const name=(UNITS[e.type]||BUILDINGS[e.type])?.name||e.type;
-    return `<button type="button" class="sel-card ${hpCls}" data-focus-entity="${e.id}" title="${esc(name)} (${Math.round(e.hp)}/${Math.round(e.maxHp)} HP) · Click to isolate, Shift-click to remove"><span class="sel-card-icon">${ICONS[e.type]||uiIcon('user-round')}</span><i class="sel-card-hp"><b style="width:${(ratio*100).toFixed(0)}%"></b></i></button>`;
+    const name=UNITS[e.type]?unitLineDisplayName(sim,e.type,e.owner,UNITS[e.type].name):BUILDINGS[e.type]?.name||e.type;
+    return `<button type="button" class="sel-card ${hpCls}" data-focus-entity="${e.id}" title="${esc(name)} (${Math.round(e.hp)}/${Math.round(e.maxHp)} HP) · Click to isolate, Shift-click to remove"><span class="sel-card-icon">${UNITS[e.type]?unitLineIcon(sim,e.type,e.owner,'compact'):ICONS[e.type]||uiIcon('user-round')}</span><i class="sel-card-hp"><b style="width:${(ratio*100).toFixed(0)}%"></b></i></button>`;
   }).join('');
   return `<div class="selection-cards" aria-label="Selected entities">${cards}${extra>0?`<span class="sel-card-more" title="${extra} more selected">+${extra}</span>`:''}</div>`;
 }
