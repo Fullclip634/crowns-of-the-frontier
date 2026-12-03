@@ -1,8 +1,9 @@
 import {AGES,FACTIONS,mapDefinition,MISSIONS,MODES} from './data.js';
 import {SIMULATION_STEP} from './simulation-pacing.js';
-import {REPLAYS_STORE,encodePayload,decodePayload,idbPutRecord,idbGetRecord,idbDeleteRecord,idbGetAllRecords} from './idb-store.js';
+import {REPLAYS_STORE,encodePayload,decodePayload,idbUpdateRecords,idbGetRecord,idbDeleteRecord,idbGetAllRecords,withStorageMutation} from './idb-store.js';
 
 const REPLAY_KEY='crowns-replays';
+const REPLAY_DELETIONS_KEY='crowns-replay-deletions';
 const MAX_REPLAYS=5;
 const MAX_COMMANDS=4000;
 export const REPLAY_VERSION=1;
@@ -186,6 +187,7 @@ function summarizeReplay(record){
     version:record.version,
     endTick:record.endTick,
     duration:record.duration||0,
+    commandCount:record.commands?.length,
     won:record.won??null,
     mode:record.mode,
     modeName:record.modeName,
@@ -197,51 +199,103 @@ function summarizeReplay(record){
   };
 }
 
+function replayStorage(storage){
+  try{return storage??globalThis.localStorage;}catch{return null;}
+}
+
+function pendingReplayDeletions(store){
+  try{
+    const ids=JSON.parse(store?.getItem(REPLAY_DELETIONS_KEY)??'[]');
+    if(Array.isArray(ids))return new Set(ids);
+  }catch{}
+  return new Set();
+}
+
+function writeReplayDeletions(store,ids){
+  try{
+    if(ids.size)store.setItem(REPLAY_DELETIONS_KEY,JSON.stringify([...ids]));
+    else store.removeItem(REPLAY_DELETIONS_KEY);
+    return true;
+  }catch{return false;}
+}
+
 export async function saveReplayAsync(record,{storage,idb}={}){
-  if(!record||!record.options)return false;
-  const recordedAt=record.recordedAt||Date.now();
-  const encoded=await encodePayload(record);
-  const stored=await idbPutRecord(REPLAYS_STORE,{id:record.id,recordedAt,meta:summarizeReplay(record),...encoded},idb);
-  if(stored){
+  if(!record?.id||!record.options)return false;
+  const newest={...record,recordedAt:record.recordedAt||Date.now()};
+  return withStorageMutation(REPLAYS_STORE,async()=>{
+    const store=replayStorage(storage);
+    const deleted=pendingReplayDeletions(store);
     const rows=await idbGetAllRecords(REPLAYS_STORE,idb);
-    if(Array.isArray(rows)&&rows.length>MAX_REPLAYS){
-      rows.sort((a,b)=>(b.recordedAt||0)-(a.recordedAt||0));
-      for(const stale of rows.slice(MAX_REPLAYS)){
-        await idbDeleteRecord(REPLAYS_STORE,stale.id,idb);
+    if(Array.isArray(rows)){
+      const candidates=new Map([[newest.id,{record:newest,recordedAt:newest.recordedAt}]]);
+      for(const local of listReplays(store)){
+        if(local?.id&&local.options&&!deleted.has(local.id)&&!candidates.has(local.id)){
+          candidates.set(local.id,{record:local,recordedAt:local.recordedAt||0});
+        }
+      }
+      for(const row of rows){
+        if(!deleted.has(row.id)&&!candidates.has(row.id))candidates.set(row.id,row);
+      }
+      const retained=[...candidates.entries()].sort((a,b)=>b[1].recordedAt-a[1].recordedAt).slice(0,MAX_REPLAYS);
+      const keep=new Set(retained.map(([id])=>id));
+      const puts=await Promise.all(retained.filter(([,item])=>item.record).map(async([id,item])=>({
+        id,
+        recordedAt:item.recordedAt,
+        meta:summarizeReplay(item.record),
+        ...await encodePayload(item.record),
+      })));
+      const deletes=rows.filter(row=>!keep.has(row.id)).map(row=>row.id);
+      if(await idbUpdateRecords(REPLAYS_STORE,{puts,deletes},idb)){
+        // Remove the legacy payload only after the migration and pruning commit.
+        try{
+          store?.removeItem(REPLAY_KEY);
+          writeReplayDeletions(store,new Set());
+        }catch{}
+        return true;
       }
     }
-    try{(storage??globalThis.localStorage)?.removeItem?.(REPLAY_KEY);}catch{}
-    return true;
-  }
-  return saveReplay(record,storage);
+    if(!saveReplay(newest,store))return false;
+    return !deleted.delete(newest.id)||writeReplayDeletions(store,deleted);
+  });
 }
 
 export async function listReplaysAsync({storage,idb}={}){
+  const store=replayStorage(storage);
   const rows=await idbGetAllRecords(REPLAYS_STORE,idb);
-  const local=listReplays(storage);
-  if(!Array.isArray(rows))return local;
+  const deleted=pendingReplayDeletions(store);
   const byId=new Map();
-  for(const row of rows){
-    if(row?.meta?.id)byId.set(row.meta.id,row.meta);
+  for(const rec of listReplays(store)){
+    if(rec?.id&&!deleted.has(rec.id))byId.set(rec.id,summarizeReplay(rec));
   }
-  for(const rec of local){
-    if(rec?.id&&!byId.has(rec.id))byId.set(rec.id,summarizeReplay(rec));
+  for(const row of rows??[]){
+    if(row?.meta?.id&&!deleted.has(row.id)&&!byId.has(row.id))byId.set(row.id,row.meta);
   }
   return [...byId.values()].sort((a,b)=>(b.recordedAt||0)-(a.recordedAt||0)).slice(0,MAX_REPLAYS);
 }
 
 export async function readReplayAsync(id,{storage,idb}={}){
-  const row=await idbGetRecord(REPLAYS_STORE,id,idb);
-  if(row){
-    const decoded=await decodePayload(row);
-    if(decoded&&decoded.options)return decoded;
-  }
-  return readReplay(id,storage);
+  const store=replayStorage(storage);
+  if(pendingReplayDeletions(store).has(id))return null;
+  const local=readReplay(id,store);
+  if(local?.options)return local;
+  const decoded=await decodePayload(await idbGetRecord(REPLAYS_STORE,id,idb));
+  return decoded?.options?decoded:null;
 }
 
 export async function deleteReplayAsync(id,{storage,idb}={}){
-  await idbDeleteRecord(REPLAYS_STORE,id,idb);
-  return deleteReplay(id,storage);
+  return withStorageMutation(REPLAYS_STORE,async()=>{
+    const store=replayStorage(storage);
+    const deleted=pendingReplayDeletions(store);
+    if(await idbDeleteRecord(REPLAYS_STORE,id,idb)){
+      if(readReplay(id,store)&&!deleteReplay(id,store))return false;
+      if(deleted.delete(id))writeReplayDeletions(store,deleted);
+      return true;
+    }
+    deleted.add(id);
+    if(!writeReplayDeletions(store,deleted))return false;
+    if(readReplay(id,store))deleteReplay(id,store);
+    return true;
+  });
 }
 
 export class ReplayDriver {

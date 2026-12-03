@@ -354,7 +354,7 @@ export function saveManagerMarkup(slots,{canSave=false,networkActive=false,repla
           ${r.recordedAt?`<small>${esc(fmtDate(r.recordedAt))}</small>`:''}
         </div>
         <p>${esc(r.factionName)} · ${esc(r.mapName)}</p>
-        <small>${esc(r.ageName)} · ${formatTime(r.duration||0)} · ${(r.commands?.length||0)} commands</small>
+        <small>${esc(r.ageName)} · ${formatTime(r.duration||0)}${Number.isInteger(r.commandCount??r.commands?.length)?` · ${r.commandCount??r.commands.length} commands`:''}</small>
         ${r.version===REPLAY_VERSION?'':'<small>Legacy recording · playback may differ from the original battle.</small>'}
       </div>
       <div class="save-slot-actions">

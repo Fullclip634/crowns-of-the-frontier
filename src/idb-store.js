@@ -13,10 +13,24 @@ const TX_TIMEOUT_MS = 15000;
 
 let sharedDbPromise = null;
 let sharedUnavailable = false;
+const storageMutations = new Map();
+
+export function withStorageMutation(storeName, work) {
+  const locks = globalThis.navigator?.locks;
+  if (locks) return locks.request(`${IDB_NAME}:${storeName}`, work);
+  const pending = storageMutations.get(storeName) ?? Promise.resolve();
+  const next = pending.catch(() => {}).then(work);
+  storageMutations.set(storeName, next);
+  const clear = () => {
+    if (storageMutations.get(storeName) === next) storageMutations.delete(storeName);
+  };
+  next.then(clear, clear);
+  return next;
+}
 
 function isPermanentIdbError(error) {
   const name = error?.name || '';
-  return name === 'SecurityError' || name === 'InvalidStateError' || name === 'VersionError';
+  return name === 'SecurityError' || name === 'VersionError';
 }
 
 export function resetIdbCacheForTests() {
@@ -70,12 +84,22 @@ async function pipeBytes(bytes, transform) {
 export async function encodePayload(value) {
   if (!canGzip()) return {compressed: false, payload: value};
   try {
-    const jsonBytes = new TextEncoder().encode(JSON.stringify(value));
-    const bytes = await pipeBytes(jsonBytes, new CompressionStream('gzip'));
-    return {compressed: true, payload: bytes};
+    return await compressJson(JSON.stringify(value));
   } catch {
     return {compressed: false, payload: value};
   }
+}
+
+async function compressJson(json) {
+  const payload = await pipeBytes(new TextEncoder().encode(json), new CompressionStream('gzip'));
+  return {compressed: true, payload};
+}
+
+export async function encodeJsonPayload(json) {
+  if (canGzip()) {
+    try { return await compressJson(json); } catch {}
+  }
+  return {compressed: false, payload: JSON.parse(json)};
 }
 
 export async function decodePayload(record) {
@@ -113,7 +137,6 @@ function openDatabase(idb) {
     try {
       req = idb.open(IDB_NAME, IDB_VERSION);
     } catch (error) {
-      error.permanentIdbFailure = true;
       finish(false, error);
       return;
     }
@@ -132,6 +155,10 @@ function openDatabase(idb) {
     };
     req.onsuccess = () => {
       const db = req.result;
+      if (settled) {
+        db.close();
+        return;
+      }
       db.onversionchange = () => {
         try { db.close(); } catch {}
         if (idb === globalThis.indexedDB) sharedDbPromise = null;
@@ -152,7 +179,7 @@ export async function getStorageDb(idb = globalThis.indexedDB) {
   }
   const promise = openDatabase(idb).catch(error => {
     if (isDefault) {
-      if (error?.permanentIdbFailure || isPermanentIdbError(error)) {
+      if (isPermanentIdbError(error)) {
         sharedUnavailable = true;
       }
       sharedDbPromise = null;
@@ -174,19 +201,26 @@ function runTx(db, storeName, mode, work) {
       if (ok) resolve(value);
       else reject(value);
     };
-    const timer = setTimeout(() => finish(false, new Error('IndexedDB transaction timed out')), TX_TIMEOUT_MS);
     let tx;
+    const timer = setTimeout(() => {
+      try { tx?.abort(); } catch {
+        // A transaction that already committed will deliver its completion event.
+        // Keep waiting for that event so a committed write is never treated as a fallback.
+        return;
+      }
+      finish(false, new Error('IndexedDB transaction timed out'));
+    }, TX_TIMEOUT_MS);
     try {
       tx = db.transaction(storeName, mode);
     } catch (error) {
       finish(false, error);
       return;
     }
-    const store = tx.objectStore(storeName);
     let req;
     try {
-      req = work(store);
+      req = work(tx.objectStore(storeName));
     } catch (error) {
+      try { tx.abort(); } catch {}
       finish(false, error);
       return;
     }
@@ -205,6 +239,20 @@ export async function idbPutRecord(storeName, record, idb = globalThis.indexedDB
   if (!db) return false;
   try {
     await runTx(db, storeName, 'readwrite', store => store.put(record));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function idbUpdateRecords(storeName, {puts = [], deletes = []}, idb = globalThis.indexedDB) {
+  const db = await getStorageDb(idb);
+  if (!db) return false;
+  try {
+    await runTx(db, storeName, 'readwrite', store => {
+      for (const id of deletes) store.delete(id);
+      for (const record of puts) store.put(record);
+    });
     return true;
   } catch {
     return false;

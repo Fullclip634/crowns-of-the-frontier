@@ -20,6 +20,7 @@ import {
   MatchReplayRecorder,
   saveReplayAsync,
   listReplaysAsync,
+  saveReplay,
   readReplayAsync,
   deleteReplayAsync,
 } from '../src/replay.js';
@@ -35,7 +36,7 @@ function createMemoryStorage() {
   };
 }
 
-function createMockIndexedDB({failOpen = false, failTx = false} = {}) {
+function createMockIndexedDB({failOpen = false, failTx = false, rejectPutId} = {}) {
   const stores = new Map();
   const db = {
     objectStoreNames: {
@@ -49,25 +50,30 @@ function createMockIndexedDB({failOpen = false, failTx = false} = {}) {
       const tx = {oncomplete: null, onerror: null, onabort: null, error: null};
       const bucket = stores.get(storeName);
       if (!bucket) throw new Error('Missing object store: ' + storeName);
-      const schedule = fn => queueMicrotask(() => {
-        if (failTx) {
-          tx.error = new Error('Simulated IDB transaction error');
-          tx.onerror?.();
-          return;
-        }
-        try {
-          fn();
-          tx.oncomplete?.();
-        } catch (err) {
-          tx.error = err;
-          tx.onerror?.();
-        }
-      });
+      const requests = [];
+      const pending = new Map(bucket);
+      const schedule = fn => {
+        requests.push(fn);
+        if (requests.length !== 1) return;
+        queueMicrotask(() => {
+          try {
+            if (failTx) throw new Error('Simulated IDB transaction error');
+            for (const request of requests) request();
+            bucket.clear();
+            for (const [id, row] of pending) bucket.set(id, row);
+            tx.oncomplete?.();
+          } catch (err) {
+            tx.error = err;
+            tx.onerror?.();
+          }
+        });
+      };
       tx.objectStore = () => ({
         put(record) {
           const req = {onsuccess: null, onerror: null, result: record.id};
           schedule(() => {
-            bucket.set(record.id, record);
+            if(rejectPutId?.()===record.id)throw new Error('Simulated failed write');
+            pending.set(record.id, record);
             req.onsuccess?.();
           });
           return req;
@@ -75,7 +81,7 @@ function createMockIndexedDB({failOpen = false, failTx = false} = {}) {
         get(id) {
           const req = {onsuccess: null, onerror: null, result: undefined};
           schedule(() => {
-            req.result = bucket.get(id);
+            req.result = pending.get(id);
             req.onsuccess?.();
           });
           return req;
@@ -83,7 +89,7 @@ function createMockIndexedDB({failOpen = false, failTx = false} = {}) {
         delete(id) {
           const req = {onsuccess: null, onerror: null, result: undefined};
           schedule(() => {
-            bucket.delete(id);
+            pending.delete(id);
             req.onsuccess?.();
           });
           return req;
@@ -91,7 +97,7 @@ function createMockIndexedDB({failOpen = false, failTx = false} = {}) {
         getAll() {
           const req = {onsuccess: null, onerror: null, result: []};
           schedule(() => {
-            req.result = [...bucket.values()];
+            req.result = [...pending.values()];
             req.onsuccess?.();
           });
           return req;
@@ -230,4 +236,84 @@ test('IndexedDB failures (disabled, SecurityError throw, or tx abort) fall back 
     const replayRead = await readReplayAsync('rep-fb', {storage, idb});
     assert.equal(replayRead?.id, 'rep-fb', `mode=${mode} reads fallback replay cleanly`);
   }
+});
+
+test('the first IndexedDB replay preserves recent legacy replays and only prunes beyond five', async () => {
+  const storage = createMemoryStorage();
+  const idb = createMockIndexedDB();
+  for (let n = 1; n <= 5; n++) {
+    assert.equal(saveReplay({id: `old-${n}`, recordedAt: n, options: {seed: n}, commands: [{tick: n}]}, storage), true);
+  }
+  assert.equal(await saveReplayAsync({id: 'new', recordedAt: 6, options: {seed: 6}, commands: []}, {storage, idb}), true);
+  assert.equal(storage.getItem('crowns-replays'), null);
+  const replays = await listReplaysAsync({storage, idb});
+  assert.deepEqual(replays.map(replay => replay.id), ['new', 'old-5', 'old-4', 'old-3', 'old-2']);
+  assert.equal(replays.find(replay => replay.id === 'old-3').commandCount, 1);
+  assert.deepEqual((await readReplayAsync('old-3', {storage, idb})).commands, [{tick: 3}]);
+  assert.equal(await readReplayAsync('old-1', {storage, idb}), null);
+});
+
+test('a failed replay migration keeps the legacy replay and retries on a later save', async () => {
+  let rejectId = 'old';
+  const idb = createMockIndexedDB({rejectPutId: () => rejectId});
+  const storage = createMemoryStorage();
+  saveReplay({id: 'old', recordedAt: 1, options: {seed: 1}}, storage);
+  const options = {storage, idb};
+  assert.equal(await saveReplayAsync({id: 'fallback', recordedAt: 2, options: {seed: 2}}, options), true);
+  assert.equal(idb._stores.get(REPLAYS_STORE).size, 0);
+  assert.ok(storage.getItem('crowns-replays'));
+  assert.deepEqual((await listReplaysAsync(options)).map(replay => replay.id), ['fallback', 'old']);
+  rejectId = null;
+  await Promise.all([
+    saveReplayAsync({id: 'retry', recordedAt: 3, options: {seed: 3}}, options),
+    saveReplayAsync({id: 'later', recordedAt: 4, options: {seed: 4}}, options),
+  ]);
+  assert.equal(storage.getItem('crowns-replays'), null);
+  assert.deepEqual((await listReplaysAsync(options)).map(replay => replay.id), ['later', 'retry', 'fallback', 'old']);
+});
+
+test('an IndexedDB outage keeps the newer fallback save and a deleted slot stays deleted after recovery', async () => {
+  const storage = createMemoryStorage();
+  const idb = createMockIndexedDB();
+  const options = {storage, idb};
+  const offline = {storage, idb: createMockIndexedDB({failOpen: true})};
+  const sim = {options: {mode: 'skirmish'}};
+  const snapshot = time => ({time, options: sim.options});
+  assert.equal(await writeSaveSlotAsync('slot1', sim, {...options, snapshot: snapshot(10)}), 'saved');
+  assert.equal(await writeSaveSlotAsync('slot1', sim, {...offline, snapshot: snapshot(20)}), 'saved');
+  assert.equal((await listSaveSlotsAsync(options)).find(slot => slot.slotId === 'slot1').time, 20);
+  assert.equal((await readSaveSlotAsync('slot1', options)).time, 20);
+
+  assert.equal(await deleteSaveSlotAsync('slot1', offline), true);
+  assert.equal(await readSaveSlotAsync('slot1', options), null);
+  assert.equal((await listSaveSlotsAsync(options)).find(slot => slot.slotId === 'slot1').exists, false);
+  assert.equal(await writeSaveSlotAsync('slot1', sim, {...options, snapshot: snapshot(30)}), 'saved');
+  assert.equal((await readSaveSlotAsync('slot1', options)).time, 30);
+});
+
+test('replay deletions requested during an IndexedDB outage survive recovery and migration', async () => {
+  const storage = createMemoryStorage();
+  const idb = createMockIndexedDB();
+  const options = {storage, idb};
+  const replay = {id: 'to-delete', recordedAt: 1, options: {seed: 1}};
+  await saveReplayAsync(replay, options);
+  assert.equal(await deleteReplayAsync(replay.id, {...options, idb: null}), true);
+  assert.equal(await readReplayAsync(replay.id, options), null);
+  assert.deepEqual(await listReplaysAsync(options), []);
+  assert.equal(await saveReplayAsync({id: 'new', recordedAt: 2, options: {seed: 2}}, options), true);
+  assert.equal(idb._stores.get(REPLAYS_STORE).has(replay.id), false);
+  assert.deepEqual((await listReplaysAsync(options)).map(record => record.id), ['new']);
+});
+
+test('overlapping writes capture each snapshot before waiting and retain the last save', async () => {
+  const storage = createMemoryStorage();
+  const idb = createMockIndexedDB();
+  const snapshot = {time: 10, options: {mode: 'skirmish'}};
+  const sim = {options: snapshot.options, serialize: () => snapshot};
+  const firstSave = writeSaveSlotAsync('slot1', sim, {storage, idb});
+  snapshot.time = 20;
+  const secondSave = writeSaveSlotAsync('slot1', sim, {storage, idb});
+  snapshot.time = 30;
+  assert.deepEqual(await Promise.all([firstSave, secondSave]), ['saved', 'saved']);
+  assert.equal((await readSaveSlotAsync('slot1', {storage, idb})).time, 20);
 });

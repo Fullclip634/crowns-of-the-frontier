@@ -1042,9 +1042,9 @@ document.addEventListener('click',event=>{const el=event.target.closest('button,
     return;
   }
   if(el.dataset.loadSlot){const slotId=el.dataset.loadSlot;el.disabled=true;readSaveSlotAsync(slotId).then(save=>{el.disabled=false;if(save){try{startGame(save.options,save);}catch{toast('The saved kingdom could not be restored.','warning');}}else toast('This save slot is empty.','warning');}).catch(()=>{el.disabled=false;toast('The saved kingdom could not be restored.','warning');});return;}
-  if(el.dataset.deleteSlot){const slotId=el.dataset.deleteSlot;el.disabled=true;deleteSaveSlotAsync(slotId).then(ok=>{el.disabled=false;if(ok){toast('Save slot deleted.');if(!playing)refreshLanding();showSaveManager();}}).catch(()=>{el.disabled=false;});return;}
+  if(el.dataset.deleteSlot){const slotId=el.dataset.deleteSlot;el.disabled=true;deleteSaveSlotAsync(slotId).then(ok=>{el.disabled=false;if(ok){toast('Save slot deleted.');if(!playing)refreshLanding();showSaveManager();}else toast('Could not delete the save slot.','warning');}).catch(()=>{el.disabled=false;toast('Could not delete the save slot.','warning');});return;}
   if(el.dataset.playReplay){const replayId=el.dataset.playReplay;el.disabled=true;readReplayAsync(replayId).then(rec=>{el.disabled=false;if(rec)startGame({replayRecord:rec});else toast('Replay not found.','warning');}).catch(()=>{el.disabled=false;toast('Replay not found.','warning');});return;}
-  if(el.dataset.deleteReplay){const replayId=el.dataset.deleteReplay;el.disabled=true;deleteReplayAsync(replayId).then(ok=>{el.disabled=false;if(ok){toast('Replay deleted.');showSaveManager();}}).catch(()=>{el.disabled=false;});return;}
+  if(el.dataset.deleteReplay){const replayId=el.dataset.deleteReplay;el.disabled=true;deleteReplayAsync(replayId).then(ok=>{el.disabled=false;if(ok){toast('Replay deleted.');showSaveManager();}else toast('Could not delete the replay.','warning');}).catch(()=>{el.disabled=false;toast('Could not delete the replay.','warning');});return;}
   if(el.dataset.summaryTab){summaryTab=el.dataset.summaryTab;renderEndSummary();return;}
   if(el.dataset.summaryMetric){summaryMetric=el.dataset.summaryMetric;renderEndSummary();return;}
   if(el.dataset.codex)showCodex(el.dataset.codex);
