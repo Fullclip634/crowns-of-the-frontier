@@ -260,29 +260,32 @@ def build_wildlife_sheep(mats):
     root = make_root("wildlife:sheep")
     bm_body = bmesh.new()
 
-    # Plump sculpted woolly fleece body built from smooth organic loft + fluffy fleece lobes
+    # Plump sculpted woolly fleece body built from smooth organic loft + tightly-nested curly fleece tufts
     torso_pts = [
-        (0.0, 0.58, 0.66),
-        (0.0, 0.38, 0.74),
-        (0.0, 0.08, 0.76),
-        (0.0, -0.22, 0.75),
-        (0.0, -0.46, 0.71),
-        (0.0, -0.58, 0.66),
+        (0.0, 0.56, 0.67),
+        (0.0, 0.36, 0.75),
+        (0.0, 0.06, 0.78),
+        (0.0, -0.24, 0.76),
+        (0.0, -0.46, 0.72),
+        (0.0, -0.56, 0.67),
     ]
-    torso_r = [0.22, 0.36, 0.41, 0.40, 0.33, 0.19]
-    add_tube(bm_body, torso_pts, torso_r, segs=14)
+    torso_r = [0.22, 0.36, 0.42, 0.40, 0.33, 0.20]
+    add_tube(bm_body, torso_pts, torso_r, segs=16)
 
-    # Billowing organic wool curls along flanks, back, and rump for authentic medieval flock silhouette
+    # Tightly-integrated curly wool fleece puffs hugging flanks, spine & chest (zero detached spheres!)
     wool_lobes = [
-        (-0.24, 0.24, 0.78, 0.22, 0.26, 0.22),
-        (0.24, 0.24, 0.78, 0.22, 0.26, 0.22),
-        (-0.25, -0.14, 0.76, 0.22, 0.26, 0.22),
-        (0.25, -0.14, 0.76, 0.22, 0.26, 0.22),
-        (0.0, 0.05, 0.94, 0.28, 0.36, 0.18),
-        (0.0, 0.44, 0.84, 0.24, 0.22, 0.20),
-        (0.0, -0.36, 0.86, 0.24, 0.22, 0.20),
+        (-0.18, 0.30, 0.77, 0.21, 0.24, 0.22),
+        (0.18, 0.30, 0.77, 0.21, 0.24, 0.22),
+        (-0.20, 0.04, 0.77, 0.22, 0.25, 0.23),
+        (0.20, 0.04, 0.77, 0.22, 0.25, 0.23),
+        (-0.18, -0.22, 0.76, 0.21, 0.24, 0.21),
+        (0.18, -0.22, 0.76, 0.21, 0.24, 0.21),
+        (0.0, 0.14, 0.94, 0.26, 0.28, 0.18),
+        (0.0, -0.14, 0.93, 0.26, 0.28, 0.18),
+        (0.0, 0.42, 0.84, 0.23, 0.22, 0.20),
+        (0.0, -0.38, 0.84, 0.22, 0.21, 0.20),
         # Fluffy bobbed wool tail
-        (0.0, 0.66, 0.64, 0.13, 0.16, 0.14),
+        (0.0, 0.64, 0.65, 0.12, 0.14, 0.13),
     ]
     for lx, ly, lz, rx, ry, rz in wool_lobes:
         add_sphere(bm_body, (lx, ly, lz), (rx, ry, rz), subdiv=2)
@@ -307,9 +310,9 @@ def build_wildlife_sheep(mats):
             if co.z < 0.10:
                 return (0.11, 0.10, 0.10)  # dark hooves
             return (0.20, 0.18, 0.17)  # charcoal legs
-        wool_sun = (0.95, 0.92, 0.84)
-        wool_mid = (0.84, 0.80, 0.71)
-        wool_shd = (0.64, 0.59, 0.51)
+        wool_sun = (0.96, 0.93, 0.85)
+        wool_mid = (0.85, 0.81, 0.72)
+        wool_shd = (0.65, 0.60, 0.52)
         curl = math.sin(co.x * 26.0 + co.y * 22.0) * math.cos(co.z * 24.0 - co.y * 15.0)
         top_t = clamp((co.z - 0.50) / 0.56) * 0.65 + clamp(fn.z * 0.5 + 0.5) * 0.35
         c = lerp3(wool_shd, wool_mid, clamp(top_t * 1.4))
@@ -390,11 +393,11 @@ def build_wildlife_boar(mats):
         (0.0, -0.54, 1.14),
     ], [0.06, 0.095, 0.115, 0.085], segs=8)
 
-    # Muscular upper shoulder & haunch flares + short tufted tail
+    # Muscular upper shoulder & haunch flares + tufted curling tail
     for sx in (-1.0, 1.0):
         add_sphere(bm_body, (sx * 0.24, -0.26, 0.78), (0.20, 0.28, 0.24), subdiv=2)
         add_sphere(bm_body, (sx * 0.20, 0.42, 0.72), (0.18, 0.24, 0.22), subdiv=2)
-    add_tube(bm_body, [(0.0, 0.68, 0.70), (0.0, 0.82, 0.62), (0.0, 0.88, 0.50)], [0.048, 0.036, 0.045], segs=7)
+    add_tube(bm_body, [(0.0, 0.66, 0.70), (0.0, 0.80, 0.64), (0.0, 0.86, 0.50)], [0.048, 0.036, 0.045], segs=7)
 
     # 4 sturdy dark boar legs & cloven trotters grounded at z = 0
     legs = [
@@ -478,6 +481,22 @@ def build_wildlife_boar(mats):
     return root
 
 
+def _add_gable_roof(bm, cx, cy, z_base, width_x, depth_y, ridge_h):
+    """Crisp upright peaked Gothic cathedral gable roof prism (ridge along X)."""
+    hx, hy = width_x * 0.5, depth_y * 0.5
+    v_fl = bm.verts.new((cx - hx, cy - hy, z_base))
+    v_fr = bm.verts.new((cx + hx, cy - hy, z_base))
+    v_br = bm.verts.new((cx + hx, cy + hy, z_base))
+    v_bl = bm.verts.new((cx - hx, cy + hy, z_base))
+    v_rl = bm.verts.new((cx - hx, cy, z_base + ridge_h))
+    v_rr = bm.verts.new((cx + hx, cy, z_base + ridge_h))
+    bm.faces.new((v_fl, v_fr, v_br, v_bl))
+    bm.faces.new((v_fl, v_fr, v_rr, v_rl))
+    bm.faces.new((v_br, v_bl, v_rl, v_rr))
+    bm.faces.new((v_bl, v_fl, v_rl))
+    bm.faces.new((v_fr, v_br, v_rr))
+
+
 # ---------------------------------------------------------------------------
 # 3. SCULPTED GILDED SACRED RELIC (relic:sacred) — ORNATE MEDIEVAL RELIQUARY
 # ---------------------------------------------------------------------------
@@ -495,32 +514,36 @@ def build_sacred_relic(mats):
         smooth=False,
     ), "stone")
 
-    # Ornate gilded gothic cathedral reliquary chest + corner spires + crowned cross finial
+    # Ornate gilded gothic cathedral reliquary chest + peaked roof + corner spires + crowned cross finial
     bm_gold = bmesh.new()
     # Fluted chalice pedestal
     add_cyl(bm_gold, (0, 0, 0.62), (0, 0, 1.02), 0.34, 0.20, segs=10)
     add_sphere(bm_gold, (0, 0, 0.84), (0.28, 0.28, 0.12), subdiv=2)
     add_cyl(bm_gold, (0, 0, 1.00), (0, 0, 1.14), 0.42, 0.46, segs=8)
-    # Cathedral casket body + peaked gable roof
+    # Cathedral casket body + true peaked Gothic gable roof
     add_box(bm_gold, (0, 0, 1.38), (0.68, 0.46, 0.48))
-    add_box(bm_gold, (0, 0, 1.66), (0.74, 0.52, 0.08))
-    add_cyl(bm_gold, (-0.34, 0, 1.84), (0.34, 0, 1.84), 0.26, 0.26, segs=3)
+    add_box(bm_gold, (0, 0, 1.65), (0.74, 0.52, 0.08))
+    _add_gable_roof(bm_gold, 0.0, 0.0, 1.69, 0.70, 0.48, 0.34)
+    # Ornate Gothic arcade pilasters along front/back casket faces
+    for sx in (-0.20, 0.0, 0.20):
+        for sy in (-0.235, 0.235):
+            add_cyl(bm_gold, (sx, sy, 1.15), (sx, sy, 1.62), 0.028, 0.026, segs=6)
     # 4 gilded Gothic corner turret spires
     for sx in (-0.33, 0.33):
         for sy in (-0.22, 0.22):
-            add_cyl(bm_gold, (sx, sy, 1.14), (sx, sy, 1.72), 0.055, 0.048, segs=6)
-            add_cyl(bm_gold, (sx, sy, 1.72), (sx, sy, 2.02), 0.065, 0.006, segs=6)
+            add_cyl(bm_gold, (sx, sy, 1.14), (sx, sy, 1.74), 0.055, 0.048, segs=6)
+            add_cyl(bm_gold, (sx, sy, 1.74), (sx, sy, 2.06), 0.065, 0.006, segs=6)
     # Soaring crowned cross finial
-    add_cyl(bm_gold, (0, 0, 1.96), (0, 0, 2.66), 0.052, 0.042, segs=8)
-    add_cyl(bm_gold, (-0.26, 0, 2.40), (0.26, 0, 2.40), 0.046, 0.046, segs=8)
-    add_sphere(bm_gold, (0, 0, 2.40), (0.095, 0.095, 0.095), subdiv=2)
+    add_cyl(bm_gold, (0, 0, 2.01), (0, 0, 2.68), 0.052, 0.042, segs=8)
+    add_cyl(bm_gold, (-0.26, 0, 2.42), (0.26, 0, 2.42), 0.046, 0.046, segs=8)
+    add_sphere(bm_gold, (0, 0, 2.42), (0.095, 0.095, 0.095), subdiv=2)
     attach_mesh(root, "RelicCasket", finalize_colored_mesh(
         bm_gold, "relic_casket", mats["gold"],
         lambda co, fn: lerp3((0.76, 0.56, 0.18), (1.00, 0.88, 0.42), clamp((co.z - 0.6) / 2.0 + fn.z * 0.25)),
-        smooth=True,
+        smooth=False,
     ), "gold")
 
-    # Luminous inlaid relic crystal window + floating golden rotating halo ring!
+    # Floating golden rotating halo ring + cardinal light orbs!
     bm_halo = bmesh.new()
     add_torus(bm_halo, (0, 0, 1.62), 0.92, 0.055, maj_segs=24, min_segs=8, rot=(math.pi * 0.5, 0.0, 0.0))
     for i in range(4):
@@ -562,6 +585,17 @@ def _add_kite_prism(bm, cx, cy, cz, w_top, w_bot, h, depth, y_dir=-1.0):
         bm.faces.new((vf[i], vb[i], vb[ni], vf[ni]))
 
 
+def _add_draped_panel(bm, top_quad, bot_quad):
+    """Build a closed contoured drapery slab between a top 4-pt loop and bottom 4-pt loop."""
+    vt = [bm.verts.new(p) for p in top_quad]
+    vb = [bm.verts.new(p) for p in bot_quad]
+    bm.faces.new(vt)
+    bm.faces.new(list(reversed(vb)))
+    for i in range(4):
+        ni = (i + 1) % 4
+        bm.faces.new((vt[i], vb[i], vb[ni], vt[ni]))
+
+
 def _add_paladin_barding(root, col, prefix, mats, created, fwd):
     def make_b(suffix, role, fn, smooth=False):
         bm = bmesh.new()
@@ -570,27 +604,57 @@ def _add_paladin_barding(root, col, prefix, mats, created, fwd):
         if obj is not None:
             created.append(obj)
 
-    # Full Heraldic Caparison Cloth Skirts (clear of galloping horse legs!)
+    # Full Contoured Heraldic Caparison Cloth Skirts (tucked cleanly under saddle, zero gaps, clear of horse legs!)
     def build_caparison(bm):
         for side in (-1.0, 1.0):
-            add_box(bm, (side * 0.43, 0.05, 1.24), (0.068, 1.28, 0.46), rot=(0.0, side * 0.12, 0.0))
-        add_box(bm, (0.0, fwd * 0.69, 1.32), (0.58, 0.10, 0.38), rot=(fwd * 0.34, 0.0, 0.0))
-        add_box(bm, (0.0, -fwd * 0.75, 1.34), (0.62, 0.10, 0.38), rot=(-fwd * 0.24, 0.0, 0.0))
+            # Inner/outer X tucking cleanly into the horse barrel at z=1.54 and flaring out smoothly to z=1.02
+            xi_t, xo_t = side * 0.30, side * 0.39
+            xi_b, xo_b = side * 0.37, side * 0.45
+            y_f, y_b = fwd * 0.62, -fwd * 0.66
+            y_f_b, y_b_b = fwd * 0.68, -fwd * 0.72
+            if side > 0:
+                tq = [(xi_t, y_f, 1.54), (xo_t, y_f, 1.54), (xo_t, y_b, 1.54), (xi_t, y_b, 1.54)]
+                bq = [(xi_b, y_f_b, 1.02), (xo_b, y_f_b, 1.02), (xo_b, y_b_b, 1.02), (xi_b, y_b_b, 1.02)]
+            else:
+                tq = [(xo_t, y_f, 1.54), (xi_t, y_f, 1.54), (xi_t, y_b, 1.54), (xo_t, y_b, 1.54)]
+                bq = [(xo_b, y_f_b, 1.02), (xi_b, y_f_b, 1.02), (xi_b, y_b_b, 1.02), (xo_b, y_b_b, 1.02)]
+            _add_draped_panel(bm, tq, bq)
+        # Front chest drapery & rear crupper drapery wrapping tightly around torso
+        add_box(bm, (0.0, fwd * 0.72, 1.24), (0.64, 0.10, 0.42), rot=(fwd * 0.24, 0.0, 0.0))
+        add_box(bm, (0.0, -fwd * 0.74, 1.26), (0.66, 0.10, 0.42), rot=(-fwd * 0.20, 0.0, 0.0))
     make_b("PaladinCaparison", "team", build_caparison)
 
-    # Gilded Hem Borders + Armored Forehead Chamfron Crest
+    # Gilded Caparison Hem Trim + Heraldic Chest Medallion + Armored Chamfron Crest
     def build_gilt(bm):
         for side in (-1.0, 1.0):
-            add_box(bm, (side * 0.47, 0.05, 1.01), (0.045, 1.28, 0.065), rot=(0.0, side * 0.12, 0.0))
-        add_box(bm, (0.0, fwd * 1.19, 2.02), (0.17, 0.24, 0.20), rot=(fwd * 0.42, 0.0, 0.0))
-        add_cyl(bm, (0.0, fwd * 1.16, 2.12), (0.0, fwd * 1.24, 2.34), 0.045, 0.012, segs=6)
+            add_box(bm, (side * 0.43, -fwd * 0.02, 1.01), (0.075, 1.42, 0.065), rot=(0.0, side * 0.10, 0.0))
+            add_box(bm, (side * 0.41, -fwd * 0.02, 1.49), (0.055, 1.28, 0.05))
+        add_box(bm, (0.0, fwd * 0.76, 1.02), (0.68, 0.08, 0.065))
+        add_box(bm, (0.0, -fwd * 0.78, 1.04), (0.70, 0.08, 0.065))
+        # Gilded chest medallion boss on peytral
+        add_sphere(bm, (0.0, fwd * 0.80, 1.38), (0.14, 0.07, 0.14), subdiv=2)
+        # Gilded chamfron forehead ridge & proud warhorse brow spike!
+        add_box(bm, (0.0, fwd * 1.12, 2.22), (0.11, 0.34, 0.065), rot=(-fwd * 0.42, 0.0, 0.0))
+        add_cyl(bm, (0.0, fwd * 1.08, 2.24), (0.0, fwd * 1.18, 2.48), 0.042, 0.010, segs=6)
     make_b("PaladinHorseGilt", "gold", build_gilt, smooth=True)
 
-    # Polished Steel Horse Peytral Breastplate & Crupper Plate
+    # Sleek Contoured Steel Peytral Chestplate, Crupper Guard, Neck Crinet & Chamfron Faceplate (NO lumpy spheres!)
     def build_steel_barding(bm):
-        add_sphere(bm, (0.0, fwd * 0.67, 1.45), (0.41, 0.27, 0.25), subdiv=2)
-        add_sphere(bm, (0.0, -fwd * 0.68, 1.50), (0.40, 0.24, 0.22), subdiv=2)
-    make_b("PaladinHorseSteel", "steel", build_steel_barding, smooth=True)
+        # Contoured beveled steel peytral breastplate hugging horse chest
+        add_box(bm, (0.0, fwd * 0.72, 1.42), (0.68, 0.16, 0.24), rot=(fwd * 0.28, 0.0, 0.0))
+        for side in (-1.0, 1.0):
+            add_box(bm, (side * 0.36, fwd * 0.62, 1.42), (0.14, 0.24, 0.24), rot=(0.0, 0.0, side * fwd * 0.55))
+        # Sleek rear crupper steel band hugging hindquarters
+        add_box(bm, (0.0, -fwd * 0.74, 1.44), (0.68, 0.14, 0.20), rot=(-fwd * 0.25, 0.0, 0.0))
+        # Overlapping armored steel neck crinet plates along arched horse neck
+        for i in range(4):
+            t = i / 3.0
+            ny = fwd * (0.52 + t * 0.36)
+            nz = 1.62 + t * 0.48
+            add_box(bm, (0.0, ny, nz), (0.28 - t * 0.04, 0.14, 0.12), rot=(-fwd * 0.38, 0.0, 0.0))
+        # Fitted steel chamfron faceplate over horse forehead & bridge of nose
+        add_box(bm, (0.0, fwd * 1.08, 2.16), (0.24, 0.36, 0.11), rot=(-fwd * 0.44, 0.0, 0.0))
+    make_b("PaladinHorseSteel", "steel", build_steel_barding, smooth=False)
 
 
 # ---------------------------------------------------------------------------
@@ -637,58 +701,70 @@ def build_unit_halberdier(mats):
         add_cyl(bm, (0.0, hc.y + back * 0.06, hz + 0.28), (0.0, hc.y + back * 0.34, hz + 0.44), 0.068, 0.022, segs=8)
     make_gear("SalletPlume", "team", j["head"], build_sallet_plume, smooth=True)
 
-    # B. Steel Breastplate Cuirass, Heraldic Tabard & Fluted Pauldrons
-    def build_cuirass(bm):
-        add_sphere(bm, (0.0, fwd * 0.08, 1.66), (0.31, 0.24, 0.30), subdiv=2)
-    make_gear("SteelCuirass", "steel", j["torso"], build_cuirass, smooth=True)
+    # B. Gilded Waist Belt, Sculpted Heraldic Tabard & Sleek Fitted Pauldrons (uses native sculpted steel cuirass!)
+    def build_belt_trim(bm):
+        add_box(bm, (0.0, fwd * 0.20, 1.38), (0.44, 0.075, 0.09))
+        # Gilded Gothic chest chevron edging hugging the native breastplate
+        add_box(bm, (-0.11, fwd * 0.22, 1.76), (0.20, 0.04, 0.045), rot=(0.0, 0.42, 0.0))
+        add_box(bm, (0.11, fwd * 0.22, 1.76), (0.20, 0.04, 0.045), rot=(0.0, -0.42, 0.0))
+    make_gear("HalberdierBelt", "gold", j["torso"], build_belt_trim)
 
     def build_tabard(bm):
-        _add_kite_prism(bm, 0.0, fwd * 0.20, 1.18, 0.34, 0.22, 0.38, 0.036, y_dir=fwd)
+        _add_kite_prism(bm, 0.0, fwd * 0.20, 1.16, 0.34, 0.22, 0.40, 0.036, y_dir=fwd)
     make_gear("HalberdierTabard", "team", j["torso"], build_tabard)
 
     for side, m_arm, tag in ((-1, j["arm_l"], "L"), (1, j["arm_r"], "R")):
         def build_pauldron(bm, s=side):
-            add_sphere(bm, (s * 0.37, 0.0, 1.95), (0.17, 0.18, 0.14), subdiv=2)
+            add_sphere(bm, (s * 0.35, 0.0, 1.93), (0.145, 0.155, 0.115), subdiv=2)
+            add_box(bm, (s * 0.40, 0.0, 1.82), (0.12, 0.18, 0.09), rot=(0.0, s * 0.42, 0.0))
         make_gear(f"PauldronSteel{tag}", "steel", m_arm, build_pauldron, smooth=True)
 
     cape = add_flowing_cape(
         root, col, f"{prefix}_HalberdCape", "team", mats, j["cape"],
-        z_top=1.96, length=0.92, width_top=0.54, width_flare=0.22, fwd_sign=fwd,
+        z_top=1.96, length=0.92, width_top=0.52, width_flare=0.22, fwd_sign=fwd,
     )
     if cape is not None:
         created.append(cape)
 
-    # C. Iconic Tall Imperial Poleaxe Halberd in Right Hand (`fore_r`): Pole + Crescent Axe + Rear Hook + Tall Spike!
-    h_dir = Vector((0.0, fwd * 0.30, 0.954)).normalized()
-    h_hand = Vector((hr.x + 0.04, hr.y, hr.z))
-    h_butt = h_hand - h_dir * 0.96
-    h_collar = h_hand + h_dir * 1.44
-    h_tip = h_hand + h_dir * 2.28
+    # C. Iconic Imperial Poleaxe Halberd seated cleanly THROUGH Right Hand (`fore_r`)
+    h_dir = Vector((-0.03, fwd * 0.34, 0.940)).normalized()
+    h_hand = Vector((hr.x - 0.01, hr.y + fwd * 0.02, hr.z))
+    h_butt = h_hand - h_dir * 0.88
+    h_collar = h_hand + h_dir * 1.18
+    h_tip = h_hand + h_dir * 1.92
 
     def build_pole(bm):
-        add_cyl(bm, h_butt, h_collar, 0.036, 0.038, segs=8)
+        add_cyl(bm, h_butt, h_collar, 0.034, 0.036, segs=8)
     make_gear("HalberdShaft", "darkwood", j["fore_r"], build_pole)
 
     def build_collar_gold(bm):
-        add_cyl(bm, h_collar - h_dir * 0.14, h_collar + h_dir * 0.06, 0.052, 0.052, segs=8)
+        add_cyl(bm, h_collar - h_dir * 0.14, h_collar + h_dir * 0.06, 0.050, 0.050, segs=8)
+        add_sphere(bm, h_butt, (0.048, 0.048, 0.048), subdiv=1)
     make_gear("HalberdCollar", "gold", j["fore_r"], build_collar_gold, smooth=True)
 
     def build_halberd_head(bm):
         # Tall armored thrusting spear spike
-        add_cyl(bm, h_collar, h_tip, 0.068, 0.008, segs=4)
-        # Broad forward crescent axe blade (swept forward along `fwd`)
-        blade_c = h_collar + h_dir * 0.22 + Vector((0.0, fwd * 0.24, 0.0))
-        add_box(bm, blade_c, (0.042, 0.44, 0.56), rot=(-fwd * 0.28, 0.0, 0.0))
+        add_cyl(bm, h_collar, h_tip, 0.062, 0.008, segs=4)
+        # Sculpted curved crescent poleaxe blade sweeping forward along `fwd`
+        ax_base = h_collar + h_dir * 0.16
+        add_box(bm, ax_base + Vector((0.0, fwd * 0.16, 0.02)), (0.036, 0.28, 0.26), rot=(-fwd * 0.25, 0.0, 0.0))
+        add_box(bm, ax_base + Vector((0.0, fwd * 0.29, 0.16)), (0.028, 0.16, 0.22), rot=(-fwd * 0.58, 0.0, 0.0))
+        add_box(bm, ax_base + Vector((0.0, fwd * 0.27, -0.14)), (0.028, 0.16, 0.22), rot=(fwd * 0.42, 0.0, 0.0))
         # Rear armor-piercing fluke beak spike
-        beak_base = h_collar + h_dir * 0.24
-        beak_tip = beak_base + Vector((0.0, back * 0.34, -0.06))
-        add_cyl(bm, beak_base, beak_tip, 0.058, 0.010, segs=4)
+        beak_base = h_collar + h_dir * 0.18
+        beak_tip = beak_base + Vector((0.0, back * 0.34, -0.05))
+        add_cyl(bm, beak_base, beak_tip, 0.054, 0.010, segs=4)
     make_gear("HalberdHead", "steel", j["fore_r"], build_halberd_head)
 
-    # Small heraldic forearm vambrace shield on Left Forearm
-    def build_vambrace(bm):
-        add_cyl(bm, (hl.x - 0.04, hl.y, hl.z - 0.10), (hl.x - 0.04, hl.y, hl.z + 0.16), 0.11, 0.10, segs=8)
-    make_gear("SteelVambrace", "steel", j["fore_l"], build_vambrace, smooth=True)
+    # Crisp tilted Gothic Steel & Gold Buckler Targe on outer Left Forearm (`fore_l`, clear of fist!)
+    bx, by, bz = hl.x - 0.075, hl.y + fwd * 0.08, hl.z + 0.04
+    def build_buckler_steel(bm):
+        add_cyl(bm, (bx - 0.025, by, bz), (bx + 0.025, by, bz), 0.21, 0.21, segs=12)
+    make_gear("BucklerSteel", "steel", j["fore_l"], build_buckler_steel, smooth=True)
+
+    def build_buckler_gold(bm):
+        add_sphere(bm, (bx - 0.035, by, bz), (0.045, 0.085, 0.085), subdiv=2)
+    make_gear("BucklerBoss", "gold", j["fore_l"], build_buckler_gold, smooth=True)
 
     bpy.context.view_layer.update()
     bake_figure_ao(root, created)
@@ -743,15 +819,15 @@ def build_unit_champion(mats):
         ], [0.062, 0.088, 0.065, 0.022], segs=8)
     make_gear("ArmetPlume", "team", j["head"], build_armet_plume, smooth=True)
 
-    # B. Heavy Gilded Fluted Pauldrons + Royal Surcoat + Billowing Battle Cape
+    # B. Sleek Fitted Gilded Fluted Pauldrons + Royal Surcoat + Billowing Battle Cape
     for side, m_arm, tag in ((-1, j["arm_l"], "L"), (1, j["arm_r"], "R")):
         def build_p_steel(bm, s=side):
-            add_sphere(bm, (s * 0.39, 0.0, 1.97), (0.19, 0.20, 0.16), subdiv=2)
-            add_box(bm, (s * 0.44, 0.0, 1.84), (0.16, 0.22, 0.12), rot=(0.0, s * 0.42, 0.0))
+            add_sphere(bm, (s * 0.36, 0.0, 1.94), (0.155, 0.165, 0.125), subdiv=2)
+            add_box(bm, (s * 0.41, 0.0, 1.83), (0.13, 0.19, 0.10), rot=(0.0, s * 0.42, 0.0))
         make_gear(f"PauldronSteel{tag}", "steel", m_arm, build_p_steel, smooth=True)
 
         def build_p_gold(bm, s=side):
-            add_box(bm, (s * 0.39, 0.0, 2.07), (0.13, 0.23, 0.055), rot=(0.0, s * 0.28, 0.0))
+            add_box(bm, (s * 0.36, 0.0, 2.02), (0.11, 0.19, 0.045), rot=(0.0, s * 0.28, 0.0))
         make_gear(f"PauldronGold{tag}", "gold", m_arm, build_p_gold)
 
     def build_surcoat(bm):
@@ -764,14 +840,14 @@ def build_unit_champion(mats):
 
     cape = add_flowing_cape(
         root, col, f"{prefix}_ChampionCape", "team", mats, j["cape"],
-        z_top=1.98, length=1.14, width_top=0.60, width_flare=0.26, fwd_sign=fwd,
+        z_top=1.98, length=1.14, width_top=0.58, width_flare=0.26, fwd_sign=fwd,
     )
     if cape is not None:
         created.append(cape)
 
     # C. Massive Imperial Greatsword in Right Hand (`fore_r`)
     s_dir = Vector((0.0, fwd * 0.72, 0.694)).normalized()
-    s_hand = Vector((hr.x + 0.02, hr.y, hr.z))
+    s_hand = Vector((hr.x, hr.y, hr.z))
     s_pom = s_hand - s_dir * 0.34
     s_guard = s_hand + s_dir * 0.18
     s_tip = s_hand + s_dir * 1.62
@@ -844,14 +920,20 @@ def build_unit_arbalester(mats):
         add_cyl(bm, (0.14, hc.y, hz + 0.12), (0.26, hc.y + back * 0.24, hz + 0.44), 0.048, 0.015, segs=6)
     make_gear("ArbalestPlume", "team", j["head"], build_feather, smooth=True)
 
-    # B. Steel Brigandine Breastplate + Shoulder Plates + Back Bolt Quiver + Cloak
-    def build_brigandine(bm):
-        add_box(bm, (0.0, fwd * 0.12, 1.62), (0.46, 0.24, 0.48))
-        add_box(bm, (0.0, back * 0.12, 1.62), (0.44, 0.20, 0.46))
-    make_gear("SteelBrigandine", "steel", j["torso"], build_brigandine)
+    # B. Contoured Leather Cross-Baldric, Gilded Waist Belt, Quiver & Fitted Steel Pauldrons (NO flat chest box!)
+    def build_baldric(bm):
+        add_cyl(bm, (-0.21, fwd * 0.19, 1.90), (0.22, fwd * 0.20, 1.38), 0.042, 0.042, segs=6)
+        add_cyl(bm, (-0.18, back * 0.19, 1.90), (0.20, back * 0.19, 1.38), 0.042, 0.042, segs=6)
+    make_gear("ArbalestBaldric", "leather", j["torso"], build_baldric)
+
+    def build_brigandine_trim(bm):
+        # Gilded buckle belt & chest badge hugging sculpted archer tunic
+        add_box(bm, (0.0, fwd * 0.20, 1.38), (0.44, 0.065, 0.085))
+        add_sphere(bm, (0.0, fwd * 0.22, 1.72), (0.095, 0.045, 0.095), subdiv=2)
+    make_gear("ArbalestBelt", "gold", j["torso"], build_brigandine_trim, smooth=True)
 
     def build_quiver(bm):
-        add_cyl(bm, (-0.16, back * 0.23, 1.28), (0.12, back * 0.25, 1.84), 0.095, 0.11, segs=8)
+        add_cyl(bm, (-0.16, back * 0.23, 1.28), (0.12, back * 0.25, 1.84), 0.092, 0.105, segs=8)
     make_gear("BoltQuiver", "leather", j["torso"], build_quiver, smooth=True)
 
     def build_bolts(bm):
@@ -861,35 +943,42 @@ def build_unit_arbalester(mats):
 
     for side, m_arm, tag in ((-1, j["arm_l"], "L"), (1, j["arm_r"], "R")):
         def build_pauldron(bm, s=side):
-            add_sphere(bm, (s * 0.37, 0.0, 1.94), (0.16, 0.17, 0.13), subdiv=2)
+            add_sphere(bm, (s * 0.35, 0.0, 1.93), (0.135, 0.145, 0.105), subdiv=2)
         make_gear(f"ArbalestPauldron{tag}", "steel", m_arm, build_pauldron, smooth=True)
 
     cape = add_flowing_cape(
         root, col, f"{prefix}_ArbalestCape", "team", mats, j["cape"],
-        z_top=1.96, length=0.94, width_top=0.54, width_flare=0.20, fwd_sign=fwd,
+        z_top=1.96, length=0.94, width_top=0.52, width_flare=0.20, fwd_sign=fwd,
     )
     if cape is not None:
         created.append(cape)
 
-    # C. Heavy Forged Imperial Steel Arbalest Crossbow in Right Hand (`fore_r`)
-    cx, cy, cz = hr.x - 0.04, hr.y + fwd * 0.30, hr.z + 0.04
+    # C. Authentic Proportioned Medieval Steel Arbalest Crossbow held forward IN Right Hand (`fore_r`)
+    cx, cy, cz = hr.x - 0.02, hr.y + fwd * 0.22, hr.z + 0.06
     def build_stock(bm):
-        add_box(bm, (cx, cy, cz), (0.13, 0.88, 0.13))
+        # Tapered darkwood crossbow tiller stock passing cleanly through right hand
+        add_box(bm, (cx, cy, cz), (0.092, 0.76, 0.096), rot=(-fwd * 0.08, 0.0, 0.0))
     make_gear("ArbalestStock", "darkwood", j["fore_r"], build_stock)
 
     def build_steel_prod(bm):
-        # Wide heavy forged steel crossbow prod + curved wings + front stirrup!
-        add_box(bm, (cx, cy + fwd * 0.36, cz + 0.01), (1.06, 0.09, 0.08))
+        # Gracefully arched forged steel bow prod (~0.70 span, swept back organically!)
         for s in (-1.0, 1.0):
-            add_box(bm, (cx + s * 0.56, cy + fwd * 0.26, cz + 0.01), (0.24, 0.075, 0.07), rot=(0.0, 0.0, -s * fwd * 0.65))
-        # Front steel spanning stirrup loop
-        add_box(bm, (cx, cy + fwd * 0.49, cz - 0.01), (0.20, 0.14, 0.045))
-        # Loaded steel quarrel bolt
-        add_cyl(bm, (cx, cy - fwd * 0.06, cz + 0.09), (cx, cy + fwd * 0.58, cz + 0.09), 0.024, 0.008, segs=6)
+            p0 = (cx, cy + fwd * 0.34, cz + 0.03)
+            p1 = (cx + s * 0.20, cy + fwd * 0.30, cz + 0.03)
+            p2 = (cx + s * 0.35, cy + fwd * 0.20, cz + 0.03)
+            add_cyl(bm, p0, p1, 0.038, 0.032, segs=6)
+            add_cyl(bm, p1, p2, 0.032, 0.020, segs=6)
+            # Taut bowstring drawn back to the rolling nut!
+            add_cyl(bm, p2, (cx, cy - fwd * 0.05, cz + 0.05), 0.011, 0.011, segs=5)
+        # Front forged steel spanning stirrup loop
+        add_box(bm, (cx, cy + fwd * 0.44, cz + 0.02), (0.16, 0.11, 0.036))
+        # Loaded steel quarrel bolt along top groove
+        add_cyl(bm, (cx, cy - fwd * 0.06, cz + 0.075), (cx, cy + fwd * 0.48, cz + 0.095), 0.020, 0.007, segs=6)
     make_gear("ArbalestProd", "steel", j["fore_r"], build_steel_prod)
 
     def build_windlass(bm):
-        add_box(bm, (cx, cy - fwd * 0.28, cz + 0.04), (0.19, 0.12, 0.12))
+        add_box(bm, (cx, cy - fwd * 0.22, cz + 0.02), (0.13, 0.11, 0.10))
+        add_box(bm, (cx, cy + fwd * 0.34, cz + 0.03), (0.12, 0.075, 0.095))
     make_gear("ArbalestWindlass", "gold", j["fore_r"], build_windlass)
 
     bpy.context.view_layer.update()
@@ -950,42 +1039,42 @@ def build_unit_paladin(mats):
         ], [0.065, 0.088, 0.028], segs=8)
     make_gear("PaladinPlume", "team", j["head"], build_plume, smooth=True)
 
-    # B. Layered Steel & Gold Pauldrons + Billowing Paladin Cape
+    # B. Sleek Fitted Steel & Gold Pauldrons + Billowing Paladin Cape
     for side, m_arm, tag in ((-1, j["arm_l"], "L"), (1, j["arm_r"], "R")):
         def build_p_steel(bm, s=side):
-            add_sphere(bm, (s * 0.40, 0.0, 2.74), (0.20, 0.21, 0.17), subdiv=2)
+            add_sphere(bm, (s * 0.37, 0.0, 2.72), (0.16, 0.17, 0.13), subdiv=2)
         make_gear(f"PaladinPauldron{tag}", "steel", m_arm, build_p_steel, smooth=True)
 
         def build_p_gold(bm, s=side):
-            add_box(bm, (s * 0.40, 0.0, 2.84), (0.15, 0.24, 0.06), rot=(0.0, s * 0.30, 0.0))
+            add_box(bm, (s * 0.37, 0.0, 2.81), (0.12, 0.20, 0.048), rot=(0.0, s * 0.30, 0.0))
         make_gear(f"PaladinPauldronGold{tag}", "gold", m_arm, build_p_gold)
 
     cape = add_flowing_cape(
         root, col, f"{prefix}_PaladinCape", "team", mats, j["cape"],
-        z_top=2.76, length=1.18, width_top=0.62, width_flare=0.28, fwd_sign=fwd,
+        z_top=2.76, length=1.18, width_top=0.58, width_flare=0.28, fwd_sign=fwd,
     )
     if cape is not None:
         created.append(cape)
 
     # C. Fluted Imperial Jousting Lance + Vamplate Guard + Heraldic Pennon (`fore_r`)
     l_dir = Vector((0.0, fwd * 0.96, 0.28)).normalized()
-    l_hand = Vector((hr.x + 0.08, hr.y, hr.z + 0.02))
+    l_hand = Vector((hr.x + 0.02, hr.y, hr.z))
     l_butt = l_hand - l_dir * 0.85
     l_vamp = l_hand + l_dir * 0.22
     l_tip = l_hand + l_dir * 2.55
 
     def build_lance_shaft(bm):
-        add_cyl(bm, l_butt, l_tip, 0.056, 0.012, segs=8)
+        add_cyl(bm, l_butt, l_tip, 0.054, 0.012, segs=8)
     make_gear("PaladinLance", "steel", j["fore_r"], build_lance_shaft, smooth=True)
 
     def build_vamplate(bm):
         # Conical gilded tournament vamplate handguard
-        add_cyl(bm, l_vamp - l_dir * 0.06, l_vamp + l_dir * 0.26, 0.165, 0.065, segs=10)
+        add_cyl(bm, l_vamp - l_dir * 0.06, l_vamp + l_dir * 0.26, 0.16, 0.062, segs=10)
     make_gear("PaladinVamplate", "gold", j["fore_r"], build_vamplate, smooth=True)
 
     def build_pennon(bm):
         p = l_hand + l_dir * 1.68
-        add_box(bm, (p.x, p.y, p.z - 0.16), (0.045, 0.56, 0.24))
+        add_box(bm, (p.x, p.y, p.z - 0.16), (0.042, 0.56, 0.24))
     make_gear("PaladinPennon", "team", j["fore_r"], build_pennon)
 
     # D. Gilded Royal Kite Shield on Left Arm (`fore_l`)

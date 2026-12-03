@@ -1,4 +1,5 @@
 import {AGES,DIFFICULTIES,FACTIONS,mapDefinition,MISSIONS,MODES} from './data.js';
+import {VICTORY_RULES} from './custom-battle.js';
 import {CAMPAIGN_NODES} from './campaign-map-data.js';
 import {CAMPAIGN_BOSSES,CAMPAIGN_SIDE_QUESTS} from './campaign-relics.js';
 import {CAMPAIGN_SCRIPTS} from './campaigns.js';
@@ -306,6 +307,11 @@ const MODE_CHRONICLES=Object.freeze({
     enemyIntel:'Fortified Rival Siege War-Camp across Iron Pass with Rams, Trebuchets & Heavy Cavalry',
     tip:'Station villagers near your gates to repair masonry under ram fire, use your Keep and towers to thin infantry, and counter-push with siege engines once their first wave breaks.',
   },
+  endless:{
+    startingBase:'Fortified Castle Age Citadel · Keep, Stone Curtain Walls, Twin Gatehouses, Military Halls & Hero General',
+    enemyIntel:'Escalating Siege Horde · Infantry, Cavalry, Siege Engines & Every-5th-Wave Boss Warlord Heroes',
+    tip:'Repair outer walls between waves, research Castle & Imperial unit-line upgrades (Halberdier, Champion, Arbalester, Paladin), and reinvest wave plunder bounties into towers and armies.',
+  },
 });
 
 /**
@@ -339,7 +345,8 @@ export function missionLoadingMarkup(options={}){
   const startingBase=chronicle?.startingBase||modeChronicle?.startingBase||(mapId==='bastion'?'Pre-Walled Stone Bastion · Towers & Gatehouse Ready':`Frontier Settlement · ${AGES[options.startAge??mission?.age??0]||'Frontier Age'}`);
   const enemyIntel=chronicle?.enemyIntel||modeChronicle?.enemyIntel||(mode==='custom'?`${(options.slots?.length||4)-1} Rival & Allied Kingdoms · Custom Rules`:`Rival Commander (${diffDef.name})`);
   const terrainIntel=chronicle?.terrainIntel||`${mapDef.name} · ${mapDef.desc}`;
-  const primaryGoal=mission?.objective||modeDef.objective||'Eliminate the opposing forces.';
+  const customRule=mode==='custom'&&options.victory?VICTORY_RULES[options.victory]:null;
+  const primaryGoal=mission?.objective||(customRule?`${customRule.name}: ${customRule.desc}`:modeDef.objective)||'Eliminate the opposing forces.';
   const tip=chronicle?.tip||modeChronicle?.tip||'Use natural cliffs, rivers, and dense tree lines as free fortifications to conserve stone and timber.';
 
   const leftVisual=mission
@@ -357,7 +364,7 @@ export function missionLoadingMarkup(options={}){
       </div>`
     : `<div class="chronicle-map-card skirmish-card">
         <div class="chronicle-emblem-stage">
-          <span class="chronicle-crest-seal">${uiIcon(mode==='tides'?'anchor':mode==='custom'?'custom':mode==='siege'?'castle':mode==='deathmatch'?'swords':'crown')}</span>
+          <span class="chronicle-crest-seal">${uiIcon(mode==='tides'?'anchor':mode==='custom'?'custom':mode==='siege'||mode==='endless'?'castle':mode==='deathmatch'?'swords':'crown')}</span>
           <small>${esc(factionDef.motto)}</small>
           <strong>${esc(factionDef.name)}</strong>
           <p>${esc(factionDef.bonus)}</p>
