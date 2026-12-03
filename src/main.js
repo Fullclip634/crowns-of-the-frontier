@@ -56,14 +56,11 @@ import {createCombatListener} from './combat-audio.js';
 import {EdgeScroll} from './edge-scroll.js';
 import {campaignObjective,CAMPAIGN_SCRIPTS} from './campaigns.js';
 import {mergeCampaignVictory,nextCampaignMissionId,nextChapterAfter} from './campaign-map-data.js';
-import {campaignMapMarkup,commanderBannerMarkup} from './campaign-map-ui.js';
-import {missionLoadingMarkup} from './mission-loading.js';
 import {createStartupSplash} from './startup-loading.js';
 import {MatchTimeline,matchSummaryMarkup} from './match-timeline.js';
 import {landingMarkup,skirmishHubMarkup,settingsModalMarkup,saveManagerMarkup} from './menus-ui.js';
 import {AI_PERSONALITIES} from './ai-personalities.js';
 import {MatchReplayRecorder,ReplayDriver,replaySimulationOptions,listReplays,saveReplay,readReplay,deleteReplay} from './replay.js';
-import {technologyTreeMarkup} from './technology-tree.js';
 import {readBindings,bindingErrors,controlForKey,heldControl,keyLabel} from './controls.js';
 import {appendKeyboardSettings,settingsBindings,activeControlsMarkup} from './keyboard-settings.js';
 import {insideMap,minimapPoint} from './map-geometry.js';
@@ -73,7 +70,6 @@ import {FRAME_RATES,normalizeFrameRate,targetFrameRate,FramePacer} from './frame
 import {SimulationPacer,SIMULATION_STEP} from './simulation-pacing.js';
 import {installGameUpdates} from './game-updates.js';
 import {updateResourceBar} from './resource-bar.js';
-import {allianceMarkup,refreshAllianceModal} from './alliance-ui.js';
 import {registerOfflineGame} from './offline-registration.js';
 import {graphicsSelection,applyGraphicsChoice,rendererStatus} from './graphics-settings.js';
 import {graphicsFailureMessage,graphicsRecoveryMarkup} from './graphics-recovery-ui.js';
@@ -432,8 +428,18 @@ function resourceAmountText(site){
 }
 function workers(){return selected().filter(e=>e.owner===0&&e.type==='villager').map(e=>e.id);}
 function updateCameraLabel(){const label=$('#camera-view-label');if(label)label.textContent=(CAMERA_PRESETS[settings.cameraPreset]||CAMERA_PRESETS.balanced).label;}
-function closeModal(){if(view?.graphicsFatal&&modal==='graphics-recovery')return;if(modal==='pause'||modal==='campaign'||modal==='settings-game'||modal==='help-game'||modal==='codex-game'||modal==='tree-game'||modal==='journal-game'||modal==='alliance'||modal==='saves-game')paused=false;const closing=modal;modal=null;$('#modal-root').innerHTML='';nearby?.modalClosed(closing);const opener=modalOpener;modalOpener=null;if(opener?.isConnected&&opener.getClientRects().length)opener.focus({preventScroll:true});}
-function showModal(content,kind='info',wide=false,focusSelector='button'){chat.close(false);const wasOpen=Boolean(modal),sameKind=modal===kind;if(!wasOpen)modalOpener=document.activeElement;edgeScroll.reset();modal=kind;const root=$('#modal-root'),existingBackdrop=sameKind?root.querySelector(':scope > .modal-backdrop:not(.atlas-backdrop)'):null;const panelHtml=`<section class="modal ${wide?'wide':''}${sameKind?'':' mc-enter'}" role="dialog" aria-modal="true"><button class="modal-close" data-action="close" aria-label="Close dialog">${uiIcon("x")}</button>${content}</section>`;if(existingBackdrop){existingBackdrop.classList.remove('mc-enter');existingBackdrop.innerHTML=panelHtml;}else{root.innerHTML=`<div class="modal-backdrop${wasOpen?'':' mc-enter'}">${panelHtml}</div>`;}const dialog=$('#modal-root .modal'),heading=dialog.querySelector('h2');if(heading){heading.id='dialog-heading';dialog.setAttribute('aria-labelledby',heading.id);}if(kind==='end')dialog.classList.add('result-dialog');if(kind==='settings'||kind==='settings-game')appendKeyboardSettings($('#modal-root'),settings.bindings);if(kind==='help'||kind==='help-game')$('#modal-root .help-grid').after(Object.assign(document.createElement('section'),{className:'current-controls',innerHTML:'<h3>Your active keyboard controls</h3>'+activeControlsMarkup(settings.bindings)}));(dialog.querySelector(focusSelector)||dialog.querySelector('button'))?.focus({preventScroll:true});}
+let modalLoadSeq=0;
+let campaignMapUIMod=null,campaignMapUIPromise=null;
+let missionLoadingMod=null,missionLoadingPromise=null;
+let techTreeMod=null,techTreePromise=null;
+let allianceUIMod=null,allianceUIPromise=null;
+function loadCampaignMapUI(){if(campaignMapUIMod)return Promise.resolve(campaignMapUIMod);return (campaignMapUIPromise??=import('./campaign-map-ui.js').then(m=>{campaignMapUIMod=m;return m;}).catch(err=>{campaignMapUIPromise=null;throw err;}));}
+function loadMissionLoading(){if(missionLoadingMod)return Promise.resolve(missionLoadingMod);return (missionLoadingPromise??=import('./mission-loading.js').then(m=>{missionLoadingMod=m;return m;}).catch(err=>{missionLoadingPromise=null;throw err;}));}
+function loadTechTree(){if(techTreeMod)return Promise.resolve(techTreeMod);return (techTreePromise??=import('./technology-tree.js').then(m=>{techTreeMod=m;return m;}).catch(err=>{techTreePromise=null;throw err;}));}
+function loadAllianceUI(){if(allianceUIMod)return Promise.resolve(allianceUIMod);return (allianceUIPromise??=import('./alliance-ui.js').then(m=>{allianceUIMod=m;return m;}).catch(err=>{allianceUIPromise=null;throw err;}));}
+function refreshAllianceIfOpen(root,s,recipient){allianceUIMod?.refreshAllianceModal?.(root,s,recipient);}
+function closeModal(){if(view?.graphicsFatal&&modal==='graphics-recovery')return;modalLoadSeq++;if(modal==='pause'||modal==='campaign'||modal==='settings-game'||modal==='help-game'||modal==='codex-game'||modal==='tree-game'||modal==='journal-game'||modal==='alliance'||modal==='saves-game')paused=false;const closing=modal;modal=null;$('#modal-root').innerHTML='';nearby?.modalClosed(closing);const opener=modalOpener;modalOpener=null;if(opener?.isConnected&&opener.getClientRects().length)opener.focus({preventScroll:true});}
+function showModal(content,kind='info',wide=false,focusSelector='button'){modalLoadSeq++;chat.close(false);const wasOpen=Boolean(modal),sameKind=modal===kind;if(!wasOpen)modalOpener=document.activeElement;edgeScroll.reset();modal=kind;const root=$('#modal-root'),existingBackdrop=sameKind?root.querySelector(':scope > .modal-backdrop:not(.atlas-backdrop)'):null;const panelHtml=`<section class="modal ${wide?'wide':''}${sameKind?'':' mc-enter'}" role="dialog" aria-modal="true"><button class="modal-close" data-action="close" aria-label="Close dialog">${uiIcon("x")}</button>${content}</section>`;if(existingBackdrop){existingBackdrop.classList.remove('mc-enter');existingBackdrop.innerHTML=panelHtml;}else{root.innerHTML=`<div class="modal-backdrop${wasOpen?'':' mc-enter'}">${panelHtml}</div>`;}const dialog=$('#modal-root .modal'),heading=dialog.querySelector('h2');if(heading){heading.id='dialog-heading';dialog.setAttribute('aria-labelledby',heading.id);}if(kind==='end')dialog.classList.add('result-dialog');if(kind==='settings'||kind==='settings-game')appendKeyboardSettings($('#modal-root'),settings.bindings);if(kind==='help'||kind==='help-game')$('#modal-root .help-grid').after(Object.assign(document.createElement('section'),{className:'current-controls',innerHTML:'<h3>Your active keyboard controls</h3>'+activeControlsMarkup(settings.bindings)}));(dialog.querySelector(focusSelector)||dialog.querySelector('button'))?.focus({preventScroll:true});}
 function showSkirmishHub(focusSelector){if(!hubDraft)hubDraft={mode:'skirmish',faction:setupOptions.faction,difficulty:setupOptions.difficulty,map:setupOptions.map,mapSize:setupOptions.mapSize||'large',seed:setupOptions.seed};showModal(skirmishHubMarkup(hubDraft),'setup',true,focusSelector);$('#modal-root .modal').classList.add('skirmish-hub-dialog');updateSetupDescriptions();}
 function showSetup(mode='skirmish'){if(mode==='custom')return showCustomBattle();if(MISSIONS.some(m=>m.id===mode))return showCampaign(mode);hubDraft={mode,faction:setupOptions.faction,difficulty:setupOptions.difficulty,map:setupOptions.map,mapSize:setupOptions.mapSize||'large',seed:setupOptions.seed};showSkirmishHub();}
 function updateSetupDescriptions(){if($('#faction-description')&&$('#faction'))$('#faction-description').textContent=FACTIONS[$('#faction').value].desc;if($('#difficulty-description')&&$('#difficulty'))$('#difficulty-description').textContent=DIFFICULTIES[$('#difficulty').value].desc;if($('#ai-personality-description')&&$('#ai-personality'))$('#ai-personality-description').textContent=(AI_PERSONALITIES[$('#ai-personality').value]||AI_PERSONALITIES.balanced).desc;}
@@ -485,7 +491,8 @@ function openChronicleOverlay(options){
   chronicleFrameReady=false;
   chronicleVisualReady=false;
   paused=true;
-  root.innerHTML=missionLoadingMarkup(options);
+  if(!missionLoadingMod){loadMissionLoading().then(()=>{if(chronicleActive)openChronicleOverlay(options);}).catch(()=>{});return;}
+  root.innerHTML=missionLoadingMod.missionLoadingMarkup(options);
   setChronicleProgress(35,'Carving terrain passes & stone cliffs…');
   chronicleTimer=setTimeout(()=>{
     if(!chronicleActive)return;
@@ -501,8 +508,8 @@ function setChronicleReady(ready){
   chronicleFrameReady=Boolean(ready);
   syncChronicleReady();
 }
-function showCommanderDialogue(speaker,title,text,duration=9500){const box=$('#commander-dialogue');if(!box||!text)return;clearTimeout(dialogueTimer);warComms?.hideBanner?.();box.innerHTML=commanderBannerMarkup({speaker,title,text});box.classList.remove('hidden');dialogueTimer=setTimeout(clearCommanderDialogue,duration);}
-function showCampaign(focusId=null){chat.close(false);const wasOpen=Boolean(modal),sameKind=modal==='campaign';if(!wasOpen)modalOpener=document.activeElement;if(playing)paused=true;edgeScroll.reset();if(focusId)atlasSelectedId=focusId;else if(!atlasSelectedId)atlasSelectedId=nextCampaignMissionId(progress,atlasFreeSelect);modal='campaign';const root=$('#modal-root'),existingBackdrop=sameKind?root.querySelector(':scope > .modal-backdrop.atlas-backdrop'):null;const markup=campaignMapMarkup({progress,selectedId:atlasSelectedId,actFilter:atlasActFilter,freeSelect:atlasFreeSelect,setupOptions});if(existingBackdrop){existingBackdrop.classList.remove('mc-enter');existingBackdrop.innerHTML=markup;}else{root.innerHTML=`<div class="modal-backdrop atlas-backdrop${wasOpen?'':' mc-enter'}">${markup}</div>`;root.querySelector('.atlas-shell')?.classList.add('mc-enter');}$('#modal-root [data-atlas-launch],#modal-root .atlas-close')?.focus({preventScroll:true});}
+function showCommanderDialogue(speaker,title,text,duration=9500){const box=$('#commander-dialogue');if(!box||!text)return;if(!campaignMapUIMod){loadCampaignMapUI().then(()=>showCommanderDialogue(speaker,title,text,duration)).catch(()=>{});return;}clearTimeout(dialogueTimer);warComms?.hideBanner?.();box.innerHTML=campaignMapUIMod.commanderBannerMarkup({speaker,title,text});box.classList.remove('hidden');dialogueTimer=setTimeout(clearCommanderDialogue,duration);}
+function showCampaign(focusId=null){if(!campaignMapUIMod){const seq=++modalLoadSeq;loadCampaignMapUI().then(()=>{if(modalLoadSeq===seq)showCampaign(focusId);}).catch(()=>toast('Campaign atlas could not load. Try again.','warning'));return;}modalLoadSeq++;chat.close(false);const wasOpen=Boolean(modal),sameKind=modal==='campaign';if(!wasOpen)modalOpener=document.activeElement;if(playing)paused=true;edgeScroll.reset();if(focusId)atlasSelectedId=focusId;else if(!atlasSelectedId)atlasSelectedId=nextCampaignMissionId(progress,atlasFreeSelect);modal='campaign';const root=$('#modal-root'),existingBackdrop=sameKind?root.querySelector(':scope > .modal-backdrop.atlas-backdrop'):null;const markup=campaignMapUIMod.campaignMapMarkup({progress,selectedId:atlasSelectedId,actFilter:atlasActFilter,freeSelect:atlasFreeSelect,setupOptions});if(existingBackdrop){existingBackdrop.classList.remove('mc-enter');existingBackdrop.innerHTML=markup;}else{root.innerHTML=`<div class="modal-backdrop atlas-backdrop${wasOpen?'':' mc-enter'}">${markup}</div>`;root.querySelector('.atlas-shell')?.classList.add('mc-enter');}$('#modal-root [data-atlas-launch],#modal-root .atlas-close')?.focus({preventScroll:true});}
 function rememberAtlasOptions(){
   for(const key of ['faction','difficulty','relic']){
     const input=$('#atlas-'+key);
@@ -524,8 +531,11 @@ function startGame(options,save=null){
     pendingLocalLaunch=null;
   };
   const assets=ensureMatchArtwork({...matchArtworkLoaders,options:game.options,sim:game});
-  if(!assets)return launch();
-  return assets.then(launch).catch(error=>{
+  const needsChronicle=Boolean(options?.showBriefing&&!save&&!replayRec&&!net.active&&!game.options.multiplayer)&&!missionLoadingMod;
+  const needsCampaignUI=Boolean(game.mission||CAMPAIGN_SCRIPTS[game.options.mode])&&!campaignMapUIMod;
+  const preloaders=[assets,needsChronicle?loadMissionLoading():null,needsCampaignUI?loadCampaignMapUI():null].filter(Boolean);
+  if(!preloaders.length)return launch();
+  return Promise.all(preloaders).then(launch).catch(error=>{
     if(pendingLocalLaunch!==request)return;
     pendingLocalLaunch=null;
     console.error(error);
@@ -555,7 +565,7 @@ function activateGame(options,save,replayRec,game){clearChronicleOverlay();const
         }
         if(info.commandReply||info.fastForward){
           renderHUD(false);renderSelection();
-          if(modal==='alliance')refreshAllianceModal($('#modal-root'),sim,allianceRecipient);
+          if(modal==='alliance')refreshAllianceIfOpen($('#modal-root'),sim,allianceRecipient);
         }
         if(info.ended&&modal!=='end')showEnd(sim.ended);
       },
@@ -574,7 +584,7 @@ function onEvent(e){if(['notice','research','sound'].includes(e.type)&&e.owner!=
   if(e.type==='notice'){toast(e.message,e.tone);if(e.tone==='warning')audio.playNoticeWarn?.();}
   if(e.type==='kingdom-defeated')toast(`${e.name} has been eliminated.${e.owner===0&&!isAISpectator()?' You can watch your allies continue.':''}`);
   if(e.type==='remnants-revealed')toast(`${e.name}: the last buildings are marked on the radar.`);
-  if(e.type==='donation'&&(e.from===0||e.to===0)){toast(e.from===0?`Sent ${e.amount} ${e.resource} to ${sim.players[e.to].name}.`:`${sim.players[e.from].name} sent you ${e.amount} ${e.resource}.`);audio.play('tribute');renderHUD();refreshAllianceModal(modal==='alliance'?$('#modal-root'):null,sim,allianceRecipient);}
+  if(e.type==='donation'&&(e.from===0||e.to===0)){toast(e.from===0?`Sent ${e.amount} ${e.resource} to ${sim.players[e.to].name}.`:`${sim.players[e.from].name} sent you ${e.amount} ${e.resource}.`);audio.play('tribute');renderHUD();refreshAllianceIfOpen(modal==='alliance'?$('#modal-root'):null,sim,allianceRecipient);}
   if(e.type==='complete'){if(e.entity){tacticalAlerts.record(e.entity.x,e.entity.z,'info',`${wallDisplayName(sim,e.entity)} completed`);view?.celebrateBuild?.(e.entity);}toast(`${wallDisplayName(sim,e.entity)} completed.`);audio.play('complete');renderSelection();}
   if(e.type==='trained'&&e.entity.owner===0){audio.play('complete');}
   if(e.type==='research'){if(e.tech==='age')view?.celebrateAgeUp?.(sim.owned(0,'building','towncenter')[0]);toast(e.tech==='age'?(e.age===2?`${AGES[e.age]} reached. Palisades upgraded to stone walls; new troops and buildings unlocked.`:`${AGES[e.age]} reached. New troops and buildings unlocked.`):`${TECHS[e.tech].name} completed.`);audio.play(e.tech==='age'?'age-up':'complete');renderSelection();}
@@ -654,7 +664,7 @@ function showHelp(){
   showModal(`<h2>Controls & strategy</h2><div class="help-grid">${touchDevice?phone+desktop:desktop+phone}</div><div class="strategy-tip"><b>A good first five minutes</b><p>Keep training villagers. Build houses before reaching the population cap. Place gathering camps near resources. Mix spearmen with archers, advance your age, and bring siege weapons against fortifications. Add healers to preserve expensive troops.</p></div><button class="secondary" data-action="codex">Open the complete field guide</button><button class="text-button" data-action="credits">About & icon credits</button>`,playing?'help-game':'help',true);
 }
 let treeFaction=null;
-function showTechnologyTree(faction=null){const top=modal==='tree'||modal==='tree-game'?$('#modal-root .modal').scrollTop:0;treeFaction=faction||(playing?sim.players[0].faction:setupOptions.faction);if(playing)paused=true;showModal(technologyTreeMarkup(playing?sim:null,treeFaction),playing?'tree-game':'tree',true);$('#modal-root .modal').classList.add('technology-modal');$('#modal-root .modal').scrollTop=top;}
+function showTechnologyTree(faction=null){if(!techTreeMod){const seq=++modalLoadSeq;loadTechTree().then(()=>{if(modalLoadSeq===seq)showTechnologyTree(faction);}).catch(()=>toast('Technology tree could not load. Try again.','warning'));return;}const top=modal==='tree'||modal==='tree-game'?$('#modal-root .modal').scrollTop:0;treeFaction=faction||(playing?sim.players[0].faction:setupOptions.faction);if(playing)paused=true;showModal(techTreeMod.technologyTreeMarkup(playing?sim:null,treeFaction),playing?'tree-game':'tree',true);$('#modal-root .modal').classList.add('technology-modal');$('#modal-root .modal').scrollTop=top;}
 function showCodex(tab='units'){if(playing)paused=true;const lists={units:UNITS,buildings:BUILDINGS,technologies:TECHS};showModal(`<h2>Field guide</h2><button class="secondary" data-action="tech-tree">Explore the technology tree</button><nav class="codex-tabs">${Object.keys(lists).map(t=>`<button class="${t===tab?'active':''}" data-codex="${t}">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</nav><div class="codex-list">${Object.entries(lists[tab]).map(([id,d])=>`<article class="codex-item"><span class="codex-icon">${ICONS[id]||uiIcon('circle-help')}</span><div><h3>${d.name} <small>${AGES[d.age]}</small></h3><p>${d.desc}</p><span class="cost">${costText(d.cost)} ${d.hp?` · ${d.hp} base HP`:''} ${d.time?` · ${d.time}s`:''}</span></div></article>`).join('')}</div><div class="strategy-tip"><b>Unit counters</b><p>Spearmen → cavalry · cavalry → archers · archers → spearmen · armored infantry → light troops · siege → buildings. Troops gain strength with each age. Research stacks with civilization bonuses.</p></div>`,playing?'codex-game':'codex',true);}
 function renderBuildPanel(){const panel=$('#build-panel');if(!panel||!sim)return;panel.classList.remove('hidden');panel.innerHTML=categorizedBuildMarkup(sim,buildCategory,{touch:touchDevice});updateAffordability();}
 function toggleBuild(){if(buildType){cancelBuild();return;}const panel=$('#build-panel');if(panel&&!panel.classList.contains('hidden')){cancelBuild();return;}const ws=workers();if(!ws.length){const free=sim.owned(0,'unit','villager').filter(e=>!e.order&&!e.embarked);setSelection((free.length?free:sim.owned(0,'unit','villager').filter(e=>!e.embarked)).slice(0,2).map(e=>e.id));}if(!workers().length)return toast('Train a villager before constructing buildings.','warning');if(isCompactHUD(document))$('#objectives')?.classList.remove('objectives-expanded');renderBuildPanel();}
@@ -932,18 +942,19 @@ function showAlliance(){
   const allies=sim.players.map((player,i)=>i).filter(i=>i!==0&&sim.allied(0,i)&&!sim.players[i].defeated&&!sim.players[i].dormant);
   if(!allies.length)return toast('No active ally can receive supplies.','warning');
   if(!allies.includes(allianceRecipient))allianceRecipient=allies[0];
-  paused=true;showModal(allianceMarkup(sim,allianceRecipient),'alliance',true);$('#modal-root .modal').classList.add('alliance-dialog');
-  refreshAllianceModal($('#modal-root'),sim,allianceRecipient);
+  if(!allianceUIMod){const seq=++modalLoadSeq;loadAllianceUI().then(()=>{if(modalLoadSeq===seq)showAlliance();}).catch(()=>toast('Alliance controls could not load. Try again.','warning'));return;}
+  paused=true;showModal(allianceUIMod.allianceMarkup(sim,allianceRecipient),'alliance',true);$('#modal-root .modal').classList.add('alliance-dialog');
+  allianceUIMod.refreshAllianceModal($('#modal-root'),sim,allianceRecipient);
 }
 function sendAllianceGift(){
   const root=$('#modal-root'),type=root.querySelector('#donation-resource')?.value,amount=Number(root.querySelector('#donation-amount')?.value),feedback=root.querySelector('#alliance-feedback');
   if(!feedback)return;
-  refreshAllianceModal(root,sim,allianceRecipient);
+  refreshAllianceIfOpen(root,sim,allianceRecipient);
   if(root.querySelector('[data-action=send-donation]').disabled){feedback.textContent='Choose an active ally and an amount you can afford.';return;}
   if(net.active&&net.socket?.readyState!==WebSocket.OPEN){feedback.textContent='Connection interrupted. Wait for the room to reconnect.';return;}
   const accepted=sim.donateResources(0,allianceRecipient,type,amount);
   feedback.textContent=accepted?net.active?'Gift sent. Waiting for the shared battlefield to update.':`Sent ${amount} ${type}.`:'The gift could not be sent.';
-  refreshAllianceModal(root,sim,allianceRecipient);renderHUD();
+  refreshAllianceIfOpen(root,sim,allianceRecipient);renderHUD();
 }
 let hudTouch=null,recentHudTouch=null;
 function selectNearbyTroops(x,y){
@@ -977,7 +988,7 @@ document.addEventListener('click',event=>{const el=event.target.closest('button,
   if(activeReplay&&['commsAlly','commsTaunt','heroAutocast','heroSkill'].some(key=>el.dataset[key]!==undefined))return;
   if((isAISpectator()||activeReplay)&&['demolish','convertGate','formation','stance','treeUnit','treeTech','build','townBell','returnWork','train','research','cancelQueue','trade'].some(key=>el.dataset[key]!==undefined))return;
   if(el.dataset.battlePreset)showCustomBattle(el.dataset.battlePreset);
-  if(el.dataset.donationTarget){allianceRecipient=Number(el.dataset.donationTarget);const feedback=$('#alliance-feedback');if(feedback)feedback.textContent='';refreshAllianceModal($('#modal-root'),sim,allianceRecipient);}
+  if(el.dataset.donationTarget){allianceRecipient=Number(el.dataset.donationTarget);const feedback=$('#alliance-feedback');if(feedback)feedback.textContent='';refreshAllianceIfOpen($('#modal-root'),sim,allianceRecipient);}
   if(el.dataset.focusKingdom){const player=sim.players[Number(el.dataset.focusKingdom)];if(player?.start)view.focus(player.start.x,player.start.z);}
   if(el.dataset.commsAlly&&playing&&sim&&!sim.ended){const res=issueAllyOrder(el.dataset.commsAlly);if(!res.ok&&res.message)toast(res.message,'warning');else if(res.message)toast(res.message);renderHUD();return;}
   if(el.dataset.commsTaunt&&playing&&sim&&!sim.ended){if(!simWorker.active)replayRecorder.note('enemyTaunt',el.dataset.commsTaunt);const res=warComms.sendEnemyTaunt(sim,el.dataset.commsTaunt);if(res.ok&&simWorker.active)simWorker.customAction('enemyTaunt',[el.dataset.commsTaunt,sim.provokedWarlord?.owner??null]);if(!res.ok&&res.message)toast(res.message,'warning');return;}
@@ -1052,14 +1063,14 @@ document.addEventListener('click',event=>{const el=event.target.closest('button,
 });
 $('#control-groups-bar')?.addEventListener('dblclick',event=>{const el=event.target.closest('[data-group]');if(!el)return;const ids=groups[el.dataset.group];if(!ids?.length)return;setSelection(ids);const lead=sim.get(ids[0]);if(lead)view.focus(lead.x,lead.z);});
 $('#control-groups-bar')?.addEventListener('contextmenu',event=>{const el=event.target.closest('[data-group]');if(!el)return;event.preventDefault();delete groups[el.dataset.group];renderControlGroups();});
- document.addEventListener('input',event=>{if(modal==='alliance'&&['donation-amount','donation-resource'].includes(event.target.id))refreshAllianceModal($('#modal-root'),sim,allianceRecipient);const lbl=event.target.id&&document.querySelector(`[data-vol-label="${event.target.id}"]`);if(lbl)lbl.textContent=`${Math.round(Number(event.target.value)*100)}%`;});
+ document.addEventListener('input',event=>{if(modal==='alliance'&&['donation-amount','donation-resource'].includes(event.target.id))refreshAllianceIfOpen($('#modal-root'),sim,allianceRecipient);const lbl=event.target.id&&document.querySelector(`[data-vol-label="${event.target.id}"]`);if(lbl)lbl.textContent=`${Math.round(Number(event.target.value)*100)}%`;});
  document.addEventListener('change',event=>{
    if(modal==='campaign'&&event.target.id==='atlas-chapter'&&event.target.value){
      rememberAtlasOptions();
      showCampaign(event.target.value);
      $('#atlas-chapter')?.focus({preventScroll:true});
    }
-   if(modal==='alliance'&&['donation-amount','donation-resource'].includes(event.target.id))refreshAllianceModal($('#modal-root'),sim,allianceRecipient);
+   if(modal==='alliance'&&['donation-amount','donation-resource'].includes(event.target.id))refreshAllianceIfOpen($('#modal-root'),sim,allianceRecipient);
  });
 document.addEventListener('change',event=>{updateSetupDescriptions();if(modal==='lan-lobby'&&event.target.dataset.aiHealthSlot){net.send({type:'ai-health',slot:Number(event.target.dataset.aiHealthSlot),health:Number(event.target.value)});return;}if(modal==='custom-setup'){if(event.target.id==='custom-player-slot'||event.target.id.startsWith('custom-type-')){const id=event.target.id,scroll=$('#modal-root .modal').scrollTop;customDraft=readBattleSetup($('#modal-root'));showCustomBattle();$('#modal-root .modal').scrollTop=scroll;document.getElementById(id)?.focus({preventScroll:true});}else customDraft=updateBattlePreview($('#modal-root'));try{localStorage.setItem('crowns-custom-setup',JSON.stringify(customDraft));}catch{}}if(event.target.id==='lobby-slot')net.send({type:'slot',slot:Number(event.target.value)});});
 document.addEventListener('keydown',event=>{if(startupSplash||startupAction)return;const key=event.key.toLowerCase();if(chronicleActive){if((key==='enter'||key===' ')&&!$('#chronicle-begin-btn')?.classList.contains('hidden')){event.preventDefault();beginFromChronicle();}return;}if(key==='escape'&&chat.opened){event.preventDefault();chat.close();return;}if(key==='escape'&&modal){event.preventDefault();closeModal();return;}if(['INPUT','SELECT','TEXTAREA'].includes(event.target.tagName)||event.target.isContentEditable)return;if(!playing)return;if((key===' '||key==='enter')&&event.target.closest('button,a,summary'))return;if(key==='escape'&&$('#objectives').contains(event.target)&&$('#objectives').classList.contains('objectives-expanded')){event.preventDefault();action('objectives-expand');$('#objectives .objective-toggle').focus({preventScroll:true});return;}if(key==='enter'&&net.active&&!modal&&!event.target.closest('button,a')){event.preventDefault();chat.open(true);return;}if(chat.opened)return;
@@ -1249,7 +1260,7 @@ const net=new LanClient({
   begin:state=>{startGame(state.options,state);net.bind(sim);const tc=sim.owned(0,'building','towncenter')[0];if(tc)view.focus(tc.x,tc.z);toast(`${sim.options.spectator?`Watching room ${net.code} as its host.`:`Connected to room ${net.code}.`}`);},
   state:(state,effects,waiting)=>{if(!playing||!net.active)return;view.networkSnapshotAt=performance.now();const snapshot=mergeSnapshotEntities(sim.entities,state,view.networkSnapshotAt);sim.visualProjectiles=state.visualProjectiles||[];sim.entities=snapshot.entities;sim.index=snapshot.index;for(const key of ['players','time','wave','nextWave','hold','enemyHold','wonderTime','stats','ended','revealedOwners'])sim[key]=state[key];sim.explored=state.explored;sim.visible=state.visible;sim.revision++;sim.grids={};view.pruneMissing(snapshot.index);
     const delta=state.visibilityDelta;if(!delta||delta.visible.length||delta.explored.length)view.updateFog();
-    for(const effect of effects)onEvent(effect);if(waiting)$('#alert-line').innerHTML='WAITING FOR THE OTHER COMMANDER TO RECONNECT';else if($('#alert-line').textContent.includes('WAITING'))$('#alert-line').innerHTML='';renderHUD();renderSelection();if(modal==='alliance')refreshAllianceModal($('#modal-root'),sim,allianceRecipient);if(sim.ended&&modal!=='end')showEnd(sim.ended);},
+    for(const effect of effects)onEvent(effect);if(waiting)$('#alert-line').innerHTML='WAITING FOR THE OTHER COMMANDER TO RECONNECT';else if($('#alert-line').textContent.includes('WAITING'))$('#alert-line').innerHTML='';renderHUD();renderSelection();if(modal==='alliance')refreshAllianceIfOpen($('#modal-root'),sim,allianceRecipient);if(sim.ended&&modal!=='end')showEnd(sim.ended);},
 });
 // var: closeModal can run before this line during startup.
 var nearby=createNearby({net,showModal,closeModal,toast,getModal:()=>modal,onRoomEnded:()=>{if(playing)menuReturn();else closeModal();}});

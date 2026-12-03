@@ -2,8 +2,41 @@ import {seededRandom} from './data.js';
 import {bridgeFootprint} from './bridge-layout.js';
 import {isAridBiome,isVolcanicBiome} from './terrain-biomes.js';
 import {MEDIEVAL_EXPANSION_RULES_VERSION} from './replay.js';
+import {forEachNearbyUnit} from './spatial-buckets.js';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+
+function buildingBlocksWildlife(sim,buildings,nx,nz,pad,ignore=null){
+  const buckets=sim.entityBuckets;
+  if(buckets?.size){
+    const cellSize=sim.entitySpatial?.cellSize||8;
+    const reach=(sim.maxEntityRadius||6)+pad+1;
+    const minX=Math.floor((nx-reach)/cellSize),maxX=Math.floor((nx+reach)/cellSize);
+    const minZ=Math.floor((nz-reach)/cellSize),maxZ=Math.floor((nz+reach)/cellSize);
+    for(let bx=minX;bx<=maxX;bx++){
+      const col=buckets.get(bx);if(!col)continue;
+      for(let bz=minZ;bz<=maxZ;bz++){
+        const bucket=col.get(bz);
+        const list=bucket?.combat||bucket;
+        if(!list)continue;
+        for(let i=0;i<list.length;i++){
+          const b=list[i];
+          if(b===ignore||b.hp<=0||b.kind!=='building')continue;
+          const lim=b.r+pad;
+          if((b.x-nx)**2+(b.z-nz)**2<lim*lim)return true;
+        }
+      }
+    }
+    return false;
+  }
+  for(let i=0;i<buildings.length;i++){
+    const b=buildings[i];
+    if(b===ignore||b.hp<=0||b.kind!=='building')continue;
+    const lim=b.r+pad;
+    if((b.x-nx)**2+(b.z-nz)**2<lim*lim)return true;
+  }
+  return false;
+}
 
 /**
  * Spawns roaming, huntable deer herds (1 royal stag + 2–3 does per herd) in sunlit
@@ -153,11 +186,18 @@ export function seedCountrysideLivestock(sim,options={}){
 export function tickWildlife(sim,dt){
   const list=sim.entities;
   if(!list?.length)return;
+  let cache=sim._wildlifeCache;
+  if(!cache||cache.entities!==list||cache.length!==list.length){
+    const animals=[];
+    for(let i=0;i<list.length;i++){if(list[i].wildlife)animals.push(list[i]);}
+    cache=sim._wildlifeCache={entities:list,length:list.length,animals};
+  }
+  const animals=cache.animals;
+  if(!animals.length)return;
   const limit=sim.halfWorld-4;
-  const units=typeof sim.candidatesFor==='function'?sim.candidatesFor('unit'):list;
   const buildings=typeof sim.candidatesFor==='function'?sim.candidatesFor('building'):list;
-  for(let i=0;i<list.length;i++){
-    const e=list[i];
+  for(let i=0;i<animals.length;i++){
+    const e=animals[i];
     if(e.hp<=0||!e.wildlife)continue;
 
     // Wild Boar counter-attack during the initial hunt phase (first ~100 food harvested)
@@ -167,12 +207,11 @@ export function tickWildlife(sim,dt){
         e.boarCooldown=Math.max(0,(e.boarCooldown||0)-dt);
         if(e.boarCooldown<=0){
           let hunter=null,bestD=3.8;
-          for(let u=0;u<units.length;u++){
-            const candidate=units[u];
-            if(candidate.hp<=0||candidate.embarked||candidate.kind!=='unit'||candidate.type!=='villager')continue;
+          forEachNearbyUnit(sim,e.x,e.z,3.8,candidate=>{
+            if(candidate.hp<=0||candidate.embarked||candidate.kind!=='unit'||candidate.type!=='villager')return;
             const d=Math.hypot(candidate.x-e.x,candidate.z-e.z);
-            if(d<bestD){bestD=d;hunter=candidate;}
-          }
+            if(d<bestD||(d===bestD&&hunter&&candidate.id<hunter.id)){bestD=d;hunter=candidate;}
+          });
           if(hunter){
             e.angle=Math.atan2(hunter.x-e.x,hunter.z-e.z);
             e.boarCooldown=1.85;
@@ -192,13 +231,13 @@ export function tickWildlife(sim,dt){
     // Herdable Sheep: claimed on sight by any nearby unit, trots home toward owner's Town Center!
     if(e.wildlife==='sheep'){
       let nearestUnit=null,nearestDist=9.2,allyGuard=false;
-      for(let u=0;u<units.length;u++){
-        const unit=units[u];
-        if(unit.hp<=0||unit.embarked||unit.kind!=='unit'||unit.owner<0)continue;
+      forEachNearbyUnit(sim,e.x,e.z,9.2,unit=>{
+        if(unit.hp<=0||unit.embarked||unit.kind!=='unit'||unit.owner<0)return;
         const d=Math.hypot(unit.x-e.x,unit.z-e.z);
-        if(e.herdOwner>=0&&sim.allied?.(e.herdOwner,unit.owner)&&d<9.2)allyGuard=true;
-        if(d<nearestDist){nearestDist=d;nearestUnit=unit;}
-      }
+        if(d>=9.2)return;
+        if(e.herdOwner>=0&&sim.allied?.(e.herdOwner,unit.owner))allyGuard=true;
+        if(d<nearestDist||(d===nearestDist&&nearestUnit&&unit.id<nearestUnit.id)){nearestDist=d;nearestUnit=unit;}
+      });
       if(e.herdOwner<0&&nearestUnit){
         e.herdOwner=nearestUnit.owner;
       }else if(e.herdOwner>=0&&!allyGuard&&nearestUnit&&nearestDist<4.6&&!sim.allied?.(e.herdOwner,nearestUnit.owner)){
@@ -206,8 +245,9 @@ export function tickWildlife(sim,dt){
       }
       if(e.herdOwner>=0){
         let tc=null,tcDist=Infinity;
-        for(let b=0;b<buildings.length;b++){
-          const site=buildings[b];
+        const tcs=typeof sim.owned==='function'?sim.owned(e.herdOwner,'building','towncenter'):buildings;
+        for(let b=0;b<tcs.length;b++){
+          const site=tcs[b];
           if(site.hp<=0||site.kind!=='building'||site.owner!==e.herdOwner||site.type!=='towncenter'||site.progress<1)continue;
           const d=Math.hypot(site.x-e.x,site.z-e.z);
           if(d<tcDist){tcDist=d;tc=site;}
@@ -218,7 +258,7 @@ export function tickWildlife(sim,dt){
           const nz=clamp(e.z+(dz/tcDist)*step,-limit,limit);
           const blocked=sim.isWater(nx,nz)||bridgeFootprint(sim.options.map,nx,nz,2.2)||
             sim.barriers?.some(b=>Math.hypot(b.x-nx,b.z-nz)<b.r+1.8)||
-            buildings.some(b=>b.hp>0&&b.kind==='building'&&b!==tc&&Math.hypot(b.x-nx,b.z-nz)<b.r+1.8);
+            buildingBlocksWildlife(sim,buildings,nx,nz,1.8,tc);
           if(!blocked){
             e.x=nx;e.z=nz;e.homeX=nx;e.homeZ=nz;
             e.angle=Math.atan2(dx,dz);
@@ -243,7 +283,7 @@ export function tickWildlife(sim,dt){
         const nz=clamp(e.z+(dz/dist)*step,-limit,limit);
         const blocked=sim.isWater(nx,nz)||bridgeFootprint(sim.options.map,nx,nz,2.5)||
           sim.barriers?.some(b=>Math.hypot(b.x-nx,b.z-nz)<b.r+2.0)||
-          buildings.some(b=>b.hp>0&&b.kind==='building'&&Math.hypot(b.x-nx,b.z-nz)<b.r+2.2);
+          buildingBlocksWildlife(sim,buildings,nx,nz,2.2);
         if(blocked){
           e.wandering=false;
           e.grazeTimer=2.5;

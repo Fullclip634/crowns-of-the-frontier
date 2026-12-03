@@ -64,37 +64,64 @@ function mistPlumeTexture(size=64){
   return tex;
 }
 
-function bindPropMaterials(view,root,extra={}){
+const CLEAN_VERTEX_ROLES=new Set(['ice','foam','fabric','ember']);
+
+function resolvePropMaterial(view,role,hasColor,extra={},pool=null){
+  if(extra[role])return extra[role];
+  const cacheKey=`${role}:${hasColor?1:0}`;
+  if(pool?.has(cacheKey))return pool.get(cacheKey);
+  let mat;
+  if(CLEAN_VERTEX_ROLES.has(role)){
+    mat=standardMaterial({
+      color:0xffffff,
+      roughness:role==='ice'?.26:role==='foam'?.48:role==='fabric'?.84:.42,
+      metalness:role==='ice'?.06:0,
+      vertexColors:hasColor,
+    });
+  }else{
+    const base=view.materials[role]||view.materials.rock||view.materials.stone;
+    mat=base?base.clone():standardMaterial({color:0xffffff,roughness:.88});
+    mat.color.setHex(0xffffff);
+    mat.vertexColors=hasColor;
+  }
+  if(role==='foam'){mat.transparent=true;mat.opacity=.92;}
+  if(role==='ember'){mat.emissive=new THREE.Color(0xff5a12);mat.emissiveIntensity=2.1;}
+  shadeBattlefieldFog(mat,view);
+  pool?.set(cacheKey,mat);
+  return mat;
+}
+
+function bindPropMaterials(view,root,extra={},pool=null){
   const fogMats=[];
-  const cleanVertexRoles=new Set(['ice','foam','fabric','ember']);
   root.traverse(part=>{
     if(!part.isMesh)return;
     const role=part.userData?.assetMaterial||'rock';
-    let mat=extra[role];
-    if(!mat){
-      if(cleanVertexRoles.has(role)){
-        mat=standardMaterial({
-          color:0xffffff,
-          roughness:role==='ice'?.26:role==='foam'?.48:role==='fabric'?.84:.42,
-          metalness:role==='ice'?.06:0,
-          vertexColors:Boolean(part.geometry?.attributes?.color),
-        });
-      }else{
-        const base=view.materials[role]||view.materials.rock||view.materials.stone;
-        mat=base?base.clone():standardMaterial({color:0xffffff,roughness:.88});
-        mat.color.setHex(0xffffff);
-        mat.vertexColors=Boolean(part.geometry?.attributes?.color);
-      }
-      if(role==='foam'){mat.transparent=true;mat.opacity=.92;}
-      if(role==='ember'){mat.emissive=new THREE.Color(0xff5a12);mat.emissiveIntensity=2.1;}
-      shadeBattlefieldFog(mat,view);
-      fogMats.push(mat);
-    }
+    const mat=resolvePropMaterial(view,role,Boolean(part.geometry?.attributes?.color),extra,pool);
+    if(!extra[role]&&!fogMats.includes(mat))fogMats.push(mat);
     part.material=mat;
     part.castShadow=role!=='foam'&&role!=='waterSheet'&&role!=='ice';
     part.receiveShadow=true;
   });
   return fogMats;
+}
+
+function templateSubMeshes(root){
+  const parts=[];
+  const walk=(node,parentMat)=>{
+    node.updateMatrix();
+    const mat=node===root?new THREE.Matrix4():new THREE.Matrix4().multiplyMatrices(parentMat,node.matrix);
+    if(node.isMesh){
+      parts.push({
+        geometry:node.geometry,
+        role:node.userData?.assetMaterial||'rock',
+        hasColor:Boolean(node.geometry?.attributes?.color),
+        localMatrix:mat,
+      });
+    }
+    for(let i=0;i<node.children.length;i++)walk(node.children[i],mat);
+  };
+  walk(root,new THREE.Matrix4());
+  return parts;
 }
 
 /**
@@ -142,6 +169,17 @@ export function buildFrontierFeatures(view){
   const smokeGeo=view.epicSmokeGeo??=billboardPlaneGeometry(1.45,1.45,.26);
   const mistGeo=view.epicMistGeo??=crossedPlumeGeometry(2.6,1.9,.85);
 
+  const propMatPool=new Map();
+  const staticPlacements=new Map();
+  const queueStaticProp=(assetKey,x,y,z,rotY,sx,sy,sz)=>{
+    if(!epicPropRoot(assetKey))return false;
+    let list=staticPlacements.get(assetKey);
+    if(!list){list=[];staticPlacements.set(assetKey,list);}
+    list.push({x,y,z,rotY,sx,sy,sz});
+    state.props.push({position:new THREE.Vector3(x,y,z),userData:{assetKey}});
+    return true;
+  };
+
   const state={
     group,
     waterTex,
@@ -151,6 +189,7 @@ export function buildFrontierFeatures(view){
     smokes:[],
     waterfalls:[],
     props:[],
+    instancedProps:[],
   };
 
   // 1. ANIMATED WATERFALLS AT RIVER HEADWATERS (Single-drop & Two-tier Blender 3D cascades!)
@@ -177,7 +216,7 @@ export function buildFrontierFeatures(view){
         shadeBattlefieldFog(snowRock,view);
         wfExtra.rock=snowRock;
       }
-      bindPropMaterials(view,wf,wfExtra);
+      bindPropMaterials(view,wf,wfExtra,propMatPool);
       group.add(wf);
       state.waterfalls.push(wf);
 
@@ -211,15 +250,8 @@ export function buildFrontierFeatures(view){
           const nearFord=fords.some(f=>Math.abs(z-f.z)<f.halfWidth+3);
           const side=(rng()<.5?-1:1)*(nearFord?ch.width*.72:(ch.width*.38+rng()*ch.width*.36));
           const rx=mid+side,rz=z+(rng()-.5)*4;
-          const rock=cloneEpicProp('rapid:rock');
-          if(!rock)continue;
           const s=.65+rng()*.55;
-          rock.position.set(rx,0.02,rz);
-          rock.rotation.y=rng()*Math.PI*2;
-          rock.scale.set(s,s*.9,s);
-          bindPropMaterials(view,rock);
-          group.add(rock);
-          state.props.push(rock);
+          queueStaticProp('rapid:rock',rx,0.02,rz,rng()*Math.PI*2,s,s*.9,s);
         }
       }
     }
@@ -237,16 +269,10 @@ export function buildFrontierFeatures(view){
         {dx:halfW*.30,dz:ford.halfWidth+1.5,s:.42},
       ];
       for(const spot of flankSpots){
-        const rock=cloneEpicProp('rapid:rock');
-        if(!rock)continue;
         const jx=(rng()-.5)*1.2,jz=(rng()-.5)*.9;
-        rock.position.set(mid+spot.dx+jx,0.01,ford.z+spot.dz+jz);
-        rock.rotation.y=rng()*Math.PI*2;
+        const rot=rng()*Math.PI*2;
         const sc=spot.s*(.88+rng()*.24);
-        rock.scale.set(sc,sc*.78,sc*(.88+rng()*.24));
-        bindPropMaterials(view,rock);
-        group.add(rock);
-        state.props.push(rock);
+        queueStaticProp('rapid:rock',mid+spot.dx+jx,0.01,ford.z+spot.dz+jz,rot,sc,sc*.78,sc*(.88+rng()*.24));
       }
     }
   }
@@ -266,7 +292,7 @@ export function buildFrontierFeatures(view){
         floe.position.set(mid+off,0.05,z);
         floe.rotation.y=rng()*Math.PI*2;
         floe.scale.set(s,s*.85,s*(.85+rng()*.3));
-        bindPropMaterials(view,floe);
+        bindPropMaterials(view,floe,{},propMatPool);
         group.add(floe);
         state.iceFloes.push({
           mesh:floe,channel:ch,offset:off,z,speed:.45+rng()*.45,
@@ -289,15 +315,8 @@ export function buildFrontierFeatures(view){
       if(Math.abs(spot.x)>half-14||Math.abs(spot.z)>half-14||sim.isWater(spot.x,spot.z))continue;
       if(settlements.some(s=>Math.hypot(s.x-spot.x,s.z-spot.z)<24))continue;
       if(sim.entities.some(e=>e.hp>0&&e.kind==='building'&&Math.hypot(e.x-spot.x,e.z-spot.z)<e.r+8))continue;
-      const t=cloneEpicProp(spot.key);
-      if(!t)continue;
       const y=land.surfaceHeightAt(spot.x,spot.z);
-      t.position.set(spot.x,y-.08,spot.z);
-      t.rotation.y=spot.rot;
-      t.scale.setScalar(spot.s);
-      bindPropMaterials(view,t);
-      group.add(t);
-      state.props.push(t);
+      queueStaticProp(spot.key,spot.x,y-.08,spot.z,spot.rot,spot.s,spot.s,spot.s);
     }
   }
 
@@ -367,17 +386,9 @@ export function buildFrontierFeatures(view){
     const keyMap={stakes:'prop:stakes',campfire:'prop:campfire',brazier:'prop:campfire',tent:'prop:tent',crates:'prop:crates',temple:'temple:jungle',ruin:'temple:ruin'};
     const assetKey=keyMap[spec.kind];
     if(assetKey&&epicPropRoot(assetKey)){
-      const obj=cloneEpicProp(assetKey);
-      if(obj){
-        const sink=(spec.kind==='stakes'||spec.kind==='tent'||spec.kind==='crates')?.09:.04;
-        obj.position.set(spec.x,y-sink,spec.z);
-        obj.rotation.y=spec.rot||0;
-        const sc=spec.scale||1;
-        obj.scale.setScalar(sc);
-        bindPropMaterials(view,obj);
-        group.add(obj);
-        state.props.push(obj);
-      }
+      const sink=(spec.kind==='stakes'||spec.kind==='tent'||spec.kind==='crates')?.09:.04;
+      const sc=spec.scale||1;
+      queueStaticProp(assetKey,spec.x,y-sink,spec.z,spec.rot||0,sc,sc,sc);
     }
     if(spec.kind==='campfire'||spec.kind==='brazier'||spec.burning){
       const heavy=Boolean(spec.burning);
@@ -405,6 +416,42 @@ export function buildFrontierFeatures(view){
         };
         group.add(smoke);
         state.smokes.push(smoke);
+      }
+    }
+  }
+
+  // Emit batched GPU InstancedMeshes for all queued static battlefield props (collapsing dozens of draw calls & materials!)
+  if(staticPlacements.size){
+    const posVec=new THREE.Vector3();
+    const axisY=new THREE.Vector3(0,1,0);
+    const quat=new THREE.Quaternion();
+    const scaleVec=new THREE.Vector3();
+    const baseMat=new THREE.Matrix4();
+    const instMat=new THREE.Matrix4();
+    for(const [assetKey,placements] of staticPlacements){
+      const root=epicPropRoot(assetKey);
+      if(!root||!placements.length)continue;
+      const parts=templateSubMeshes(root);
+      for(let p=0;p<parts.length;p++){
+        const part=parts[p];
+        const mat=resolvePropMaterial(view,part.role,part.hasColor,{},propMatPool);
+        const inst=new THREE.InstancedMesh(part.geometry,mat,placements.length);
+        inst.castShadow=part.role!=='foam'&&part.role!=='waterSheet'&&part.role!=='ice';
+        inst.receiveShadow=true;
+        inst.userData.assetKey=assetKey;
+        for(let i=0;i<placements.length;i++){
+          const item=placements[i];
+          posVec.set(item.x,item.y,item.z);
+          quat.setFromAxisAngle(axisY,item.rotY);
+          scaleVec.set(item.sx,item.sy,item.sz);
+          baseMat.compose(posVec,quat,scaleVec);
+          instMat.multiplyMatrices(baseMat,part.localMatrix);
+          inst.setMatrixAt(i,instMat);
+        }
+        inst.instanceMatrix.needsUpdate=true;
+        if(typeof inst.computeBoundingSphere==='function')inst.computeBoundingSphere();
+        group.add(inst);
+        state.instancedProps.push(inst);
       }
     }
   }

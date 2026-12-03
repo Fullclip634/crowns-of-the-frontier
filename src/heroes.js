@@ -1,4 +1,29 @@
 import {UNITS} from './data.js';
+import {forEachNearbyUnit} from './spatial-buckets.js';
+
+function forEachNearbyCombat(sim,x,z,radius,visitor){
+  const buckets=sim.entityBuckets;
+  if(buckets?.size){
+    const cellSize=sim.entitySpatial?.cellSize||8;
+    const minX=Math.floor((x-radius)/cellSize),maxX=Math.floor((x+radius)/cellSize);
+    const minZ=Math.floor((z-radius)/cellSize),maxZ=Math.floor((z+radius)/cellSize);
+    for(let bx=minX;bx<=maxX;bx++){
+      const col=buckets.get(bx);if(!col)continue;
+      for(let bz=minZ;bz<=maxZ;bz++){
+        const bucket=col.get(bz);
+        const combat=bucket?.combat||bucket;
+        if(!combat)continue;
+        for(let i=0;i<combat.length;i++)visitor(combat[i]);
+      }
+    }
+    return;
+  }
+  const entities=sim.entities;
+  for(let i=0;i<entities.length;i++){
+    const e=entities[i];
+    if(e.kind==='unit'||e.kind==='building')visitor(e);
+  }
+}
 
 /**
  * Playable Auto-Casting Hero Generals (1 sculpted Blender champion per civilization!)
@@ -222,8 +247,10 @@ export function triggerHeroSkill(sim,hero,slot=0){
   if(['rally','solarblessing','bloodlust','dragonbanner','shieldwall','anvilfortify'].includes(skill.id)){
     const applyAtkBuff=(u,mult,endAt)=>applyHeroBuff(sim,u,'heroAttackBuffs','buffAttackMult','buffAttackUntil',mult,endAt,1.3);
     const applyArmorBuff=(u,bonus,endAt)=>applyHeroBuff(sim,u,'heroArmorBuffs','buffArmorBonus','buffArmorUntil',bonus,endAt,3);
-    for(const u of sim.entities){
-      if(u.hp<=0||u.embarked)continue;
+    const buildingBuff=skill.id==='shieldwall'||skill.id==='anvilfortify';
+    const scanRadius=buildingBuff?radius+4:radius;
+    forEachNearbyCombat(sim,hero.x,hero.z,scanRadius,u=>{
+      if(u.hp<=0||u.embarked)return;
       if(u.kind==='unit'&&sim.allied(hero.owner,u.owner)&&Math.hypot(u.x-hero.x,u.z-hero.z)<=radius){
         if(skill.id==='rally'){
           applyAtkBuff(u,1.3,until);
@@ -240,25 +267,30 @@ export function triggerHeroSkill(sim,hero,slot=0){
         }else if(skill.id==='dragonbanner'){
           applyAtkBuff(u,1.3,until);
           u.buffHasteUntil=Math.max(u.buffHasteUntil||0,until);
-        }else if(skill.id==='shieldwall'||skill.id==='anvilfortify'){
+        }else if(buildingBuff){
           applyArmorBuff(u,skill.id==='anvilfortify'?5:4,until);
           u.hp=Math.min(u.maxHp,u.hp+Math.round(55*power));
         }
         affected++;
-      }else if((skill.id==='shieldwall'||skill.id==='anvilfortify')&&u.kind==='building'&&u.progress>=1&&sim.allied(hero.owner,u.owner)&&Math.hypot(u.x-hero.x,u.z-hero.z)<=radius+4){
+      }else if(buildingBuff&&u.kind==='building'&&u.progress>=1&&sim.allied(hero.owner,u.owner)&&Math.hypot(u.x-hero.x,u.z-hero.z)<=radius+4){
         u.hp=Math.min(u.maxHp,u.hp+Math.round(180*power));
         affected++;
       }
-    }
+    });
   }else{
     // Offensive shockwave / arrow storm / molten slam / imperial firework barrage!
-    const targets=sim.entities
-      .filter(e=>e.hp>0&&!e.embarked&&(e.kind==='unit'||e.kind==='building')&&sim.hostile(hero.owner,e.owner)&&Math.hypot(e.x-hero.x,e.z-hero.z)<=radius)
-      .sort((a,b)=>Math.hypot(a.x-hero.x,a.z-hero.z)-Math.hypot(b.x-hero.x,b.z-hero.z))
-      .slice(0,skill.id==='whirlwind'?8:6);
+    const candidates=[];
+    forEachNearbyCombat(sim,hero.x,hero.z,radius,e=>{
+      if(e.hp>0&&!e.embarked&&(e.kind==='unit'||e.kind==='building')&&sim.hostile(hero.owner,e.owner)){
+        const dist=Math.hypot(e.x-hero.x,e.z-hero.z);
+        if(dist<=radius)candidates.push({e,dist});
+      }
+    });
+    candidates.sort((a,b)=>a.dist-b.dist||a.e.id-b.e.id);
+    const targets=candidates.slice(0,skill.id==='whirlwind'?8:6);
     if(!targets.length)return false;
     const dmg=Math.round((skill.id==='earthshaker'?58:skill.id==='fireworkbarrage'?52:46)*power);
-    for(const t of targets){
+    for(const {e:t} of targets){
       const mult=t.kind==='building'&&(skill.id==='earthshaker'||skill.id==='fireworkbarrage')?2.0:1.0;
       sim.hurt(t,Math.round(dmg*mult),hero);
       affected++;
@@ -285,7 +317,9 @@ export function tickHeroesAndWonders(sim,dt){
   const doScan=sim._heroScanClock>=.5;
   if(doScan)sim._heroScanClock=0;
 
-  for(const e of sim.entities){
+  const unitList=typeof sim.candidatesFor==='function'?sim.candidatesFor('unit'):sim.entities;
+  for(let i=0;i<unitList.length;i++){
+    const e=unitList[i];
     if(e.hp<=0||!HERO_DEFS[e.type])continue;
     e.skillCooldowns??=[0,0];
     e.skillCooldowns[0]=Math.max(0,(e.skillCooldowns[0]||0)-dt);
@@ -295,18 +329,18 @@ export function tickHeroesAndWonders(sim,dt){
       e.hp=Math.min(e.maxHp,e.hp+6*dt);
     }
     if(!doScan||e.autoCast===false||e.embarked)continue;
-    // Smart auto-cast trigger: detect nearby active enemies or injured friendly squad
+    // Smart auto-cast trigger: detect nearby active enemies or injured friendly squad via spatial buckets
     let nearEnemies=0,nearAllies=0,injuredAllies=0;
-    for(const other of sim.entities){
-      if(other.hp<=0||other.embarked)continue;
-      const d=Math.hypot(other.x-e.x,other.z-e.z);
-      if(d>13.5)continue;
+    forEachNearbyCombat(sim,e.x,e.z,13.5,other=>{
+      if(other.hp<=0||other.embarked)return;
+      const dx=other.x-e.x,dz=other.z-e.z;
+      if(dx*dx+dz*dz>182.25)return;
       if((other.kind==='unit'||other.kind==='building')&&sim.hostile(e.owner,other.owner))nearEnemies++;
       else if(other.kind==='unit'&&sim.allied(e.owner,other.owner)){
         nearAllies++;
         if(other.hp<other.maxHp*.82)injuredAllies++;
       }
-    }
+    });
     if(nearEnemies>=2){
       if((e.skillCooldowns[0]||0)<=0&&(nearAllies>=2||injuredAllies>=1||HERO_DEFS[e.type].skills[0].id==='earthshaker')){
         triggerHeroSkill(sim,e,0);
@@ -372,16 +406,27 @@ export function tickHeroesAndWonders(sim,dt){
   sim._oilClock=(sim._oilClock||0)+dt;
   if(sim._oilClock>=2.2){
     sim._oilClock=0;
-    for(const gate of sim.entities){
-      if(gate.hp<=0||gate.kind!=='building'||gate.type!=='gate'||gate.progress<1)continue;
-      const pl=sim.players?.[gate.owner];
-      if(!pl||!(pl.tech?.boilingOil>0))continue;
-      const attackers=sim.entities.filter(u=>u.hp>0&&u.kind==='unit'&&!u.embarked&&sim.hostile(gate.owner,u.owner)&&Math.hypot(u.x-gate.x,u.z-gate.z)<=5.6);
-      if(!attackers.length)continue;
-      for(const foe of attackers){
-        sim.hurt(foe,UNITS[foe.type]?.role==='siege'?36:24,gate);
+    let hasBoilingOil=false;
+    for(let i=0;i<sim.players.length;i++){if(sim.players[i]?.tech?.boilingOil>0){hasBoilingOil=true;break;}}
+    if(hasBoilingOil){
+      const buildings=typeof sim.candidatesFor==='function'?sim.candidatesFor('building'):sim.entities;
+      for(let i=0;i<buildings.length;i++){
+        const gate=buildings[i];
+        if(gate.hp<=0||gate.kind!=='building'||gate.type!=='gate'||gate.progress<1)continue;
+        const pl=sim.players?.[gate.owner];
+        if(!pl||!(pl.tech?.boilingOil>0))continue;
+        const attackers=[];
+        forEachNearbyUnit(sim,gate.x,gate.z,5.6,u=>{
+          if(u.hp>0&&!u.embarked&&sim.hostile(gate.owner,u.owner)&&(u.x-gate.x)**2+(u.z-gate.z)**2<=31.36)attackers.push(u);
+        });
+        if(!attackers.length)continue;
+        attackers.sort((a,b)=>a.id-b.id);
+        for(let j=0;j<attackers.length;j++){
+          const foe=attackers[j];
+          sim.hurt(foe,UNITS[foe.type]?.role==='siege'?36:24,gate);
+        }
+        sim.emit('boiling-oil',{owner:gate.owner,x:gate.x,z:gate.z,count:attackers.length});
       }
-      sim.emit('boiling-oil',{owner:gate.owner,x:gate.x,z:gate.z,count:attackers.length});
     }
   }
 }
