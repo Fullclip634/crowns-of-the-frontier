@@ -4,6 +4,7 @@ import {wallArmorBonus,wallDisplayName,wallTier} from './fortified-walls.js';
 import {heroAttackMultiplier,wonderPowerFor} from './heroes.js';
 import {uiVectorIcon} from './ui-icons.js';
 import {isLiveWildlife,wildlifeHuntMaxHp} from './wildlife.js';
+import {unitLineDisplayName,unitUpgradeSpec} from './unit-upgrades.js';
 
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -67,6 +68,7 @@ export function entityDisplayName(sim,e){
   if(e.kind==='relic')return 'Sacred relic';
   if(e.kind==='shrine')return 'Ancient shrine';
   if(e.kind==='building'&&(e.type==='wall'||e.type==='gate'))return wallDisplayName(sim,e);
+  if(e.kind==='unit'&&UNITS[e.type])return unitLineDisplayName(sim,e.type,e.owner,UNITS[e.type].name);
   if(UNITS[e.type])return UNITS[e.type].name;
   if(BUILDINGS[e.type])return BUILDINGS[e.type].name;
   return e.type;
@@ -151,8 +153,9 @@ export function unitAttackValue(sim,e){
   const wonder=typeof sim?.owned==='function'?wonderPowerFor(sim,e.owner):null;
   const ravenAtk=wonder?.faction==='raven'?1.22:1;
   const ironSiege=wonder?.faction==='iron'&&d.role==='siege'?1.35:1;
+  const upgDmg=unitUpgradeSpec(sim,e.owner,e.type)?.damageBonus||0;
   return Math.round(
-    d.damage
+    (d.damage+upgDmg)
     *(1+(p.age||0)*.12)
     *(rangedLand?1+(tech.ranged||0)*.2:meleeLand?1+(tech.attack||0)*.2:1)
     *(d.naval?1+(tech.seamanship||0)*.2:1)
@@ -194,7 +197,7 @@ export function inspectorStatsMarkup(sim,e){
     const p=sim?.players?.[e.owner]||{age:0,tech:{}};
     const atk=unitAttackValue(sim,e);
     const arm=typeof sim?.unitArmor==='function'?sim.unitArmor(e):(d.armor||0);
-    const rng=d.range?(d.range+(d.role==='ranged'&&!d.naval?(p.tech?.ranged||0):0)):0;
+    const rng=d.range?(d.range+(d.role==='ranged'&&!d.naval?(p.tech?.ranged||0):0)+(unitUpgradeSpec(sim,e.owner,e.type)?.rangeBonus||0)):0;
     if(atk>0)add('swords','ATK',atk,'Attack damage');
     else if(e.type==='monk'){
       add('church','HEAL',`${Math.round(12*(1+(p.tech?.sanctuary||0)*.4))}/s`,'Healing rate');

@@ -14,6 +14,8 @@ import {earlyAgeBuildingTemplate,earlyAgeGeometries} from './early-ages-art.js';
 import {ironholdUnitTemplate,ironholdBuildingTemplate,ironholdGeometries} from './ironhold-art.js';
 import {jadeHeroesUnitTemplate,jadeBuildingTemplate,jadeHeroesGeometries,rubblePropTemplate} from './jade-heroes-art.js';
 import {tacticalDepthUnitTemplate,tacticalDepthBuildingTemplate,tacticalDepthGeometries} from './tactical-depth-art.js';
+import {imperialUnitTemplate,imperialWildlifeGeometries} from './imperial-wildlife-art.js';
+import {unitVisualTierKey} from './unit-upgrades.js';
 import {readAssetResponse} from './load-progress.js';
 import {loadStartupGraphics} from './offline-registration.js';
 import {UNITS} from './data.js';
@@ -169,7 +171,7 @@ export function trimAuthoredAssets(view){
     const materials=new Set();for(const [key,root]of catalogue.templates){if(catalogue.trees?.templates.has(key))continue;root.traverse(node=>{if(node.isMesh)for(const material of Array.isArray(node.material)?node.material:[node.material])materials.add(material);});}for(const material of materials)material.dispose();
     loaded.delete(detail);pending.delete(detail);evicted++;
   }
-  view.authoredGeometry=new Set([...(sharedTrees?.geometries||[]),...(earlyAgeGeometries()||[]),...(ironholdGeometries()||[]),...(jadeHeroesGeometries()||[]),...(tacticalDepthGeometries()||[]),...(active?.geometries||[]),...[...loaded.values(),...retained.keys()].flatMap(catalogue=>[...catalogue.geometries])]);
+  view.authoredGeometry=new Set([...(sharedTrees?.geometries||[]),...(earlyAgeGeometries()||[]),...(ironholdGeometries()||[]),...(jadeHeroesGeometries()||[]),...(tacticalDepthGeometries()||[]),...(imperialWildlifeGeometries()||[]),...(active?.geometries||[]),...[...loaded.values(),...retained.keys()].flatMap(catalogue=>[...catalogue.geometries])]);
   view.artCacheDiagnostics={catalogues:[...loaded.keys()],bytes:[...loaded.values()].reduce((sum,c)=>sum+c.bytes,sharedTrees?.bytes||0),sharedTreeBytes:sharedTrees?.bytes||0,evicted,retained:retained.size,reservations:reservations.size};return view.artCacheDiagnostics;
 }
 export function clearAuthoredAssets(){active=null;}
@@ -231,15 +233,24 @@ export function authoredRubbleProp(view){
   if(!template)return null;
   return bindAuthoredTemplate(view,template,'prop:rubble',0,'jade-heroes');
 }
-export function hasDistinctFarUnit(e,catalogue=null){
+export function hasDistinctFarUnit(e,catalogue=null,sim=null){
   if(!catalogue||!e)return false;
   if(e.type==='ironbreaker'&&ironholdUnitTemplate(e.type))return false;
   if(jadeHeroesUnitTemplate(e.type))return false;
   if(tacticalDepthUnitTemplate(e.type))return false;
+  if(sim&&imperialUnitTemplate(unitVisualTierKey(sim,e)))return false;
   return true;
 }
 export function authoredUnit(view,e,catalogue=null){
   const task=workerVisualTask(view,e);
+  const tierKey=unitVisualTierKey(view.sim,e);
+  const imperialUnit=tierKey?imperialUnitTemplate(tierKey):null;
+  if(imperialUnit){
+    const root=bindAuthoredTemplate(view,imperialUnit.template,imperialUnit.key,e.owner,'imperial-wildlife');
+    root.userData.unitVisualTier=tierKey;
+    root.userData.model3d={...root.userData.model3d,type:e.type,imperialTier:tierKey};
+    return root;
+  }
   const ironUnit=e.type==='ironbreaker'?ironholdUnitTemplate(e.type):null;
   if(ironUnit){
     const root=bindAuthoredTemplate(view,ironUnit.template,ironUnit.key,e.owner,'ironhold');

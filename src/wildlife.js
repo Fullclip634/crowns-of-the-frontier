@@ -1,7 +1,7 @@
 import {seededRandom} from './data.js';
 import {bridgeFootprint} from './bridge-layout.js';
 import {isAridBiome,isVolcanicBiome} from './terrain-biomes.js';
-import {MEDIEVAL_EXPANSION_RULES_VERSION} from './replay.js';
+import {MEDIEVAL_EXPANSION_RULES_VERSION,IMPERIAL_UPGRADES_RULES_VERSION} from './replay.js';
 import {forEachNearbyUnit} from './spatial-buckets.js';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
@@ -25,6 +25,7 @@ export function isLiveWildlife(entity){
 
 export function canGatherWildlife(sim,owner,target){
   if(!target||!target.wildlife)return true;
+  if(sim&&sim.simulationRules<IMPERIAL_UPGRADES_RULES_VERSION)return true;
   // Claimed or slaughtered sheep belong to their owner; allied villagers must not steal a teammate's flock.
   if(target.wildlife==='sheep'&&target.herdOwner>=0&&target.herdOwner!==owner&&sim?.allied?.(owner,target.herdOwner)){
     return false;
@@ -42,6 +43,7 @@ export function canGatherWildlife(sim,owner,target){
  * (or on the killing blow tick), and false once it is a harvestable carcass.
  */
 export function huntWildlife(sim,hunter,animal,dt){
+  if(sim&&sim.simulationRules<IMPERIAL_UPGRADES_RULES_VERSION)return false;
   if(!isLiveWildlife(animal))return false;
   animal.huntMaxHp??=wildlifeHuntMaxHp(animal.wildlife);
   animal.huntHp??=animal.huntMaxHp;
@@ -272,6 +274,27 @@ export function tickWildlife(sim,dt){
     const e=animals[i];
     if(e.hp<=0||!e.wildlife)continue;
 
+    if(sim.simulationRules<IMPERIAL_UPGRADES_RULES_VERSION){
+      if(e.wildlife==='boar'&&e.amount<e.initialAmount){
+        e.boarCooldown=Math.max(0,(e.boarCooldown||0)-dt);
+        if(e.boarCooldown<=0){
+          let hunter=null,bestD=4.8;
+          forEachNearbyUnit(sim,e.x,e.z,4.8,candidate=>{
+            if(candidate.hp<=0||candidate.embarked||candidate.kind!=='unit'||candidate.type!=='villager')return;
+            const d=Math.hypot(candidate.x-e.x,candidate.z-e.z);
+            if(d<bestD||(d===bestD&&hunter&&candidate.id<hunter.id)){bestD=d;hunter=candidate;}
+          });
+          if(hunter){
+            e.angle=Math.atan2(hunter.x-e.x,hunter.z-e.z);
+            e.boarCooldown=1.6;
+            if(hunter.hp>10)sim.hurt(hunter,5,null);
+          }
+        }
+        e.wandering=false;
+        continue;
+      }
+      if(e.amount<e.initialAmount){e.wandering=false;continue;}
+    }else{
     // Killed carcasses lie still on the ground ready for food harvesting.
     if(!isLiveWildlife(e)){
       e.wandering=false;
@@ -324,6 +347,7 @@ export function tickWildlife(sim,dt){
     if(huntHp<huntMax){
       e.wandering=false;
       continue;
+    }
     }
 
     // Herdable Sheep: claimed on sight by any nearby unit, trots home toward owner's Town Center!

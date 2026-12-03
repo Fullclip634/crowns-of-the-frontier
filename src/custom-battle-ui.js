@@ -1,7 +1,7 @@
 import {difficultyLabel} from './ui-format.js';
 import {uiIcon} from './ui-icons.js';
-import {AGES,MAPS,FACTIONS,DIFFICULTIES} from './data.js';
-import {AI_HEALTH_LEVELS,BATTLE_SIZES,POPULATION_LIMITS,VICTORY_RULES,PLAYER_COLORS,landBattleSpawns,spawnContext,normalizeBattle} from './custom-battle.js';
+import {AGES,MAPS,FACTIONS,DIFFICULTIES,formatTime} from './data.js';
+import {AI_HEALTH_LEVELS,BATTLE_SIZES,POPULATION_LIMITS,VICTORY_RULES,CUSTOM_HOLD_VICTORY_SECONDS,CUSTOM_RELIC_VICTORY_COUNT,PLAYER_COLORS,landBattleSpawns,spawnContext,normalizeBattle} from './custom-battle.js';
 import {channelAt} from './map-water.js';
 import {AI_PACES} from './allied-ai.js';
 import {AI_PERSONALITIES} from './ai-personalities.js';
@@ -44,7 +44,27 @@ export function updateBattlePreview(root=document){
 
 export function battleObjectiveMarkup(sim){
   const spectator=sim.options.spectator;
-  return `<div class="objective-eyebrow">${spectator?'SPECTATOR':'CUSTOM BATTLE'}<span>${sim.players.length} KINGDOMS</span></div><h3>${spectator?'Battlefield observer':'War of the kingdoms'}</h3><details class="battle-rules"><summary>${VICTORY_RULES[sim.options.victory].name}</summary><p>${VICTORY_RULES[sim.options.victory].desc}</p></details>${spectator?'<p class="battle-spectating">Every kingdom is AI controlled. Select a kingdom to move the camera; the battle continues until one team remains.</p>':sim.players[0].defeated?'<p class="battle-spectating">Your kingdom is eliminated. Watch your allies fight for the team victory.</p>':''}<div class="battle-roster">${sim.players.map((player,i)=>`<button data-focus-kingdom="${i}" title="Locate ${esc(player.name)}" class="${player.defeated?'defeated':''}"><i style="background:#${player.color.toString(16).padStart(6,'0')}"></i><span><strong>${esc(player.name)}</strong><small>Team ${player.team} · ${spectator?'AI':i===0?'You':sim.allied(0,i)?'Ally':'Enemy'}</small></span><em>${player.defeated?'Eliminated':player.controller==='human'?'Human':DIFFICULTIES[player.difficulty].name}</em></button>`).join('')}</div>`;
+  const victory=sim.options.victory;
+  let tracker='';
+  if(victory==='regicide'&&!spectator){
+    const king=sim.owned(0,'unit','king')[0];
+    tracker=`<div class="objective-progress"><span>YOUR SOVEREIGN</span><strong>${king?`${Math.ceil(king.hp)} HP · Keep safe`:'Fallen'}</strong></div>`;
+  }else if(victory==='relic'){
+    const team=sim.players[0]?.team;
+    let allyRelics=0;
+    for(const b of sim.candidatesFor('building'))if(b.hp>0&&b.type==='monastery'&&b.progress>=1&&sim.players[b.owner]?.team===team)allyRelics+=b.relics||0;
+    const hold=sim.customRelicHold;
+    const timer=hold?.team!=null?`<div class="objective-progress"><span>${hold.team===team?'RELIC VICTORY IN':`TEAM ${hold.team} RELIC VICTORY IN`}</span><strong>${formatTime(Math.max(0,Math.ceil(CUSTOM_HOLD_VICTORY_SECONDS-(hold.seconds||0))))}</strong></div>`:'';
+    tracker=`<div class="objective-progress"><span>ALLIANCE RELICS</span><strong>${allyRelics} / ${CUSTOM_RELIC_VICTORY_COUNT} enshrined</strong></div>${timer}`;
+  }else if(victory==='shrine'){
+    const team=sim.players[0]?.team;
+    const shrines=sim.candidatesFor('shrine').filter(s=>s.hp>0);
+    const hold=sim.customShrineHold;
+    const icons=shrines.map(s=>`<span class="${s.owner>=0&&sim.players[s.owner]?.team===team?'owned':s.owner>=0?'rival':''}">${uiIcon('landmark')}</span>`).join('');
+    const label=hold?.team!=null?`${hold.team===team?'Held':'Team '+hold.team} · ${formatTime(Math.max(0,Math.ceil(CUSTOM_HOLD_VICTORY_SECONDS-(hold.seconds||0))))} left`:`${shrines.filter(s=>s.owner>=0&&sim.players[s.owner]?.team===team).length} / ${shrines.length} shrines`;
+    tracker=`<div class="shrine-status">${icons}<strong>${label}</strong></div>`;
+  }
+  return `<div class="objective-eyebrow">${spectator?'SPECTATOR':'CUSTOM BATTLE'}<span>${sim.players.length} KINGDOMS</span></div><h3>${spectator?'Battlefield observer':'War of the kingdoms'}</h3><details class="battle-rules"><summary>${VICTORY_RULES[victory].name}</summary><p>${VICTORY_RULES[victory].desc}</p></details>${tracker}${spectator?'<p class="battle-spectating">Every kingdom is AI controlled. Select a kingdom to move the camera; the battle continues until one team remains.</p>':sim.players[0].defeated?'<p class="battle-spectating">Your kingdom is eliminated. Watch your allies fight for the team victory.</p>':''}<div class="battle-roster">${sim.players.map((player,i)=>`<button data-focus-kingdom="${i}" title="Locate ${esc(player.name)}" class="${player.defeated?'defeated':''}"><i style="background:#${player.color.toString(16).padStart(6,'0')}"></i><span><strong>${esc(player.name)}</strong><small>Team ${player.team} · ${spectator?'AI':i===0?'You':sim.allied(0,i)?'Ally':'Enemy'}</small></span><em>${player.defeated?'Eliminated':player.controller==='human'?'Human':DIFFICULTIES[player.difficulty].name}</em></button>`).join('')}</div>`;
 }
 
 export function battleResultMarkup(sim){

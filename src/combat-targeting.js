@@ -1,5 +1,6 @@
 import {UNITS, BUILDINGS} from './data.js';
 import {forEachNearbyUnit} from './spatial-buckets.js';
+import {unitUpgradeSpec} from './unit-upgrades.js';
 
 export const VALID_STANCES = Object.freeze(['hold', 'defensive', 'aggressive']);
 
@@ -18,7 +19,8 @@ export function unitAttackRange(sim, e) {
   const d = UNITS[e?.type];
   if (!d) return 0;
   const rangedTech = d.role === 'ranged' && !d.naval ? (sim.players?.[e.owner]?.tech?.ranged || 0) : 0;
-  return (d.range || 0) + rangedTech;
+  const upgradeRange = unitUpgradeSpec(sim, e.owner, e.type)?.rangeBonus || 0;
+  return (d.range || 0) + rangedTech + upgradeRange;
 }
 
 export function defensiveLeashRadius(weaponRange) {

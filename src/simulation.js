@@ -1,6 +1,8 @@
 import {LIMESTONE_VALE,LEGACY_VALE,LEGACY_VALE_SIZE,isLimestoneVale,valeCliffAt,valeBuildBlocked} from './limestone-vale.js';
 import {buildLimestoneScenario} from './limestone-scenario.js';
-import {EPIC_TERRAIN_RULES_VERSION,MEDIEVAL_EXPANSION_RULES_VERSION,SIMULATION_RULES_VERSION} from './replay.js';
+import {EPIC_TERRAIN_RULES_VERSION,MEDIEVAL_EXPANSION_RULES_VERSION,IMPERIAL_UPGRADES_RULES_VERSION,SIMULATION_RULES_VERSION} from './replay.js';
+import {isUnitUpgradeTech,unitUpgradePrerequisitesMet,unitUpgradeSpec} from './unit-upgrades.js';
+import {setupEndlessCitadel,spawnEndlessWave} from './endless-siege.js';
 import {retireDeadUnits} from './dead-unit-cleanup.js';
 import {revealVisionCircle} from './vision-circle.js';
 import {takeFromResource,revealResourceChanges,serializeResourceMemory,restoreResourceMemory} from './resource-vision.js';
@@ -226,7 +228,7 @@ export class Simulation {
       garrison.forEach((type,i)=>this.addUnit(type,0,-35+dx0+(i%4)*2.2,22+dz0-Math.floor(i/4)*2.2));
     }
     if(survival||mission?.age){for(let i=0;i<8;i++)this.addUnit(i%3?'spearman':'archer',0,-23+dx0+i%4*2,34+dz0+Math.floor(i/4)*2);this.addBuilding('range',0,-47+dx0,10+dz0,true);}
-    if(!peaceful&&!survival){
+    if(!peaceful&&!survival&&m!=='endless'){
       this.addBuilding('towncenter',1,40+dx1,-34+dz1,true);this.addBuilding('house',1,51+dx1,-26+dz1,true);this.addBuilding('house',1,29+dx1,-43+dz1,true);this.addBuilding('barracks',1,(shift||expandedMission?28+dx1:33),(shift||expandedMission?-24+dz1:-28),true);this.addBuilding('mill',1,49+dx1,-44+dz1,true);
       for(let i=0;i<(mission?.age?12:(m==='deathmatch'||m==='siege')?10:8);i++)this.addUnit('villager',1,33+dx1+i%4*2,-43+dz1-Math.floor(i/4)*2);
       const count=m==='siege'?0:(mission?.enemies??5);
@@ -342,13 +344,16 @@ export class Simulation {
       if(this.options.multiplayer)buildNaturalFortifiedBase(this,1,tc1,{radius:27,gates:['south','west'],towers:true,complete:true,wallGaps:true,includeResources:false,keepClear:[{x:tc0.x,z:tc0.z,r:34},{x:0,z:0,r:16}],seedOffset:73,backToBorder:true});
       this.revision++;
     }
+    if(m==='endless'){
+      setupEndlessCitadel(this);
+    }
     for(const owner of movedStarts)replaceMissingShoreResources(this,owner);
     this.assignEconomy(0);this.assignEconomy(1);this.updateFog();
   }
   addResource(type,x,z,amount){const previousRevision=this.revision,e={id:this.nextId++,kind:'resource',type,x,z,hp:1,maxHp:1,amount,initialAmount:amount,r:type==='wood'?1.1:1.7,owner:-1};this.entities.push(e);if(['wood','gold','stone'].includes(type))this.revision++;recordPlacementAppend(this,e,previousRevision);return e;}
   addNaturalResource(type,x,z,baseAmount){return this.addResource(type,x,z,baseAmount*2);}
   addShrine(x,z){const e={id:this.nextId++,kind:'shrine',type:'shrine',x,z,hp:1,maxHp:1,r:3,owner:-1,progress:0,capturer:-1};this.entities.push(e);return e;}
-  maxHP(e){const p=this.players[e.owner],f=this.faction(e.owner),d=e.kind==='unit'?UNITS[e.type]:BUILDINGS[e.type];const base=e.kind==='building'&&isFortifiable(e)?wallBaseHP(this,e):d.hp;const ironWonder=e.kind==='unit'&&(d.role==='siege'||e.type==='ironbreaker')&&wonderPowerFor(this,e.owner)?.faction==='iron'?1.35:1;const heroScale=e.kind==='unit'&&e.heroLevel>1?Math.pow(1.16,e.heroLevel-1):1;const vetScale=e.kind==='unit'&&!d.hero&&e.vetRank?1+e.vetRank*.10:1;const relicScale=e.kind==='unit'&&e.relicHpMult?e.relicHpMult:1;return base*(p.controller==='ai'?(p.aiHealth??100)/100:1)*(e.kind==='building'?f.buildingHP*(1+p.tech.fortification*.3):(1+p.age*.13)*(1+p.tech.armor*.15)*(d.role==='infantry'||d.role==='spear'?f.infantryHP:1)*(d.role==='siege'?(f.siegeHP||1):1)*ironWonder*heroScale*vetScale*relicScale);}
+  maxHP(e){const p=this.players[e.owner],f=this.faction(e.owner),d=e.kind==='unit'?UNITS[e.type]:BUILDINGS[e.type];const upgHp=e.kind==='unit'?(unitUpgradeSpec(this,e.owner,e.type)?.hpBonus||0):0;const base=(e.kind==='building'&&isFortifiable(e)?wallBaseHP(this,e):d.hp)+upgHp;const ironWonder=e.kind==='unit'&&(d.role==='siege'||e.type==='ironbreaker')&&wonderPowerFor(this,e.owner)?.faction==='iron'?1.35:1;const heroScale=e.kind==='unit'&&e.heroLevel>1?Math.pow(1.16,e.heroLevel-1):1;const vetScale=e.kind==='unit'&&!d.hero&&e.vetRank?1+e.vetRank*.10:1;const relicScale=e.kind==='unit'&&e.relicHpMult?e.relicHpMult:1;return base*(p.controller==='ai'?(p.aiHealth??100)/100:1)*(e.kind==='building'?f.buildingHP*(1+p.tech.fortification*.3):(1+p.age*.13)*(1+p.tech.armor*.15)*(d.role==='infantry'||d.role==='spear'?f.infantryHP:1)*(d.role==='siege'?(f.siegeHP||1):1)*ironWonder*heroScale*vetScale*relicScale);}
   addBuilding(type,owner,x,z,complete=false,layout){const d=BUILDINGS[type],previousRevision=this.revision;const e={id:this.nextId++,kind:'building',type,owner,x,z,r:d.r,hp:1,maxHp:1,progress:complete?1:0,queue:[],rally:null,cooldown:0};e.maxHp=this.maxHP(e);e.hp=complete?e.maxHp:e.maxHp*.12;this.entities.push(e);if(layout?.angle!==undefined)e.wallAngle=layout.angle;if(layout?.links)e.wallLinks=layout.links;else connectWall(e,this.entities);this.revision++;recordPlacementAppend(this,e,previousRevision);this.emit('spawn',{entity:e});return e;}
   addUnit(type,owner,x,z){const previousRevision=this.revision,d=UNITS[type],e={id:this.nextId++,kind:'unit',type,owner,x,z,r:d.radius??(type==='ram'||type==='trebuchet'?1.35:type==='catapult'?1.1:d.hero?.85:.65),hp:1,maxHp:1,order:null,orders:[],path:[],cooldown:0,carry:0,carryType:null,repath:0,stance:type==='king'?'hold':'aggressive',work:0};if(d.hero){e.displayName=HERO_DEFS[type]?.title||d.name;e.heroLevel=1;e.heroXp=0;e.autoCast=true;e.skillCooldowns=[0,0];}e.maxHp=this.maxHP(e);e.hp=e.maxHp;this.entities.push(e);recordPlacementAppend(this,e,previousRevision);this.emit('spawn',{entity:e});return e;}
   population(owner){return this.count(owner,'unit');}
@@ -457,6 +462,8 @@ export class Simulation {
       p.agePending=true;b.queue.push({kind:'age',type,remaining:55+p.age*20,total:55+p.age*20,cost:{...cost}});return true;
     }
     const d=TECHS[type];if(!availableTo(d,p.faction)||!d.at.includes(b.type)||p.age<d.age||p.tech[type]>=Math.min(d.max,p.age+1))return false;
+    if(isUnitUpgradeTech(type)&&this.simulationRules<IMPERIAL_UPGRADES_RULES_VERSION)return false;
+    if(!unitUpgradePrerequisitesMet(p,type))return this.fail(`Research ${TECHS[d.requires]?.name||d.requires} first.`,b.owner);
     if(this.owned(b.owner,'building').some(e=>e.queue.some(q=>q.kind==='tech'&&q.type===type)))return this.fail('This technology is already being researched.',b.owner);
     const cost=Object.fromEntries(Object.entries(d.cost).map(([r,n])=>[r,n*(p.tech[type]+1)]));if(!this.spend(cost,b.owner))return this.fail('Not enough resources for research.',b.owner);
     b.queue.push({kind:'tech',type,remaining:d.time,total:d.time,cost});return true;
@@ -613,14 +620,14 @@ export class Simulation {
     const phase=this.tacticalPhase(),a=tacticalHeight(this.options.map,this.options.seed,e.x,e.z,phase),b=tacticalHeight(this.options.map,this.options.seed,target.x,target.z,phase);
     return highGroundMultiplier(a,b,{siege:role==='siege'||target.kind==='building'});
   }
-  attackDamage(e,target){const d=e.kind==='unit'?UNITS[e.type]:BUILDINGS[e.type],p=this.players[e.owner],role=d.role,rangedLand=role==='ranged'&&!d.naval,meleeLand=!d.naval&&role!=='ranged'&&role!=='siege';let n=d.damage||0;if(d.naval)n*=1+(p.tech.seamanship||0)*.2;
+  attackDamage(e,target){const d=e.kind==='unit'?UNITS[e.type]:BUILDINGS[e.type],p=this.players[e.owner],role=d.role,rangedLand=role==='ranged'&&!d.naval,meleeLand=!d.naval&&role!=='ranged'&&role!=='siege';const upg=e.kind==='unit'?unitUpgradeSpec(this,e.owner,e.type):null;let n=(d.damage||0)+(upg?.damageBonus||0);if(d.naval)n*=1+(p.tech.seamanship||0)*.2;
     if(e.kind==='building')n*=1+p.tech.fortification*.15;
     else{n*=1+p.age*.12;if(rangedLand)n*=1+(p.tech.ranged||0)*.2;else if(meleeLand)n*=1+(p.tech.attack||0)*.2;if(role==='cavalry')n*=this.faction(e.owner).cavalry;if(role==='siege')n*=1+(p.tech.siegecraft||0)*.15;if(e.heroLevel>1)n*=1+(e.heroLevel-1)*.16;if(!d.hero&&e.vetRank)n*=1+e.vetRank*.10;n*=heroAttackMultiplier(e,this.time);}
     const ownerWonder=wonderPowerFor(this,e.owner);
     if(ownerWonder?.faction==='raven'&&e.kind==='unit')n*=1.22;
     if(ownerWonder?.faction==='iron'&&(role==='siege'||target.kind==='building'))n*=1.35;
-    const other=target.kind==='unit'?UNITS[target.type]:null;if(role==='spear'&&other?.role==='cavalry')n*=3;if(role==='ranged'&&other?.role==='spear')n*=1.5;if(d.antiRanged&&other?.role==='ranged')n*=d.antiRanged;if(d.siegeBonus&&other?.role==='siege')n*=d.siegeBonus;if(role==='cavalry'&&other?.role==='ranged')n*=1.7;if(role==='siege')n*=target.kind==='building'?3*(d.buildingBonus||1):e.type==='ram'?.22:1;
-    if(target.kind==='building'&&role!=='siege')n*=d.buildingBonus||.65;
+    const other=target.kind==='unit'?UNITS[target.type]:null;if(role==='spear'&&other?.role==='cavalry')n*=(upg?.antiCav||3);if(role==='ranged'&&other?.role==='spear')n*=1.5;if(d.antiRanged&&other?.role==='ranged')n*=d.antiRanged;if(d.siegeBonus&&other?.role==='siege')n*=d.siegeBonus;if(role==='cavalry'&&other?.role==='ranged')n*=1.7;if(role==='siege')n*=target.kind==='building'?3*(d.buildingBonus||1):e.type==='ram'?.22:1;
+    if(target.kind==='building'&&role!=='siege')n*=Math.max(upg?.buildingBonus||0,d.buildingBonus||.65);
     if(other?.role==='worker')n*=d.workerBonus||1;
     if((p.tech?.fireArrows||0)>0&&(e.kind==='building'||role==='ranged')&&(target.kind==='building'||other?.role==='siege'))n*=1.3;
     if((p.tech?.imperialGunpowder||0)>0&&['firelancer','chukonu','trebuchet'].includes(e.type))n*=1.2;
@@ -628,7 +635,7 @@ export class Simulation {
     const alderWallBonus=target.kind==='building'&&['wall','gate','tower','bombard','keep'].includes(target.type)&&wonderPowerFor(this,target.owner)?.faction==='alder'?4:0;
     const armor=target.kind==='unit'?this.unitArmor(target):(role==='ranged'?5:1)+wallArmorBonus(this,target)+alderWallBonus;return Math.max(1,n-Math.max(0,armor-(d.penetration||0)));
   }
-  unitArmor(e){const d=UNITS[e.type],p=this.players[e.owner];return (d.armor||0)+p.tech.armor*2+(['infantry','spear'].includes(d.role)?(p.tech.shieldDrill||0)*2:0)+heroArmorBonus(e,this.time);}
+  unitArmor(e){const d=UNITS[e.type],p=this.players[e.owner];return (d.armor||0)+(unitUpgradeSpec(this,e.owner,e.type)?.armorBonus||0)+p.tech.armor*2+(['infantry','spear'].includes(d.role)?(p.tech.shieldDrill||0)*2:0)+heroArmorBonus(e,this.time);}
   isKingdomThreat(target){
     if(!target||target.owner!==0)return false;
     if(target.kind==='building')return true;
@@ -668,7 +675,7 @@ export class Simulation {
         }
       }
       awardHeroExperience(this,attacker,target);this.emit('death',{entity:target});for(const q of target.queue||[])if(q.kind==='age')this.players[target.owner].agePending=false;}}
-  hit(e,target){if(e.cooldown>0||!this.hostile(e.owner,target.owner))return;e.heading=Math.atan2(target.x-e.x,target.z-e.z);const amount=this.attackDamage(e,target);this.hurt(target,amount,e);let cd=e.kind==='building'?(BUILDINGS[e.type]?.reload||1.6):UNITS[e.type].cooldown||1.2;if(e.kind==='building'&&['tower','keep','bombard'].includes(e.type)&&(this.players[e.owner]?.tech?.arrowslits||0)>0)cd/=1.2;if(e.kind==='unit'){if((e.buffHasteUntil||0)>this.time)cd/=1.25;const def=UNITS[e.type];if(def.role==='ranged'&&this.faction(e.owner)?.rangedRate)cd/=this.faction(e.owner).rangedRate;if((def.role==='ranged'||def.role==='siege')&&wonderPowerFor(this,e.owner)?.faction==='jade')cd/=1.25;}e.cooldown=cd;
+  hit(e,target){if(e.cooldown>0||!this.hostile(e.owner,target.owner))return;e.heading=Math.atan2(target.x-e.x,target.z-e.z);const amount=this.attackDamage(e,target);this.hurt(target,amount,e);let cd=e.kind==='building'?(BUILDINGS[e.type]?.reload||1.6):UNITS[e.type].cooldown||1.2;if(e.kind==='building'&&['tower','keep','bombard'].includes(e.type)&&(this.players[e.owner]?.tech?.arrowslits||0)>0)cd/=1.2;if(e.kind==='unit'){if((e.buffHasteUntil||0)>this.time)cd/=1.25;const def=UNITS[e.type];const upg=unitUpgradeSpec(this,e.owner,e.type);if(upg?.reloadMult&&upg.reloadMult!==1)cd*=upg.reloadMult;if(def.role==='ranged'&&this.faction(e.owner)?.rangedRate)cd/=this.faction(e.owner).rangedRate;if((def.role==='ranged'||def.role==='siege')&&wonderPowerFor(this,e.owner)?.faction==='jade')cd/=1.25;}e.cooldown=cd;
     const splash=e.kind==='unit'?(UNITS[e.type]?.splashRadius||(['catapult','warship'].includes(e.type)?4:0)):(BUILDINGS[e.type]?.splashRadius||0);
     if(splash>0)forEachNearbyUnit(this,target.x,target.z,splash,nearby=>{if(nearby.hp>0&&!nearby.embarked&&this.hostile(e.owner,nearby.owner)&&nearby!==target&&distance(nearby,target)<splash)this.hurt(nearby,amount*(e.type==='trebuchet'?.65:.58),e);});
     this.emit('attack',{entity:e,target,damage:amount,explosive:e.type==='firelancer',fireball:e.type==='trebuchet',cannonball:e.type==='bombard',javelin:e.type==='skirmisher'});
@@ -837,7 +844,7 @@ export class Simulation {
     const limit=this.halfWorld-9;
     for(let i=0;i<24;i++){const angle=this.rng()*Math.PI*2,r=12+this.rng()*23,x=clamp(tc.x+Math.cos(angle)*r,-limit,limit),z=clamp(tc.z+Math.sin(angle)*r,-limit,limit);if(this.buildValid(type,x,z,owner))return this.build(type,x,z,[worker.id],owner);}return false;
   }
-  tickAI(){const m=this.options.mode;if(this.options.multiplayer||['sandbox','tutorial','survival'].includes(m)||this.mission?.survival)return;const owner=1,p=this.players[1],difficulty=DIFFICULTIES[this.options.difficulty],tc=this.owned(1,'building','towncenter')[0];if(!tc)return;
+  tickAI(){const m=this.options.mode;if(this.options.multiplayer||['sandbox','tutorial','survival','endless'].includes(m)||this.mission?.survival)return;const owner=1,p=this.players[1],difficulty=DIFFICULTIES[this.options.difficulty],tc=this.owned(1,'building','towncenter')[0];if(!tc)return;
     this.assignEconomy(1);const workers=this.owned(1,'unit','villager');
     if(workers.length<22&&!tc.queue.some(q=>q.kind==='unit'))this.train(tc.id,'villager');
     if(this.capacity(1)-this.population(1)-this.reservedPopulation(1)<5&&!this.owned(1,'building','house').some(b=>b.progress<1))this.aiBuild('house');
@@ -966,6 +973,7 @@ export class Simulation {
       if(!this.owned(0,'unit','king').length&&!this.owned(0,'unit').length)return this.end(false,'Your royal vanguard fell before Oakhold could be rescued.');
       return;
     }
+    if(this.options.mode==='endless'){if(!this.owned(0,'building','towncenter').length)this.end(false,`Your fortified citadel endured ${this.wave} ${this.wave===1?'wave':'waves'} and claimed ${this.stats.kills} foes before falling.`);return;}
     if(!this.owned(0,'building','towncenter').length)return this.end(false,'Your last town center has fallen.');
     if(this.mission?.actFour||this.mission?.actFive)return;
     if(this.options.mode==='tutorial'){if(this.tutorialObjectives().every(o=>o.done))this.end(true,'Your first settlement is thriving. You are ready to rule.');return;}
@@ -993,7 +1001,8 @@ export class Simulation {
     this.tickProjectiles();
     this.aiClock+=dt;if(this.options.mode==='custom'||this.players.length>2)this.tickCustomAI(dt);else if(this.aiClock>=3*DIFFICULTIES[this.options.difficulty].ai){this.aiClock=0;this.tickAI();}
     const survival=this.options.mode==='survival'||this.mission?.survival;if(survival&&this.time>=this.nextWave&&this.wave<(this.mission?.waves||10))this.spawnWave();
-    if(this.options.mode==='survival'&&this.wave>0&&usesSkirmishRules(this)&&this.time>=(this.nextSurvivalAttackCheck??0)){
+    if(this.options.mode==='endless'&&this.time>=this.nextWave)spawnEndlessWave(this);
+    if((this.options.mode==='survival'||this.options.mode==='endless')&&this.wave>0&&usesSkirmishRules(this)&&this.time>=(this.nextSurvivalAttackCheck??0)){
       this.nextSurvivalAttackCheck=this.time+.5;
       tickCampaignAttacks(this,recoverSurvivalAttacker);
     }

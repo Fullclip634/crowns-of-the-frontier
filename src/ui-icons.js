@@ -7,7 +7,8 @@ export const ICON_MAP=Object.freeze({
   villager:'user-round',scout:'spyglass',spearman:'spear',archer:'bow-arrow',skirmisher:'spear',swordsman:'sword',knight:'chess-knight',ram:'siege-ram',catapult:'trebuchet',trebuchet:'trebuchet',monk:'church',king:'crown',sentinel:'shield-half',marksman:'crossbow',outrider:'lance',ironbreaker:'hammer',chukonu:'crossbow',firelancer:'lance',hero_alder:'crown',hero_sun:'crown',hero_raven:'crown',hero_iron:'crown',hero_jade:'crown',cart:'shopping-cart',tradecart:'shopping-cart',fishingboat:'fish',galley:'sailboat',warship:'ship',transport:'ship-cargo',tradecog:'ship-cargo',
   towncenter:'landmark',house:'house',farm:'farm-plot',mill:'wind',camp:'trees',mine:'pickaxe',barracks:'swords',range:'crossbow',stable:'lance',workshop:'hammer',blacksmith:'anvil',market:'store',tower:'watchtower',bombard:'bastion',keep:'castle',wall:'brick-wall',gate:'door-open',monastery:'church',wonder:'monument',dock:'anchor',
   economy:'coins',wheelbarrow:'shopping-cart',attack:'swords',armor:'shield',ranged:'bow-arrow',fortification:'brick-wall',fortifiedWall:'bastion',arrowslits:'watchtower',conscription:'shield-check',husbandry:'horseshoe',sanctuary:'church',shieldDrill:'shield-check',caravanLedger:'book-open',raidingParties:'spear',siegecraft:'anvil',imperialGunpowder:'sun',boilingOil:'bastion',fireArrows:'bow-arrow',seamanship:'ship-wheel',age:'crown',
-  tutorial:'graduation-cap',skirmish:'swords',regicide:'crown',survival:'shield',dominion:'landmark',sandbox:'tent-tree',tides:'sailboat',koth:'crown',deathmatch:'swords',siege:'castle',custom:'users-round',campaign:'book-open',multiplayer:'network',
+  pikeman:'spear',halberdier:'spear',longswordsman:'sword',champion:'sword',crossbowman:'crossbow',arbalester:'crossbow',cavalier:'chess-knight',paladin:'chess-knight',
+  tutorial:'graduation-cap',skirmish:'swords',regicide:'crown',survival:'shield',endless:'castle',dominion:'landmark',sandbox:'tent-tree',tides:'sailboat',koth:'crown',deathmatch:'swords',siege:'castle',custom:'users-round',campaign:'book-open',multiplayer:'network',
 });
 
 // 8x9 packed full-color hand-painted medieval icon atlas (src/ui-art/medieval-icons-atlas.webp)
@@ -23,10 +24,10 @@ export const PAINTED_ICONS=Object.freeze({
   // Core Units & Siege
   villager:[5,'common'],'user-round':[5,'common'],
   scout:[6,'uncommon'],spyglass:[6,'uncommon'],
-  spearman:[7,'uncommon'],spear:[7,'uncommon'],
+  spearman:[7,'uncommon'],spear:[7,'uncommon'],pikeman:[7,'rare'],halberdier:[7,'legendary'],
   archer:[8,'uncommon'],'bow-arrow':[8,'uncommon'],
-  swordsman:[9,'uncommon'],sword:[9,'uncommon'],
-  knight:[10,'rare'],'chess-knight':[10,'rare'],
+  swordsman:[9,'uncommon'],sword:[9,'uncommon'],longswordsman:[9,'rare'],champion:[9,'legendary'],
+  knight:[10,'rare'],'chess-knight':[10,'rare'],cavalier:[10,'epic'],paladin:[10,'legendary'],
   ram:[11,'rare'],'siege-ram':[11,'rare'],
   catapult:[12,'rare'],
   trebuchet:[13,'legendary'],
@@ -34,7 +35,7 @@ export const PAINTED_ICONS=Object.freeze({
   king:[15,'legendary'],age:[15,'legendary'],crown:[15,'legendary'],regicide:[15,'legendary'],koth:[15,'legendary'],
   // Civ Unique Troops, Hero Generals & Naval Fleet
   sentinel:[16,'epic'],'shield-half':[16,'epic'],
-  marksman:[17,'epic'],crossbow:[17,'epic'],
+  marksman:[17,'epic'],crossbow:[17,'epic'],crossbowman:[17,'rare'],arbalester:[17,'legendary'],
   outrider:[18,'epic'],lance:[18,'epic'],raidingParties:[18,'rare'],
   ironbreaker:[19,'epic'],
   chukonu:[20,'epic'],
@@ -63,7 +64,7 @@ export const PAINTED_ICONS=Object.freeze({
   blacksmith:[42,'rare'],anvil:[42,'rare'],
   market:[43,'uncommon'],store:[43,'uncommon'],
   tower:[44,'rare'],watchtower:[44,'rare'],arrowslits:[44,'epic'],
-  keep:[45,'epic'],castle:[45,'epic'],siege:[45,'epic'],
+  keep:[45,'epic'],castle:[45,'epic'],siege:[45,'epic'],endless:[45,'legendary'],
   wall:[46,'common'],'brick-wall':[46,'common'],
   gate:[47,'common'],
   monastery:[48,'epic'],church:[48,'epic'],

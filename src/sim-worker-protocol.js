@@ -15,7 +15,7 @@ export const WORKER_COMMANDS=Object.freeze([
 const FORWARDED_EVENTS=new Set([
   'notice','kingdom-defeated','remnants-revealed','ally-support','donation',
   'complete','trained','research','sound','alarm','raid','wave','capture',
-  'attack','projectile-impact','death','heal','wildlife-killed','hero-skill','hero-levelup',
+  'attack','projectile-impact','death','heal','wildlife-killed','endless-bounty','hero-skill','hero-levelup',
   'veteran','spoils','boiling-oil','wonder-started','wonder-completed',
   'convert-chant','converted','relic-pickup','relic-deposit','relic-drop','trade-gold',
   'campaign-stage','campaign-event','campaign-sidequest','campaign-checkpoint','end',
@@ -345,6 +345,8 @@ export function encodeWorkerDelta(session,{steps=0,tickMs=0,includeSaveMeta=fals
     nextAttack:sim.nextAttack,
     hold:sim.hold,
     enemyHold:sim.enemyHold,
+    customRelicHold:sim.customRelicHold?{...sim.customRelicHold}:null,
+    customShrineHold:sim.customShrineHold?{...sim.customShrineHold}:null,
     wonderTime:sim.wonderTime?[...sim.wonderTime]:[0,0],
     wonderTargets:sim.wonderTargets?[...sim.wonderTargets]:null,
     stats:sim.stats,
@@ -507,6 +509,8 @@ export function applyWorkerDelta(shadow,packet,{view=null,onEvent=null,paletteCo
   shadow.nextAttack=packet.nextAttack;
   shadow.hold=packet.hold;
   shadow.enemyHold=packet.enemyHold;
+  if(packet.customRelicHold!==undefined)shadow.customRelicHold=packet.customRelicHold;
+  if(packet.customShrineHold!==undefined)shadow.customShrineHold=packet.customShrineHold;
   shadow.wonderTime=packet.wonderTime;
   if(packet.wonderTargets!==null&&packet.wonderTargets!==undefined)shadow.wonderTargets=packet.wonderTargets;
   shadow.stats=packet.stats;

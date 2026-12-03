@@ -1,4 +1,5 @@
 import {LIMESTONE_VALE,isLimestoneVale,VALE_SIZE} from './limestone-vale.js';
+import {UNIT_UPGRADE_ICONS,UNIT_UPGRADE_TECH_DEFS} from './unit-upgrades.js';
 export const WORLD = 160;
 export const AGES = ['Frontier Age', 'Feudal Age', 'Castle Age', 'Imperial Age'];
 export const RESOURCE = { food: 'Food', wood: 'Timber', gold: 'Gold', stone: 'Stone' };
@@ -97,6 +98,7 @@ export const MODES = [
   {id:'skirmish',name:'Clash of crowns',label:'CONQUEST',desc:'Build an empire from a humble frontier village. Destroy every enemy town center to win.',tag:'Skirmish',objective:'Destroy the rival town center.',time:'20–40 min'},
   {id:'regicide',name:'Crownfall',label:'PROTECT THE SOVEREIGN',desc:'Every kingdom has a weakness. Defend your sovereign and hunt the enemy ruler in a Castle Age battle.',tag:'Regicide',objective:'Defeat the rival sovereign. Keep your own ruler alive.',time:'15–30 min'},
   {id:'survival',name:'The last bastion',label:'HOLD THE LINE',desc:'The warbands are coming. Fortify your town and survive ten increasingly dangerous waves.',tag:'Survival',objective:'Survive 10 waves and eliminate their soldiers.',time:'18–25 min'},
+  {id:'endless',name:'Citadel siege',label:'ENDLESS DEFENSE',desc:'Command a fortified Castle Age citadel against endlessly escalating siege waves and every-5th-wave Boss Warlord Heroes.',tag:'Endless',objective:'Defend your fortified citadel as many waves as possible.',time:'Endless'},
   {id:'dominion',name:'The sacred valley',label:'CONTROL THE FRONTIER',desc:'Capture the three ancient shrines with a land army. Hold all three for three minutes.',tag:'Dominion',objective:'Hold all 3 shrines for 180 seconds, or destroy the rival town center.',time:'20–35 min'},
   {id:'wonder',name:'An empire eternal',label:'LEAVE A LEGACY',desc:'Reach the Imperial Age, raise a grand monument, and defend it for four minutes.',tag:'Wonder race',objective:'Defend a completed monument for 240 seconds, or conquer the rival.',time:'25–45 min'},
   {id:'sandbox',name:'A quiet kingdom',label:'BUILD WITHOUT PRESSURE',desc:'Shape a peaceful realm with abundant supplies. Explore every unit, building, and technology.',tag:'Sandbox',objective:'Build and explore at your own pace. No enemy attacks.',time:'At your pace'},
@@ -135,8 +137,9 @@ Object.assign(TECHS,{
   imperialGunpowder:{name:'Imperial gunpowder',desc:'Jade unique technology: Fire Lancers, Repeating Crossbowmen, and Giant Trebuchets deal +20% explosive damage.',faction:'jade',at:['workshop','blacksmith'],cost:{wood:220,gold:260},max:1,age:2,time:45},
   boilingOil:{name:'Boiling oil',desc:'Fortified Gatehouses automatically pour scorching molten oil onto hostile soldiers and siege rams bashing the gate.',at:['keep','towncenter'],cost:{wood:180,gold:200,stone:120},max:1,age:2,time:38},
   fireArrows:{name:'Flaming arrows',desc:'Watchtowers, Castles, and Archers fire blazing arrows dealing +30% bonus damage to siege engines and buildings.',at:['blacksmith','range','keep'],cost:{wood:200,gold:180},max:1,age:2,time:38},
+  ...UNIT_UPGRADE_TECH_DEFS,
 });
-Object.assign(ICONS,{sentinel:'♜',marksman:'➶',outrider:'♞',ironbreaker:'⚒',chukonu:'➶',firelancer:'☄',trebuchet:'☄',hero_alder:'♛',hero_sun:'♛',hero_raven:'♛',hero_iron:'♛',hero_jade:'♛',shieldDrill:'⛨',caravanLedger:'⚖',raidingParties:'⚑',siegecraft:'⚙',imperialGunpowder:'☄',boilingOil:'🔥',fireArrows:'➶'});
+Object.assign(ICONS,{sentinel:'♜',marksman:'➶',outrider:'♞',ironbreaker:'⚒',chukonu:'➶',firelancer:'☄',trebuchet:'☄',hero_alder:'♛',hero_sun:'♛',hero_raven:'♛',hero_iron:'♛',hero_jade:'♛',shieldDrill:'⛨',caravanLedger:'⚖',raidingParties:'⚑',siegecraft:'⚙',imperialGunpowder:'☄',boilingOil:'🔥',fireArrows:'➶',endless:'♜',...UNIT_UPGRADE_ICONS});
 UNITS.cart={name:'Supply caravan',desc:'A campaign supply wagon. Escort it with military units; it cannot attack or be trained.',cost:{},hp:240,damage:0,range:0,speed:3.2,time:0,age:0,at:[],role:'quest',vision:14,radius:1.15};
 ICONS.cart='▰';
 FACTIONS.alder.desc+=' Unique sentinel infantry and Shield drill reinforce the frontline.';

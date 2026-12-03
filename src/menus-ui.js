@@ -10,6 +10,7 @@ import {terrainBiome} from './terrain-biomes.js';
 import {mapPreviewSvg} from './map-preview.js';
 import {AI_PERSONALITIES} from './ai-personalities.js';
 import {REPLAY_VERSION} from './replay.js';
+import {readEndlessRecord} from './endless-siege.js';
 
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -158,7 +159,7 @@ export function skirmishHubMarkup({mode='skirmish',faction='alder',difficulty='n
   const modeCards=modes.map(m=>`<button type="button" class="hub-mode-card ${m.id===activeMode.id?'active':''}" data-hub-mode="${m.id}" aria-pressed="${m.id===activeMode.id}">
     <span class="hub-mode-icon">${uiIcon(m.id)}</span>
     <div><strong>${esc(m.tag)}</strong><small>${esc(m.name)}</small></div>
-    <em>${esc(m.time||'')}</em>
+    <em>${esc(m.id==='endless'&&readEndlessRecord()?.bestWave?`Best W${readEndlessRecord().bestWave}`:(m.time||''))}</em>
   </button>`).join('');
 
   const civCards=Object.entries(FACTIONS).map(([id,f])=>{

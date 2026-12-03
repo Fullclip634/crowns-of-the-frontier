@@ -1,6 +1,7 @@
 import {UI_ICONS as ICONS,uiIcon} from './ui-icons.js';
 import {AGES,UNITS,BUILDINGS,TECHS,FACTIONS,AGE_COSTS,availableTo,costText} from './data.js';
 import {WONDER_POWERS} from './heroes.js';
+import {unitUpgradePrerequisitesMet} from './unit-upgrades.js';
 
 const AGE_ROMAN=['I','II','III','IV'];
 
@@ -13,6 +14,7 @@ export function technologyState(sim,type,kind,faction){
   if(kind==='tech'&&player.tech[type]>=d.max)return {status:'Completed',tone:'done',site:null};
   if(kind==='tech'&&sites.some(b=>b.queue.some(q=>q.kind==='tech'&&q.type===type)))return {status:'Research queued',tone:'active',site:null};
   if(player.age<d.age)return {status:`Requires ${AGES[d.age]}`,tone:'locked',site:null};
+  if(kind==='tech'&&d.requires&&!unitUpgradePrerequisitesMet(player,type))return {status:`Requires ${TECHS[d.requires]?.name||d.requires}`,tone:'locked',site:null};
   if(kind==='tech'&&player.tech[type]>=Math.min(d.max,player.age+1))return {status:'Advance an age for the next level',tone:'locked',site:null};
   if(!sites.length)return {status:`Build ${d.at.map(t=>BUILDINGS[t].name).join(' / ')}`,tone:'need',site:null};
   const cost=kind==='unit'?sim.cost(d.cost,0,'unit',type):Object.fromEntries(Object.entries(d.cost).map(([r,n])=>[r,n*((player.tech[type]||0)+1)]));

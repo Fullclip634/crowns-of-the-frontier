@@ -13,7 +13,8 @@ import {fortifyKingdomWalls,fortificationReserved} from './ai-fortifications.js'
 import {healableUnit,mechanicalUnit} from './maintenance.js';
 import {applyPersonalityProfile} from './ai-personalities.js';
 import {orderCoastalTransport,usesSkirmishRules} from './skirmish-modes.js';
-import {MEDIEVAL_EXPANSION_RULES_VERSION} from './replay.js';
+import {MEDIEVAL_EXPANSION_RULES_VERSION,IMPERIAL_UPGRADES_RULES_VERSION} from './replay.js';
+import {isUnitUpgradeTech,unitUpgradePrerequisitesMet} from './unit-upgrades.js';
 import {canGatherWildlife} from './wildlife.js';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const WOUNDED_HP=.28,SIEGE_WOUNDED_HP=.5,RECOVERY_RELEASE_SECONDS=60,RECOVERY_RELEASE_HP=.4;
@@ -298,9 +299,10 @@ export function rebalanceSurplusMarket(sim,owner,buildings){
   if(!res)return 0;
   let trades=0;
   // Convert stockpiled late-game food/wood into gold so Hard/Brutal AI sustains siege, knights, and Imperial upgrades.
-  const goldTarget=(sim.players[owner]?.age||0)>=3?2200:1400;
+  const imperialScaling=(sim.players[owner]?.age||0)>=3&&sim.simulationRules>=IMPERIAL_UPGRADES_RULES_VERSION;
+  const goldTarget=imperialScaling?2200:1400;
   for(const type of ['food','wood']){
-    const floor=type==='food'&&(sim.players[owner]?.age||0)>=3&&(res.gold||0)>=1400?3600:2200;
+    const floor=type==='food'&&imperialScaling&&(res.gold||0)>=1400?3600:2200;
     while(trades<3&&(res[type]||0)>floor&&(res.gold||0)<goldTarget){
       if(!sim.trade(type,false,owner))break;
       trades++;
@@ -432,7 +434,7 @@ export function installCommanderAI(Simulation){
       const setupTime=this.options.valeSettlements===1&&['story','normal'].includes(this.difficulty(owner))?55:0;
       if(this.time<VALE_AI_START[this.difficulty(owner)]+setupTime)return;
     }
-    if(this.options.multiplayer&&this.options.mode!=='custom'||['sandbox','tutorial','survival'].includes(this.options.mode)||this.mission?.survival)return;
+    if(this.options.multiplayer&&this.options.mode!=='custom'||['sandbox','tutorial','survival','endless'].includes(this.options.mode)||this.mission?.survival)return;
     const state=stateFor(this,owner),player=this.players[owner],profile=applyPersonalityProfile(AI_PROFILES[this.difficulty(owner)],player?.aiPersonality||this.options.aiPersonality);
     const capital=this.owned(owner,'building','towncenter')[0];
     if(!capital){
@@ -478,7 +480,7 @@ export function installCommanderAI(Simulation){
     // Every settlement already starts with a mill, and farms are placed next to
     // a town centre, so a second mill only competed for early timber.
     const priorities=['barracks',...(player.age>=1?['range','stable','blacksmith','market']:[]),...(player.age>=2?['workshop','monastery']:[])];
-    const productionCap=type=>type==='barracks'?1+Math.min(2,player.age):['range','stable'].includes(type)?1+Math.min(1,Math.max(0,player.age-1)):type==='workshop'?(player.age>=3&&this.simulationRules>=MEDIEVAL_EXPANSION_RULES_VERSION?2:1):1;
+    const productionCap=type=>type==='barracks'?1+Math.min(2,player.age):['range','stable'].includes(type)?1+Math.min(1,Math.max(0,player.age-1)):type==='workshop'?(player.age>=3&&this.simulationRules>=IMPERIAL_UPGRADES_RULES_VERSION?2:1):1;
     // Extra production only when the economy can actually carry it. Spending the
     // timber a settlement needs for camps and farms on a second barracks starved
     // expansion, which is a worse opponent than a slow one.
@@ -494,15 +496,18 @@ export function installCommanderAI(Simulation){
       const unitCost=this.cost(UNITS[type].cost,owner,'unit',type);
       if(Object.entries(unitCost).every(([r,cost])=>player.resources[r]-cost>=(reserve[r]||0))&&this.train(b.id,type))plan.queued[type]=(plan.queued[type]||0)+1;
     }
-    if(!state.budget.savingAge)for(const tech of ['shieldDrill','caravanLedger','raidingParties','siegecraft','imperialGunpowder','conscription','arrowslits','fireArrows','boilingOil','wheelbarrow','sanctuary','economy','attack','armor','ranged','husbandry','fortification','fortifiedWall','seamanship']){
+    if(!state.budget.savingAge)for(const tech of ['pikeman','longswordsman','crossbowman','cavalier','halberdier','champion','arbalester','paladin','shieldDrill','caravanLedger','raidingParties','siegecraft','imperialGunpowder','conscription','arrowslits','fireArrows','boilingOil','wheelbarrow','sanctuary','economy','attack','armor','ranged','husbandry','fortification','fortifiedWall','seamanship']){
       if(!availableTo(TECHS[tech],player.faction))continue;
+      if(isUnitUpgradeTech(tech)&&this.simulationRules<IMPERIAL_UPGRADES_RULES_VERSION)continue;
       // A tech that cannot be researched yet must not consume the single
       // research slot for this tick and starve the affordable upgrades.
       if(player.age<TECHS[tech].age)continue;
+      if(!unitUpgradePrerequisitesMet(player,tech))continue;
       if(player.tech[tech]>=Math.min(TECHS[tech].max,player.age+1))continue;
       // Fortifying an empty kingdom is wasted spending; only upgrade a real perimeter.
       if(tech==='fortifiedWall'&&!buildings.some(b=>b.type==='wall'||b.type==='gate'))continue;
-      const site=buildings.find(b=>b.progress>=1&&!b.queue.length&&TECHS[tech].at.includes(b.type));if(site&&this.canAfford(Object.fromEntries(Object.entries(TECHS[tech].cost).map(([r,c])=>[r,c*(player.tech[tech]+1)])),owner)){this.research(site.id,tech);break;}
+      const allowQueued=isUnitUpgradeTech(tech);
+      const site=buildings.find(b=>b.progress>=1&&(allowQueued?(b.queue.length<2&&!b.queue.some(q=>q.kind==='tech')):!b.queue.length)&&TECHS[tech].at.includes(b.type));if(site&&this.canAfford(Object.fromEntries(Object.entries(TECHS[tech].cost).map(([r,c])=>[r,c*(player.tech[tech]+1)])),owner)){this.research(site.id,tech);break;}
     }
     const scoutScale=this.simulationRules===0||this.worldSize<=160?1:this.worldSize/160;
     const clampScout=(x,z)=>[Math.max(-this.halfWorld+10,Math.min(this.halfWorld-10,x)),Math.max(-this.halfWorld+10,Math.min(this.halfWorld-10,z))];
@@ -588,7 +593,7 @@ export function installCommanderAI(Simulation){
     }
     if(phase==='attack'&&this.time>=nextAttack+55){if(multiKingdom)state.nextAttack=this.time+30;else this.nextAttack=this.time+30;}
     const king=this.owned(owner,'unit','king')[0];if(king&&king.hp<king.maxHp*.8)this.command([king.id],{type:'move',x:tc.x+8,z:tc.z-8});
-    if((this.options.mode==='dominion'||this.options.mode==='koth'||this.mission?.dominion)&&phase!=='defend'&&this.time>70){
+    if((this.options.mode==='dominion'||this.options.mode==='koth'||this.mission?.dominion||(this.options.mode==='custom'&&this.options.victory==='shrine'))&&phase!=='defend'&&this.time>70){
       if(this.options.map==='coast'&&usesSkirmishRules(this)){
         const available=ready.filter(e=>UNITS[e.type].damage>0&&e.order?.type!=='board');
         for(const shrine of this.candidatesFor('shrine').filter(e=>!this.allied(owner,e.owner))){

@@ -28,7 +28,16 @@ export const PLAYER_COLORS=[0x48abc2,0xe07566,0xe6c064,0x73b67b,0xb98ed2,0x66cec
 // would vanish against dark terrain and against the pale UI respectively.
 export const COLORBLIND_PLAYER_COLORS=[0x0072b2,0xd55e00,0xf0e442,0x009e73,0xcc79a7,0x56b4e9,0xe69f00,0xd9d9d9];
 export const playerPalette=colorblind=>colorblind?COLORBLIND_PLAYER_COLORS:PLAYER_COLORS;
-export const VICTORY_RULES={annihilation:{name:'Destroy all buildings',desc:'A kingdom is eliminated when its last building falls, including walls and foundations. Its remaining army surrenders. Your alliance wins when every opposing kingdom is eliminated.'},capital:{name:'Capital conquest',desc:'Destroy every town center belonging to each opposing kingdom. Losing the last town center eliminates that kingdom.'},conquest:{name:'Total conquest',desc:'Destroy all opposing buildings and units. Surviving villagers can rebuild. Your alliance must eliminate every opposing kingdom.'}};
+export const VICTORY_RULES={
+  annihilation:{name:'Destroy all buildings',desc:'A kingdom is eliminated when its last building falls, including walls and foundations. Its remaining army surrenders. Your alliance wins when every opposing kingdom is eliminated.'},
+  capital:{name:'Capital conquest',desc:'Destroy every town center belonging to each opposing kingdom. Losing the last town center eliminates that kingdom.'},
+  conquest:{name:'Total conquest',desc:'Destroy all opposing buildings and units. Surviving villagers can rebuild. Your alliance must eliminate every opposing kingdom.'},
+  regicide:{name:'Regicide (Crownfall)',desc:'Every kingdom starts with a Sovereign King and a Castle. Assassinating a rival’s Sovereign eliminates their entire kingdom immediately.'},
+  relic:{name:'Sacred Relic victory',desc:'Capture and enshrine all 5 Sacred Relics across your alliance’s Monasteries and hold them for 180 seconds, or eliminate every opposing kingdom.'},
+  shrine:{name:'Sacred Shrines (Dominion)',desc:'Capture and hold all 3 central Ancient Shrines across your alliance for 180 seconds, or eliminate every opposing kingdom.'},
+};
+export const CUSTOM_HOLD_VICTORY_SECONDS=180;
+export const CUSTOM_RELIC_VICTORY_COUNT=5;
 
 export function battlePreset(preset='2v2'){
   const n=preset==='4v4'||preset==='ffa8'?8:preset==='3v3'?6:4,split=preset==='1v3'?1:n/2;
@@ -167,6 +176,10 @@ function initializeBattle(sim){
     if(player.age>=1)for(let i=0;i<6;i++)sim.addUnit(i%3?'spearman':'archer',owner,x+20+i%3*2,z+4+Math.floor(i/3)*2);
     if(player.age>=1)sim.addBuilding('range',owner,x+1,z-14,true);
     if(player.age>=2){sim.addBuilding('stable',owner,x-15,z-1,true);sim.addBuilding('blacksmith',owner,x+19,z+15,true);}
+    if(sim.options.victory==='regicide'){
+      sim.addUnit('king',owner,x,z-8);
+      if(!sim.owned(owner,'building','keep').length)sim.addBuilding('keep',owner,x+12,z-13,true);
+    }
   });
   if(sim.options.map==='coast')kingdoms.forEach(({player,owner})=>{const z=player.start.z,sign=Math.sign(player.start.x),mid=Math.sin(z*.03)*2;
     sim.addBuilding('dock',owner,mid+sign*17.5,z,true);sim.addUnit('fishingboat',owner,mid+sign*8,z+5);if(player.age>=1)sim.addUnit('galley',owner,mid+sign*8,z-6);sim.addUnit('transport',owner,mid+sign*8,z+14);
@@ -193,6 +206,31 @@ function initializeBattle(sim){
   if(sim.simulationRules>=MEDIEVAL_EXPANSION_RULES_VERSION)seedDeerHerds(sim,{seedOffset:31});
   seedCountrysideLivestock(sim,{seedOffset:41});
   seedSacredRelics(sim,{seedOffset:37});
+  if(sim.options.victory==='shrine'){
+    const scale=sim.worldSize/WORLD;
+    const spots=[[-24*scale,-20*scale],[0,0],[24*scale,20*scale]];
+    for(const [sx,sz] of spots){
+      let chosen=null;
+      for(let r=0;r<=26&&!chosen;r+=3){
+        const steps=r===0?1:12;
+        for(let i=0;i<steps;i++){
+          const a=i*Math.PI*2/steps,px=sx+Math.cos(a)*r,pz=sz+Math.sin(a)*r;
+          if(Math.abs(px)>sim.halfWorld-10||Math.abs(pz)>sim.halfWorld-10)continue;
+          if(sim.isWater(px,pz)||bridgeFootprint(sim.options.map,px,pz,5))continue;
+          if(sim.barriers?.some(b=>Math.hypot(b.x-px,b.z-pz)<b.r+4))continue;
+          if(sim.entities.some(e=>e.hp>0&&e.kind==='building'&&Math.hypot(e.x-px,e.z-pz)<e.r+6))continue;
+          chosen={x:px,z:pz};break;
+        }
+      }
+      if(chosen){
+        for(const e of sim.entities)if(e.hp>0&&e.kind==='resource'&&!e.water&&Math.hypot(e.x-chosen.x,e.z-chosen.z)<6.5)e.hp=0;
+        sim.addShrine(chosen.x,chosen.z);
+      }
+    }
+    sim.revision++;
+  }
+  sim.customRelicHold={team:null,seconds:0};
+  sim.customShrineHold={team:null,seconds:0};
   for(let owner=0;owner<sim.players.length;owner++){
     sim.assignEconomy(owner);
     if(sim.players[owner]?.age>=2)spawnHeroGeneral(sim,owner);
@@ -209,7 +247,14 @@ function initializeBattle(sim){
 }
 
 export function installCustomBattle(Simulation){
-  const p=Simulation.prototype,initialize=p.initialize,tickAI=p.tickAI,checkVictory=p.checkVictory,updateFog=p.updateFog,serialize=p.serialize,restore=Simulation.restore,hurt=p.hurt,emit=p.emit;
+  const p=Simulation.prototype,initialize=p.initialize,tick=p.tick,tickAI=p.tickAI,checkVictory=p.checkVictory,updateFog=p.updateFog,serialize=p.serialize,restore=Simulation.restore,hurt=p.hurt,emit=p.emit;
+  const finishTeamVictory=(sim,winningTeam,reason)=>{
+    if(sim.ended)return;
+    const playerTeam=sim.players[0]?.team;
+    const won=winningTeam===playerTeam&&!sim.options.spectator;
+    sim.ended={won,reason,winningTeam,...(sim.options.spectator?{spectator:true}:{})};
+    sim.emit('end',sim.ended);
+  };
   p.donateResources=function(from,to,type,amount){
     if((this.options.mode!=='custom'&&!this.mission?.actFour&&!this.mission?.actFive)||this.ended||!Number.isInteger(from)||!Number.isInteger(to)||from===to||!['food','wood','gold','stone'].includes(type)||!Number.isSafeInteger(amount)||amount<1||amount>1000000)return false;
     const sender=this.players[from],recipient=this.players[to];
@@ -218,6 +263,56 @@ export function installCustomBattle(Simulation){
     this.emit('donation',{from,to,resource:type,amount});return true;
   };
   p.initialize=function(){if(this.options.mode==='custom')initializeBattle(this);else initialize.call(this);};
+  p.tick=function(dt){
+    tick.call(this,dt);
+    if(this.options.mode!=='custom'||this.ended)return;
+    if(this.options.victory==='relic'){
+      const byTeam=new Map();
+      for(const b of this.candidatesFor('building')){
+        if(b.hp<=0||b.type!=='monastery'||b.progress<1||!(b.relics>0))continue;
+        const pl=this.players[b.owner];
+        if(!pl||pl.defeated)continue;
+        byTeam.set(pl.team,(byTeam.get(pl.team)||0)+b.relics);
+      }
+      let leader=null;
+      for(const [team,count] of byTeam)if(count>=CUSTOM_RELIC_VICTORY_COUNT){leader=team;break;}
+      this.customRelicHold??={team:null,seconds:0};
+      if(leader!==null){
+        if(this.customRelicHold.team!==leader){
+          this.customRelicHold={team:leader,seconds:0};
+          const friendly=leader===this.players[0]?.team;
+          this.emit('notice',{message:friendly?'Your alliance holds all 5 Sacred Relics! Defend your Monasteries for 03:00 to win!':`Team ${leader} has enshrined all 5 Sacred Relics! 03:00 until Relic Victory!`,tone:friendly?'':'warning'});
+        }
+        this.customRelicHold.seconds+=dt;
+        if(this.customRelicHold.seconds>=CUSTOM_HOLD_VICTORY_SECONDS){
+          finishTeamVictory(this,leader,leader===this.players[0]?.team?'Your alliance secured Sacred Relic Victory!':`Team ${leader} claimed Sacred Relic Victory.`);
+        }
+      }else if(this.customRelicHold.team!==null||this.customRelicHold.seconds>0){
+        this.customRelicHold={team:null,seconds:0};
+      }
+    }else if(this.options.victory==='shrine'){
+      const shrines=this.candidatesFor('shrine').filter(s=>s.hp>0);
+      this.customShrineHold??={team:null,seconds:0};
+      let leader=null;
+      if(shrines.length>0&&shrines.every(s=>s.owner>=0&&this.players[s.owner]&&!this.players[s.owner].defeated)){
+        const teams=new Set(shrines.map(s=>this.players[s.owner].team));
+        if(teams.size===1)leader=[...teams][0];
+      }
+      if(leader!==null){
+        if(this.customShrineHold.team!==leader){
+          this.customShrineHold={team:leader,seconds:0};
+          const friendly=leader===this.players[0]?.team;
+          this.emit('notice',{message:friendly?'Your alliance controls every Ancient Shrine! Hold them for 03:00 to win!':`Team ${leader} controls every Ancient Shrine! 03:00 until Dominion Victory!`,tone:friendly?'':'warning'});
+        }
+        this.customShrineHold.seconds+=dt;
+        if(this.customShrineHold.seconds>=CUSTOM_HOLD_VICTORY_SECONDS){
+          finishTeamVictory(this,leader,leader===this.players[0]?.team?'Your alliance held the Sacred Shrines and won!':`Team ${leader} held every Ancient Shrine.`);
+        }
+      }else if(this.customShrineHold.team!==null||this.customShrineHold.seconds>0){
+        this.customShrineHold={team:null,seconds:0};
+      }
+    }
+  };
   p.tickAI=function(){if(this.options.mode!=='custom')return tickAI.call(this);for(let owner=1;owner<this.players.length;owner++)if(!this.players[owner].defeated)tickAI.call(this,owner);};
   p.tickCustomAI=function(dt){
     const stagger=dt<=.5;
@@ -251,13 +346,14 @@ export function installCustomBattle(Simulation){
   p.resign=function(owner=0){if(this.options.mode!=='custom'||this.ended)return false;this.eliminateKingdom(owner,'Resigned');this.checkVictory();return true;};
   p.checkVictory=function(){
     if(this.options.mode!=='custom')return checkVictory.call(this);
-    const kingdoms=this.players.map(()=>({buildings:0,hasTownCenter:false,units:0}));
+    const kingdoms=this.players.map(()=>({buildings:0,hasTownCenter:false,units:0,hasKing:false}));
     for(const e of this.candidatesFor('building'))if(e.hp>0&&e.owner>=0){const k=kingdoms[e.owner];k.buildings++;if(e.type==='towncenter')k.hasTownCenter=true;}
-    for(const e of this.candidatesFor('unit'))if(e.hp>0&&e.owner>=0)kingdoms[e.owner].units++;
+    for(const e of this.candidatesFor('unit'))if(e.hp>0&&e.owner>=0){const k=kingdoms[e.owner];k.units++;if(e.type==='king')k.hasKing=true;}
     for(let owner=0;owner<this.players.length;owner++){
       const player=this.players[owner];if(player.defeated)continue;
-      const {buildings,hasTownCenter,units}=kingdoms[owner];
-      if(this.options.victory==='capital'?!hasTownCenter:this.options.victory==='conquest'?!buildings&&!units:!buildings)this.eliminateKingdom(owner,'Victory condition reached');
+      const {buildings,hasTownCenter,units,hasKing}=kingdoms[owner];
+      const eliminated=this.options.victory==='regicide'?!hasKing:this.options.victory==='capital'?!hasTownCenter:this.options.victory==='conquest'?!buildings&&!units:!buildings;
+      if(eliminated)this.eliminateKingdom(owner,this.options.victory==='regicide'?'Sovereign defeated':'Victory condition reached');
       if(this.options.revealRemnants&&!player.defeated&&!hasTownCenter&&buildings<=5&&!this.revealedOwners.includes(owner)){
         this.revealedOwners.push(owner);this.emit('remnants-revealed',{owner,name:player.name});this.updateFog();
       }
@@ -271,8 +367,8 @@ export function installCustomBattle(Simulation){
     const owner=data.owner??data.entity?.owner,stats=this.players?.[owner]?.battleStats;
     if(stats){if(type==='gathered')stats.gathered+=data.amount;if(type==='trained'||type==='stat-trained')stats.trained++;if(type==='complete'||type==='stat-complete')stats.built++;}
   }return emit.call(this,type,data);};
-  p.serialize=function(){return {...serialize.call(this),aiStates:this.aiStates||null,teamAlarms:this.teamAlarms||{},revealedOwners:this.revealedOwners||[]};};
-  Simulation.restore=function(data){const sim=restore.call(this,data);sim.aiStates=data.aiStates?JSON.parse(JSON.stringify(data.aiStates)):sim.options.mode==='custom'?{}:null;sim.teamAlarms=JSON.parse(JSON.stringify(data.teamAlarms||{}));sim.revealedOwners=data.revealedOwners||[];if(sim.options.mode==='custom'){if(!data.options.aiPace)sim.options.aiPace='aggressive';sim.players.forEach(player=>{player.battleStats??=emptyStats();player.aiClock??=0;});}sim.updateFog();return sim;};
+  p.serialize=function(){return {...serialize.call(this),aiStates:this.aiStates||null,teamAlarms:this.teamAlarms||{},revealedOwners:this.revealedOwners||[],customRelicHold:this.customRelicHold||null,customShrineHold:this.customShrineHold||null};};
+  Simulation.restore=function(data){const sim=restore.call(this,data);sim.aiStates=data.aiStates?JSON.parse(JSON.stringify(data.aiStates)):sim.options.mode==='custom'?{}:null;sim.teamAlarms=JSON.parse(JSON.stringify(data.teamAlarms||{}));sim.revealedOwners=data.revealedOwners||[];sim.customRelicHold=data.customRelicHold?{...data.customRelicHold}:{team:null,seconds:0};sim.customShrineHold=data.customShrineHold?{...data.customShrineHold}:{team:null,seconds:0};if(sim.options.mode==='custom'){if(!data.options.aiPace)sim.options.aiPace='aggressive';sim.players.forEach(player=>{player.battleStats??=emptyStats();player.aiClock??=0;});}sim.updateFog();return sim;};
 }
 
 export function visibilityFor(sim,owner,explored,observer=false){

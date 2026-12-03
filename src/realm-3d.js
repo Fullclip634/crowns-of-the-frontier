@@ -24,6 +24,8 @@ import {updateBuildingDamageVisuals} from './building-damage-visuals.js';
 import {selectionColorHex} from './selection-overlays.js';
 import {fordAt} from './map-water.js';
 import {retainedEpicPropGeometries} from './epic-props-art.js';
+import {retainedImperialWildlifeGeometries} from './imperial-wildlife-art.js';
+import {unitVisualTierKey} from './unit-upgrades.js';
 
 export function forestTransform(view,base,id,leaves=false,fall=null){
   const pose=view.forestPose??=new THREE.Matrix4(),rotation=view.forestRotation??=new THREE.Matrix4();pose.copy(base);
@@ -255,7 +257,7 @@ export function installRealm3D(WorldView){
     const sameSimulation=this.sim===sim;
     this.hideGhost();this.ghost.userData.type=null;
     if(this.forestShadow){this.forestShadow.material?.dispose?.();this.forestShadow=null;}
-    this.landscape=new Landscape(sim.options.seed,sim.options.map,sim.worldSize,sim.spawnPositions,sim.startingSites);this.foundationHeights=new Map();this.forest=[];this.forestLodState=new Map();this.forestRefresh=undefined;this.waterMeshes=[];this.frameFrustum=null;this.wildlifeEntities=null;this.wildlifeEntitiesRef=null;this.lastArchCheckKey='';this.lastForestFogRev=undefined;this.lastForestResRev=undefined;this.lastForestMenu=undefined;this.lastForestThreshold=undefined;
+    this.landscape=new Landscape(sim.options.seed,sim.options.map,sim.worldSize,sim.spawnPositions,sim.startingSites);this.foundationHeights=new Map();this.forest=[];this.forestLodState=new Map();this.forestRefresh=undefined;this.waterMeshes=[];this.frameFrustum=null;this.wildlifeEntities=null;this.wildlifeEntitiesRef=null;this.lastArchCheckKey='';this.lastUnitTierKey=undefined;this.lastForestFogRev=undefined;this.lastForestResRev=undefined;this.lastForestMenu=undefined;this.lastForestThreshold=undefined;
     while(this.teamMaterials.length<sim.players.length){const material=this.teamMaterials[0].clone();this.teamMaterials.push(material);if(this.roofMaterials){const roof=this.roofMaterials[0].clone();this.roofMaterials.push(roof);this.materials['teamRoof'+(this.roofMaterials.length-1)]=roof;}}
     attach.call(this,sim);if(this.materials)scaffoldMaterials(this,0);this.camera.far=Math.max(400,sim.worldSize*2);this.camera.updateProjectionMatrix();const home=sim.owned(0,'building','towncenter')[0];if(!sameSimulation&&home)this.focus(home.x,home.z);this.scene.fog.near=115;this.scene.fog.far=275;
   };
@@ -313,7 +315,7 @@ export function installRealm3D(WorldView){
   };
   p.foliageFog=function(menu){this.forestFog(menu);};
   p.releaseNode=function(node){
-    const sharedMaterials=new Set([...Object.values(this.materials),...this.teamMaterials,...(this.sceneryFogMaterials?.values()||[]),...(this.scaffoldDriftwoodMat?[this.scaffoldDriftwoodMat]:[]),...(this.scaffoldOakMat?[this.scaffoldOakMat]:[]),...(this.scaffoldPlankMat?[this.scaffoldPlankMat]:[])]),sharedGeometry=new Set([...Object.values(this.geo),...(this.authoredGeometry||[]),...(this.sharedModelGeometry||[]),...retainedEpicPropGeometries()]);
+    const sharedMaterials=new Set([...Object.values(this.materials),...this.teamMaterials,...(this.sceneryFogMaterials?.values()||[]),...(this.scaffoldDriftwoodMat?[this.scaffoldDriftwoodMat]:[]),...(this.scaffoldOakMat?[this.scaffoldOakMat]:[]),...(this.scaffoldPlankMat?[this.scaffoldPlankMat]:[])]),sharedGeometry=new Set([...Object.values(this.geo),...(this.authoredGeometry||[]),...(this.sharedModelGeometry||[]),...retainedEpicPropGeometries(),...retainedImperialWildlifeGeometries()]);
     node.traverse(mesh=>{if(!mesh.isMesh)return;if(!sharedGeometry.has(mesh.geometry))mesh.geometry.dispose();if(!sharedMaterials.has(mesh.material))mesh.material.dispose();});
     this.foundationHeights.delete(node.userData.entity);
   };
@@ -346,7 +348,7 @@ export function installRealm3D(WorldView){
     };
     const disposeFrame=frame=>{
       if(!frame)return;
-      const shared=new Set([...Object.values(this.geo),...(this.authoredGeometry||[]),...(this.sharedModelGeometry||[]),...retainedEpicPropGeometries()]);
+      const shared=new Set([...Object.values(this.geo),...(this.authoredGeometry||[]),...(this.sharedModelGeometry||[]),...retainedEpicPropGeometries(),...retainedImperialWildlifeGeometries()]);
       frame.traverse(mesh=>{if(mesh.isMesh&&!shared.has(mesh.geometry))mesh.geometry.dispose();});
       frame.removeFromParent();
     };
@@ -473,6 +475,26 @@ export function installRealm3D(WorldView){
         updateGatePortcullis(gate);
       }
       updateBuildingDamageVisuals(this,e,node);
+    }
+    // Live swap unit meshes to sculpted Blender 4.5 Imperial models when Halberdier/Champion/Arbalester/Paladin completes!
+    if(players){
+      let unitTierMask=0;
+      for(let i=0;i<players.length;i++){
+        const t=players[i]?.tech;
+        unitTierMask=unitTierMask*16+(t?.halberdier?1:0)+(t?.champion?2:0)+(t?.arbalester?4:0)+(t?.paladin?8:0);
+      }
+      if(this.lastUnitTierKey!==undefined&&this.lastUnitTierKey!==unitTierMask){
+        const units=typeof this.sim?.candidatesFor==='function'?this.sim.candidatesFor('unit'):(this.sim?.entities||[]);
+        for(const u of units){
+          if(u.hp<=0||u.kind!=='unit')continue;
+          const desired=unitVisualTierKey(this.sim,u)||'';
+          const node=this.nodes.get(u.id);
+          if(!node||(node.userData.unitVisualTier||'')===desired)continue;
+          this.releaseNode(node);node.removeFromParent();this.nodes.delete(u.id);
+          this.createNode(u);
+        }
+      }
+      this.lastUnitTierKey=unitTierMask;
     }
     // Live grazing & strolling animation for Blender 3D deer herds + shallow ford water splashes!
     if(this.sim?.entities){

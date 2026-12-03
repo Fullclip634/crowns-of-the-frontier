@@ -8,6 +8,7 @@ import {dockWaterAngle} from './naval-spacing.js';
 import {isSnowBiome,isJungleBiome,isVolcanicBiome} from './terrain-biomes.js';
 import {biomeVolcanicTreeModel} from './biome-art.js';
 import {cloneEpicProp,epicPropRoot} from './epic-props-art.js';
+import {cloneImperialWildlifeProp} from './imperial-wildlife-art.js';
 import {shadeBattlefieldFog} from './fog-surface.js';
 
 const Y=new THREE.Vector3(0,1,0);
@@ -394,6 +395,27 @@ export function buildingModel(view,e){
 
 export function resourceModel(view,e){
   ensureModels(view);
+  if(e.wildlife==='sheep'||e.wildlife==='boar'){
+    const sculpted=cloneImperialWildlifeProp(e.wildlife==='sheep'?'wildlife:sheep':'wildlife:boar');
+    if(sculpted){
+      let headPivot=null;
+      const mat=view.materials.wildlife??=(()=>{
+        const m=standardMaterial({color:0xffffff,roughness:.84});
+        m.vertexColors=true;
+        return m;
+      })();
+      sculpted.traverse(part=>{
+        if(part.userData?.deerHead)headPivot=part;
+        if(!part.isMesh)return;
+        part.material=mat;
+        part.castShadow=true;part.receiveShadow=true;
+      });
+      sculpted.scale.setScalar(e.wildlife==='sheep'?1.12:1.18);
+      if(headPivot)sculpted.userData.deerHead=headPivot;
+      sculpted.userData.model3d={kind:'resource',type:'food',wildlife:e.wildlife,authored:true};
+      return sculpted;
+    }
+  }
   if(e.wildlife==='sheep'){
     const g=new THREE.Group(),b=builder(view,g),m=view.materials;
     const wool=m.sheepWool??=standardMaterial({color:0xf2ede0,roughness:.92});
@@ -449,6 +471,19 @@ export function resourceModel(view,e){
     }
   }
   if(e.kind==='relic'){
+    const sculptedRelic=cloneImperialWildlifeProp('relic:sacred');
+    if(sculptedRelic){
+      const m=view.materials;
+      sculptedRelic.traverse(part=>{
+        if(!part.isMesh)return;
+        const role=part.userData?.assetMaterial;
+        const mat=role==='relic'?(m.oreGold||m.gold):role==='stone'?m.stone:m.gold;
+        if(mat){mat.vertexColors=true;part.material=mat;}
+        part.castShadow=true;part.receiveShadow=true;
+      });
+      sculptedRelic.userData.model3d={kind:'relic',type:'relic',authored:true};
+      return sculptedRelic;
+    }
     const g=new THREE.Group(),b=builder(view,g),m=view.materials;
     b.piece(view.geo.cylinder,m.stoneDark,0,.14,0,1.05,.28,1.05);
     b.piece(view.geo.cylinder,m.stone,0,.42,0,.78,.32,.78);

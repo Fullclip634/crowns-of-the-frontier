@@ -67,7 +67,7 @@ test('WebGL2 bloom helper gracefully skips non-WebGL2 or mock renderers',()=>{
 
 test('Living medieval maps seed deer, sheep, boars, relics, lagoon fish, and canyon cliffs while preserving legacy replays',()=>{
   const skirmish=new Simulation({mode:'skirmish',map:'highlands',seed:2026});
-  assert.equal(skirmish.simulationRules,MEDIEVAL_EXPANSION_RULES_VERSION);
+  assert.ok(skirmish.simulationRules>=MEDIEVAL_EXPANSION_RULES_VERSION);
   assert.ok(skirmish.entities.some(e=>e.wildlife==='deer'||e.wildlife==='doe'),'skirmish highlands has deer');
   assert.ok(skirmish.entities.some(e=>e.wildlife==='sheep'),'skirmish highlands has herdable sheep');
   assert.ok(skirmish.entities.some(e=>e.wildlife==='boar'),'skirmish highlands has wild boars');
