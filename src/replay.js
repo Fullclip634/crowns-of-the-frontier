@@ -1,5 +1,6 @@
 import {AGES,FACTIONS,mapDefinition,MISSIONS,MODES} from './data.js';
 import {SIMULATION_STEP} from './simulation-pacing.js';
+import {REPLAYS_STORE,encodePayload,decodePayload,idbPutRecord,idbGetRecord,idbDeleteRecord,idbGetAllRecords} from './idb-store.js';
 
 const REPLAY_KEY='crowns-replays';
 const MAX_REPLAYS=5;
@@ -176,6 +177,71 @@ export function deleteReplay(id,storage){
     store.setItem(REPLAY_KEY,JSON.stringify(next));
     return true;
   }catch{return false;}
+}
+
+function summarizeReplay(record){
+  return {
+    id:record.id,
+    recordedAt:record.recordedAt||Date.now(),
+    version:record.version,
+    endTick:record.endTick,
+    duration:record.duration||0,
+    won:record.won??null,
+    mode:record.mode,
+    modeName:record.modeName,
+    faction:record.faction,
+    factionName:record.factionName,
+    map:record.map,
+    mapName:record.mapName,
+    ageName:record.ageName,
+  };
+}
+
+export async function saveReplayAsync(record,{storage,idb}={}){
+  if(!record||!record.options)return false;
+  const recordedAt=record.recordedAt||Date.now();
+  const encoded=await encodePayload(record);
+  const stored=await idbPutRecord(REPLAYS_STORE,{id:record.id,recordedAt,meta:summarizeReplay(record),...encoded},idb);
+  if(stored){
+    const rows=await idbGetAllRecords(REPLAYS_STORE,idb);
+    if(Array.isArray(rows)&&rows.length>MAX_REPLAYS){
+      rows.sort((a,b)=>(b.recordedAt||0)-(a.recordedAt||0));
+      for(const stale of rows.slice(MAX_REPLAYS)){
+        await idbDeleteRecord(REPLAYS_STORE,stale.id,idb);
+      }
+    }
+    try{(storage??globalThis.localStorage)?.removeItem?.(REPLAY_KEY);}catch{}
+    return true;
+  }
+  return saveReplay(record,storage);
+}
+
+export async function listReplaysAsync({storage,idb}={}){
+  const rows=await idbGetAllRecords(REPLAYS_STORE,idb);
+  const local=listReplays(storage);
+  if(!Array.isArray(rows))return local;
+  const byId=new Map();
+  for(const row of rows){
+    if(row?.meta?.id)byId.set(row.meta.id,row.meta);
+  }
+  for(const rec of local){
+    if(rec?.id&&!byId.has(rec.id))byId.set(rec.id,summarizeReplay(rec));
+  }
+  return [...byId.values()].sort((a,b)=>(b.recordedAt||0)-(a.recordedAt||0)).slice(0,MAX_REPLAYS);
+}
+
+export async function readReplayAsync(id,{storage,idb}={}){
+  const row=await idbGetRecord(REPLAYS_STORE,id,idb);
+  if(row){
+    const decoded=await decodePayload(row);
+    if(decoded&&decoded.options)return decoded;
+  }
+  return readReplay(id,storage);
+}
+
+export async function deleteReplayAsync(id,{storage,idb}={}){
+  await idbDeleteRecord(REPLAYS_STORE,id,idb);
+  return deleteReplay(id,storage);
 }
 
 export class ReplayDriver {

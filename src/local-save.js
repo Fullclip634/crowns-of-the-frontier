@@ -1,4 +1,5 @@
 import {AGES,FACTIONS,mapDefinition,MISSIONS,MODES} from './data.js';
+import {SAVES_STORE,encodePayload,decodePayload,idbPutRecord,idbGetRecord,idbDeleteRecord,idbGetAllRecords} from './idb-store.js';
 
 const AUTO_KEY='crowns-save';
 const META_KEY='crowns-save-meta';
@@ -100,8 +101,9 @@ export function listSaveSlots(storage){
   const meta=readMetaMap(store);
   return SAVE_SLOTS.map(spec=>{
     let info=meta[spec.id]||null;
-    const exists=Boolean((()=>{try{return store.getItem(spec.key);}catch{return null;}})());
-    if(exists&&!info){
+    const hasLocal=Boolean((()=>{try{return store.getItem(spec.key);}catch{return null;}})());
+    const exists=Boolean(hasLocal||info?.storage==='idb');
+    if(hasLocal&&!info){
       // Backfill summary once for saves written before metadata indexing
       const snap=readSaveSlot(spec.id,store);
       if(snap){
@@ -120,4 +122,72 @@ export function latestSaveSummary(storage){
   if(!slots.length)return null;
   slots.sort((a,b)=>(b.savedAt||0)-(a.savedAt||0));
   return slots[0];
+}
+
+export async function writeSaveSlotAsync(slotId='auto',sim,{label='',storage,idb,networkActive=false,snapshot}={}){
+  if(networkActive||sim?.options?.multiplayer||snapshot?.options?.multiplayer)return 'network';
+  if(!sim)return 'unavailable';
+  const spec=slotSpec(slotId);
+  let serialized;
+  try{serialized=snapshot??sim.serialize();}catch{return 'storage';}
+  const summary=summarizeSnapshot(serialized,spec.id,label);
+  const encoded=await encodePayload(serialized);
+  const storedInIdb=await idbPutRecord(SAVES_STORE,{id:spec.id,meta:summary,...encoded},idb);
+  if(storedInIdb){
+    const store=storage??globalThis.localStorage;
+    try{store?.removeItem?.(spec.key);}catch{}
+    const meta=readMetaMap(store);
+    meta[spec.id]={...summary,storage:'idb'};
+    writeMetaMap(meta,store);
+    return 'saved';
+  }
+  return writeSaveSlot(slotId,sim,{label,storage,networkActive,snapshot:serialized});
+}
+
+export async function readSaveSlotAsync(slotId='auto',{storage,idb}={}){
+  const spec=slotSpec(slotId);
+  const row=await idbGetRecord(SAVES_STORE,spec.id,idb);
+  if(row){
+    const decoded=await decodePayload(row);
+    if(decoded&&!decoded.options?.multiplayer)return decoded;
+  }
+  return readSaveSlot(spec.id,storage);
+}
+
+export async function deleteSaveSlotAsync(slotId,{storage,idb}={}){
+  const spec=slotSpec(slotId);
+  await idbDeleteRecord(SAVES_STORE,spec.id,idb);
+  return deleteSaveSlot(spec.id,storage);
+}
+
+export async function listSaveSlotsAsync({storage,idb}={}){
+  const store=storage??globalThis.localStorage;
+  const rows=await idbGetAllRecords(SAVES_STORE,idb);
+  if(Array.isArray(rows)){
+    const byId=new Map(rows.map(row=>[row.id,row]));
+    const meta=readMetaMap(store);
+    let dirty=false;
+    for(const spec of SAVE_SLOTS){
+      const row=byId.get(spec.id);
+      if(row?.meta){
+        const next={...row.meta,storage:'idb'};
+        if(meta[spec.id]?.savedAt!==next.savedAt||meta[spec.id]?.storage!=='idb'){
+          meta[spec.id]=next;
+          dirty=true;
+        }
+      }else if(meta[spec.id]?.storage==='idb'){
+        delete meta[spec.id];
+        dirty=true;
+      }
+    }
+    if(dirty)writeMetaMap(meta,store);
+  }
+  return listSaveSlots(store);
+}
+
+export async function hydrateSaveMetaCache({storage,idb}={}){
+  const before=latestSaveSummary(storage);
+  await listSaveSlotsAsync({storage,idb});
+  const after=latestSaveSummary(storage);
+  return (before?.slotId??null)!==(after?.slotId??null)||(before?.savedAt??0)!==(after?.savedAt??0);
 }
