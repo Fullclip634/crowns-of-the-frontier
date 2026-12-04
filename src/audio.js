@@ -3,6 +3,7 @@ import {installWeatherAudio} from './weather-audio.js';
 import {installCombatAudio} from './combat-audio.js';
 import {installVoiceSystem} from './voice-system.js';
 import {installSampledAudio} from './sampled-audio.js';
+import {buildMenuBladeBuffer} from './menu-audio.js';
 
 const UI_CUE_NAMES=new Set([
   'select','order','coin','complete','alarm','victory',
@@ -17,6 +18,34 @@ export class AudioEngine {
     if(!this.context){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;try{const context=new C(),master=context.createGain();master.connect(context.destination);this.context=context;this.master=master;}catch{return;}}
     if(this.context.state==='suspended')try{this.context.resume()?.catch(()=>{});}catch{}
     this.master.gain.value=this.settings.volume*.24;
+  }
+  playMenuBlade(cue){
+    const uiVolume=this.settings.uiVolume??1;
+    if(this.settings.volume<=0||uiVolume<=0)return;
+    this.unlock();
+    const ctx=this.context;
+    if(!ctx||ctx.state==='closed')return;
+    const launch=cue==='launch';
+    this.menuBladeBuffers??={};
+    const buffer=this.menuBladeBuffers[cue]??=buildMenuBladeBuffer(ctx,launch);
+    const source=ctx.createBufferSource(),gain=ctx.createGain();
+    const previous=this.menuBladeVoice;
+    if(previous){
+      const now=ctx.currentTime;
+      previous.gain.gain.setTargetAtTime(0,now,.003);
+      previous.source.stop(now+.01);
+    }
+    const voice={source,gain};
+    this.menuBladeVoice=voice;
+    source.buffer=buffer;
+    gain.gain.value=(launch?.40:.27)*uiVolume;
+    source.connect(gain);gain.connect(this.sfxBus||this.master);
+    source.onended=()=>{
+      source.disconnect();gain.disconnect();
+      if(this.menuBladeVoice===voice)this.menuBladeVoice=null;
+    };
+    // Scheduling while suspended lets the first user tap play after unlock resumes.
+    source.start();
   }
   tone(freq,duration=.15,type='sine',gain=.15,delay=0){if(!this.context||this.settings.volume<=0)return;const t=this.context.currentTime+delay,o=this.context.createOscillator(),g=this.context.createGain();o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(gain,t+.015);g.gain.exponentialRampToValueAtTime(.001,t+duration);o.connect(g);g.connect(this.master);o.start(t);o.stop(t+duration+.02);}
   play(name){if(!this.context)return;this.master.gain.value=this.settings.volume*.24;

@@ -2,6 +2,7 @@ import {mergeSnapshotEntities} from './snapshot-entities.js';
 import {customHostOptions} from './custom-host.js';
 import {refreshRoomLobby} from './lobby-ui.js';
 import {setUIText,difficultyLabel} from './ui-format.js';
+import {menuButtonCue} from './menu-audio.js';
 import {UI_ICONS as ICONS,HERO_SKILL_ICONS,uiIcon,uiVectorIcon,unitLineIcon,unitLineIconKey,productionIconKey,productionItemIcon} from './ui-icons.js';
 import {LanClient} from './network.js';
 import {createNearby,NEARBY_ICONS} from './nearby-ui.js';
@@ -1035,6 +1036,8 @@ touchHud.addEventListener('pointerup',event=>{const touch=hudTouch;hudTouch=null
 // delegated commands. A canceled pointerup alone does not suppress it in Chrome.
 document.addEventListener('click',event=>{
   if(event.isTrusted&&recentHudTouch&&performance.now()-recentHudTouch.at<1000&&(event.pointerType==='touch'||event.sourceCapabilities?.firesTouchEvents)&&Math.hypot(event.clientX-recentHudTouch.x,event.clientY-recentHudTouch.y)<20){recentHudTouch=null;event.preventDefault();event.stopImmediatePropagation();}
+  const cue=menuButtonCue(event.target,playing);
+  if(cue)audio.playMenuBlade(cue);
 },true);
 document.addEventListener('click',event=>{const el=event.target.closest('button,a[data-action]');if(!el)return;
   if(el.dataset.playSlot!==undefined){customDraft=readBattleSetup($('#modal-root'));customDraft.playerSlot=Number(el.dataset.playSlot);customDraft.spectator=customDraft.playerSlot===0;try{localStorage.setItem('crowns-custom-setup',JSON.stringify(customDraft));}catch{}showCustomBattle();return;}
@@ -1144,7 +1147,7 @@ $('#control-groups-bar')?.addEventListener('contextmenu',event=>{const el=event.
    if(modal==='alliance'&&['donation-amount','donation-resource'].includes(event.target.id))refreshAllianceIfOpen($('#modal-root'),sim,allianceRecipient);
  });
 document.addEventListener('change',event=>{updateSetupDescriptions();if(modal==='lan-lobby'&&event.target.dataset.aiHealthSlot){net.send({type:'ai-health',slot:Number(event.target.dataset.aiHealthSlot),health:Number(event.target.value)});return;}if(modal==='custom-setup'){if(event.target.id==='custom-player-slot'||event.target.id.startsWith('custom-type-')){const id=event.target.id,scroll=$('#modal-root .modal').scrollTop;customDraft=readBattleSetup($('#modal-root'));showCustomBattle();$('#modal-root .modal').scrollTop=scroll;document.getElementById(id)?.focus({preventScroll:true});}else customDraft=updateBattlePreview($('#modal-root'));try{localStorage.setItem('crowns-custom-setup',JSON.stringify(customDraft));}catch{}}if(event.target.id==='lobby-slot')net.send({type:'slot',slot:Number(event.target.value)});});
-document.addEventListener('keydown',event=>{if(startupSplash||startupAction)return;const key=event.key.toLowerCase();if(chronicleActive){if((key==='enter'||key===' ')&&!$('#chronicle-begin-btn')?.classList.contains('hidden')){event.preventDefault();beginFromChronicle();}return;}if(key==='escape'&&chat.opened){event.preventDefault();chat.close();return;}if(key==='escape'&&modal){event.preventDefault();closeModal();return;}
+document.addEventListener('keydown',event=>{if(startupSplash||startupAction)return;const key=event.key.toLowerCase();if(chronicleActive){if((key==='enter'||key===' ')&&!$('#chronicle-begin-btn')?.classList.contains('hidden')){event.preventDefault();$('#chronicle-begin-btn')?.click();}return;}if(key==='escape'&&chat.opened){event.preventDefault();chat.close();return;}if(key==='escape'&&modal){event.preventDefault();closeModal();return;}
   if(modal==='demolish-confirm'){
     if(key==='tab'){
       const buttons=[...$('#modal-root .modal').querySelectorAll('button')],focused=buttons.indexOf(document.activeElement);
