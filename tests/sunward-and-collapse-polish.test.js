@@ -7,9 +7,12 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {WorldView} from '../src/world.js';
-import {BUILDINGS} from '../src/data.js';
+import {BUILDINGS,FACTIONS} from '../src/data.js';
 import {buildingModel} from '../src/models-3d.js';
 import {registerAuthoredAssets, clearAuthoredAssets} from '../src/authored-assets.js';
+import {registerTacticalDepthArtwork,clearTacticalDepthArtwork} from '../src/tactical-depth-art.js';
+import {registerIronholdArtwork,clearIronholdArtwork} from '../src/ironhold-art.js';
+import {registerJadeHeroesArtwork,clearJadeHeroesArtwork} from '../src/jade-heroes-art.js';
 import {packBuildingModel} from '../src/structure-palette.js';
 import {steepenRoof, strengthenArchitecture} from '../src/architecture-age.js';
 import {
@@ -135,13 +138,18 @@ async function createSampledEngine() {
   return engine;
 }
 
-async function loadCatalogue(detail) {
-  const file = detail === 'high' ? 'near' : detail === 'medium' ? 'balanced' : detail;
+async function loadArtwork(file) {
   const bytes = await fs.readFile(new URL(`../src/assets3d/frontier-${file}.glb`, import.meta.url));
   const gltf = await new GLTFLoader()
     .setMeshoptDecoder(MeshoptDecoder)
     .parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
-  return registerAuthoredAssets(gltf, detail, bytes.length);
+  return {gltf,bytes:bytes.length};
+}
+
+async function loadCatalogue(detail) {
+  const file = detail === 'high' ? 'near' : detail === 'medium' ? 'balanced' : detail;
+  const {gltf,bytes}=await loadArtwork(file);
+  return registerAuthoredAssets(gltf, detail, bytes);
 }
 
 function sunwardViewFixture(assets, faction = 'sun', age = 2) {
@@ -335,4 +343,55 @@ test('runtime Sultanate buildings resist roof stretching, skip European box prop
   } finally {
     clearAuthoredAssets();
   }
+});
+
+function masonryTones(root) {
+  const counts={warm:0,pale:0};
+  root.traverse(part=>{
+    const attributes=part.geometry?.attributes;
+    if(!attributes?.structureSurface)return;
+    const {structureSurface,structureNightGlow}=attributes;
+    for(let i=0;i<structureSurface.count;i++){
+      if(structureSurface.getZ(i)===2)counts[structureNightGlow.getX(i)===-1?'pale':'warm']++;
+    }
+  });
+  return counts;
+}
+
+test('every civilization has pale Imperial Bombard masonry in both authored model paths',async()=>{
+  const [assets,tactical,iron,jade]=await Promise.all([
+    loadCatalogue('low'),loadArtwork('tactical-depth'),loadArtwork('ironhold'),loadArtwork('jade-heroes'),
+  ]);
+  registerTacticalDepthArtwork(tactical.gltf.scene);
+  registerIronholdArtwork(iron.gltf.scene);
+  registerJadeHeroesArtwork(jade.gltf.scene);
+  try{
+    for(const path of ['tactical','fallback']){
+      if(path==='fallback')clearTacticalDepthArtwork();
+      for(const faction of Object.keys(FACTIONS)){
+        const view=sunwardViewFixture(assets,faction,3);
+        const entity={id:1,kind:'building',type:'bombard',owner:0,r:BUILDINGS.bombard.r,x:0,z:0};
+        const tones=masonryTones(packBuildingModel(view,buildingModel(view,entity),entity));
+        assert.ok(tones.pale>0,`${path} ${faction} Bombard uses pale Imperial stone`);
+        if(path==='tactical'||faction!=='sun')assert.equal(tones.warm,0);
+      }
+    }
+  }finally{
+    clearTacticalDepthArtwork();clearIronholdArtwork();clearJadeHeroesArtwork();clearAuthoredAssets();
+  }
+});
+
+test('Sunward Castles and Mining Camps turn promoted masonry pale only at Imperial Age',async()=>{
+  const assets=await loadCatalogue('low');
+  try{
+    for(const type of ['keep','mine']){
+      for(const age of [2,3]){
+        const view=sunwardViewFixture(assets,'sun',age);
+        const entity={id:1,kind:'building',type,owner:0,r:BUILDINGS[type].r,x:0,z:0};
+        const tones=masonryTones(packBuildingModel(view,buildingModel(view,entity),entity));
+        if(age===2){assert.ok(tones.warm>0);assert.equal(tones.pale,0);}
+        else{assert.ok(tones.pale>0);assert.equal(tones.warm,0);}
+      }
+    }
+  }finally{clearAuthoredAssets();}
 });
