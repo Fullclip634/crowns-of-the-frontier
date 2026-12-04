@@ -8,7 +8,7 @@ import {visualBodyOffset} from './foot-placement.js';
 import {markInstancePrefix} from './render-batches.js';
 import {animatePart} from './world-polish.js';
 import {skirmisherJavelinGrip} from './tactical-depth-art.js';
-import {crossbowMuzzle} from './jade-heroes-art.js';
+import {crossbowMuzzle,fireLanceTip} from './jade-heroes-art.js';
 import {crossbowBoltSpacing} from './crossbow-visuals.js';
 
 const clamp=(value,lo,hi)=>Math.max(lo,Math.min(hi,value));
@@ -17,6 +17,24 @@ const buildingHeight=type=>({tower:6.2,bombard:7.4,keep:9.5,towncenter:5.8,wall:
 export function witnessedEffect(view,entity){
   const sim=view.sim;
   return entity.owner===0||!sim||sim.options?.spectator||sim.isVisible(entity.x,entity.z);
+}
+
+// Anchor the brief discharge at the rendered lance, including its rider pose on slopes.
+export function fireLanceFlashPoint(view,entity){
+  const tip=fireLanceTip();
+  if(!tip)return null;
+  const node=view.nodes?.get(entity.id),posed=Boolean(node?.userData.headingReady);
+  const x=posed?node.position.x:entity.x,z=posed?node.position.z:entity.z;
+  const footing=view.footPoses?.get(entity.id);
+  const root=view.fireLanceFlashRoot??=new THREE.Matrix4();
+  if(posed&&!view.disableFootPlacement&&footing?.kind==='horse'&&footing.x===x&&footing.z===z){
+    root.copy(footing.root);
+  }else{
+    const y=view.entityHeight(entity,x,z)+(view.locomotion?.get(entity.id)?.bob||0);
+    root.makeRotationY(posed?node.rotation.y:(entity.heading||0)).setPosition(x,y,z);
+  }
+  return (view.fireLanceFlashPoint??=new THREE.Vector3()).copy(tip.point)
+    .applyMatrix4(animatePart(view,tip.part,entity,root));
 }
 
 // Cosmetic flight follows the visible/interpolated figures. Damage and attack

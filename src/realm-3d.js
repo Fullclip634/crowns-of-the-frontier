@@ -10,7 +10,7 @@ import {ensureModels,buildingModel,unitModel,resourceModel,treeModel} from './mo
 import {renderModelPortrait} from './portrait-3d.js';
 import {nearViewport,markInstancePrefix,prepareViewport} from './render-batches.js';
 import {applySurfaceMaterials} from './surface-assets.js';
-import {attackFlight,updateFlight,FlightEffects,witnessedEffect} from './battle-effects.js';
+import {attackFlight,updateFlight,FlightEffects,witnessedEffect,fireLanceFlashPoint} from './battle-effects.js';
 import {fitFarmTerrain,farmSelectionGeometry} from './farm-grounding.js';
 import {groundBuildingFoundation,groundGatePortcullis,updateGatePortcullis,syncFoundationMaterials,fitBuildingSelectionRing} from './building-grounding.js';
 import {wallTier,FORTIFIED_WALL_TECH} from './fortified-walls.js';
@@ -416,6 +416,10 @@ export function installRealm3D(WorldView){
   p.burst=function(x,z,color,size){const count=this.fx.length;burst.call(this,x,z,color,size);for(let i=count;i<this.fx.length;i++)this.fx[i].object.position.y=this.groundHeight(x,z)+.4;};
   p.effect=function(event){
     if(event.type==='attack'){
+      if(event.explosive&&event.entity.type==='firelancer'&&witnessedEffect(this,event.entity)){
+        const point=fireLanceFlashPoint(this,event.entity);
+        if(point&&nearViewport(this,point.x,point.y,point.z,3))this.sparks(point.x,point.y,point.z,0xfff1b6,.9,.15);
+      }
       if(event.explosive&&event.target&&witnessedEffect(this,event.target)){
         const gy=this.groundHeight?.(event.target.x,event.target.z)||0;
         this.sparks(event.target.x,gy+1.1,event.target.z,0xff8e2c,1.45);

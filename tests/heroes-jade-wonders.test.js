@@ -8,12 +8,12 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {FACTIONS,UNITS,TECHS,BUILDINGS} from '../src/data.js';
 import {Simulation} from '../src/simulation.js';
 import {HERO_DEFS,WONDER_POWERS,spawnHeroGeneral,triggerHeroSkill,wonderPowerFor,awardHeroExperience} from '../src/heroes.js';
-import {registerJadeHeroesArtwork,crossbowMuzzle,jadeBuildingTemplate,jadeHeroesUnitTemplate,rubblePropTemplate} from '../src/jade-heroes-art.js';
+import {registerJadeHeroesArtwork,crossbowMuzzle,fireLanceTip,jadeBuildingTemplate,jadeHeroesUnitTemplate,rubblePropTemplate} from '../src/jade-heroes-art.js';
 import {registerBiomeArtwork,biomeCliffCapGeometry} from '../src/biome-art.js';
 import {FACTION_SIGNATURES} from '../src/menus-ui.js';
 import {technologyTreeMarkup} from '../src/technology-tree.js';
 import {AudioEngine} from '../src/audio.js';
-import {attackFlight,updateFlight} from '../src/battle-effects.js';
+import {attackFlight,updateFlight,fireLanceFlashPoint} from '../src/battle-effects.js';
 import {animatePart} from '../src/world-polish.js';
 import {releaseDelay} from '../src/combat-timing.js';
 
@@ -125,6 +125,30 @@ test('Repeating crossbow bolts launch in order from the weapon and share the ori
   sim.time=sim.projectiles[0].impactAt;
   sim.tickProjectiles();
   assert.ok(enemy.hp<hp&&sim.projectiles.length===0);
+});
+
+test('Fire Lancer flash follows the posed lance tip with and without mounted terrain footing',async()=>{
+  registerJadeHeroesArtwork((await loadGlb('src/assets3d/frontier-jade-heroes.glb')).scene);
+  const entity={id:4,type:'firelancer',kind:'unit',owner:0,x:7,z:5,heading:.8,cooldown:1.5};
+  const tip=fireLanceTip();
+  assert.ok(tip);
+  const poseView={clock:0};
+  const posedTip=tip.point.clone().applyMatrix4(animatePart(poseView,tip.part,entity,new Matrix4()));
+  const root=new Matrix4().makeRotationY(entity.heading).setPosition(7,3,5);
+  const view={clock:0,entityHeight:()=>3};
+  assert.ok(fireLanceFlashPoint(view,entity).distanceTo(posedTip.clone().applyMatrix4(root))<1e-6);
+
+  const rendered=new Object3D();
+  rendered.position.set(6.8,3,5.1);
+  rendered.rotation.y=.65;
+  rendered.userData.headingReady=true;
+  view.nodes=new Map([[entity.id,rendered]]);
+  const mount=new Matrix4().makeRotationY(rendered.rotation.y).multiply(new Matrix4().makeRotationX(.14)).setPosition(6.8,2.9,5.1);
+  view.footPoses=new Map([[entity.id,{kind:'horse',root:mount,x:6.8,z:5.1}]]);
+  assert.ok(fireLanceFlashPoint(view,entity).distanceTo(posedTip.clone().applyMatrix4(mount))<1e-6);
+  view.disableFootPlacement=true;
+  rendered.updateMatrix();
+  assert.ok(fireLanceFlashPoint(view,entity).distanceTo(posedTip.clone().applyMatrix4(rendered.matrix))<1e-6);
 });
 
 test('Auto-Casting Hero Generals cast automatically in combat, level up, and enforce maxAlive=1 revival',()=>{

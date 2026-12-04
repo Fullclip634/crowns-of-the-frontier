@@ -41,7 +41,15 @@ function registerScene(scene){
     tip.applyMatrix4(part.matrixWorld);
     crossbowMuzzle={part,point:crossbowman.worldToLocal(tip)};
   });
-  return {templates,geometries,crossbowMuzzle};
+  const fireLancer=templates.get('unit:firelancer');
+  let fireLanceTip;
+  fireLancer?.traverse(part=>{
+    if(!part.isMesh||!part.userData.motion||!/FireLanceGlow$/.test(part.name))return;
+    part.geometry.computeBoundingBox();
+    const tip=part.geometry.boundingBox.getCenter(new Vector3()).applyMatrix4(part.matrixWorld);
+    fireLanceTip={part,point:fireLancer.worldToLocal(tip)};
+  });
+  return {templates,geometries,crossbowMuzzle,fireLanceTip};
 }
 
 export async function loadJadeHeroesArtwork(){
@@ -82,6 +90,7 @@ export function jadeHeroesUnitTemplate(type){
 }
 
 export function crossbowMuzzle(){return loaded?.crossbowMuzzle;}
+export function fireLanceTip(){return loaded?.fireLanceTip;}
 
 export function jadeBuildingKey(type,age=0){
   if(!JADE_BUILDINGS.has(type)||age===0)return null;
