@@ -207,8 +207,13 @@ function cottage(view,g,owner,x,z,w=4,d=3.5,h=3.2){
   b.box(m.stoneDark,x,.18,z,w+.25,.65,d+.25);b.box(m.plaster,x,h*.5+.38,z,w,h,d);
   b.box(m.stone,x,.62,z,w+.08,.32,d+.08);
   if(faction==='sun'){
-    b.box(m.stone,x,h+.45,z,w+.55,.25,d+.55);b.piece(view.geo.dome3d,roof,x,h+.58,z,w*.45,w*.4,d*.45);
-    for(const side of [-1,1])for(const zz of [-1,1])b.box(m.stone,x+side*w*.44,h+.73,z+zz*d*.42,.35,.45,.35);
+    b.box(m.stone,x,h+.45,z,w+.45,.26,d+.45);
+    b.box(m.brick,x,h+.62,z,w+.32,.14,d+.32);
+    for(const side of [-1,1])for(const zz of [-1,1])b.box(m.stone,x+side*w*.44,h+.80,z+zz*d*.42,.38,.52,.38);
+    for(const mx of [-w*.22,0,w*.22])for(const zz of [-1,1])b.box(m.stone,x+mx,h+.74,z+zz*d*.44,.32,.36,.24);
+    b.box(m.darkwood,x-w*.26,h+.95,z-d*.08,.09,.82,.09);b.box(m.darkwood,x+w*.26,h+.95,z-d*.08,.09,.82,.09);
+    b.box(roof,x,h+1.36,z-d*.08,w*.62,.10,d*.46);
+    b.box(m.canvas,x,h+1.38,z-d*.08,w*.22,.11,d*.47);
   }else{
     const rise=faction==='raven'?h*.8:h*.65,peak=h+.36+rise;
     b.roof(roof,x,h+.36,z,w+.7,rise,d+.7);

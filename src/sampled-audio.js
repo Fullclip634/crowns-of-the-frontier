@@ -82,21 +82,40 @@ function releaseAudioSource(source){
   source.buffer=null;
 }
 
-function playCue(engine,name,{gain=.8,rate=1,pan=0,bus=null,reverb=false,delay=0,onEnded=null}={}){
+export const MAX_COLLAPSE_VOICES=2;
+export const COLLAPSE_COOLDOWN=.18;
+
+const HEAVY_COLLAPSE_BUILDINGS=new Set(['towncenter','keep','wonder']);
+const LIGHT_COLLAPSE_BUILDINGS=new Set(['house','mill','camp','mine','wall','farm']);
+
+export function collapseAudioProfile(entity){
+  if(!entity)return {gain:.48,rate:.98};
+  if(entity.demolished||(Number.isFinite(entity.progress)&&entity.progress<1))return {gain:.34,rate:1.12};
+  if(HEAVY_COLLAPSE_BUILDINGS.has(entity.type))return {gain:.56,rate:.88};
+  if(LIGHT_COLLAPSE_BUILDINGS.has(entity.type))return {gain:.38,rate:1.10};
+  return {gain:.48,rate:.98};
+}
+
+function playCue(engine,name,{gain=.8,rate=1,pan=0,bus=null,reverb=false,delay=0,lowpass=null,onEnded=null}={}){
   const ctx=engine.context,buffer=engine.sampleBank?.get(name);
   if(!ctx||!buffer||ctx.state!=='running'||engine.settings.volume<=0)return null;
   const source=ctx.createBufferSource(),level=ctx.createGain();
   source.buffer=buffer;if(source.playbackRate)source.playbackRate.value=rate;
   // Submix buses already feed engine.master (volume * 0.24); avoid squaring master volume.
   level.gain.value=gain;
-  source.connect(level);
+  let filter=null;
+  if(lowpass>0&&ctx.createBiquadFilter){
+    filter=ctx.createBiquadFilter();filter.type='lowpass';
+    filter.frequency.value=lowpass;
+    source.connect(filter);filter.connect(level);
+  }else source.connect(level);
   const outBus=bus||engine.master;
   let panner=null;
   if(pan&&ctx.createStereoPanner){panner=ctx.createStereoPanner();panner.pan.value=Math.max(-.8,Math.min(.8,pan));level.connect(panner);panner.connect(outBus);if(reverb&&engine.reverbSend)panner.connect(engine.reverbSend);}
   else{level.connect(outBus);if(reverb&&engine.reverbSend)level.connect(engine.reverbSend);}
   const startsAt=ctx.currentTime+delay,endsAt=startsAt+(buffer.duration||.75)/rate;
-  const handle={source,level,endsAt};
-  source.onended=()=>{releaseAudioSource(source);level.disconnect();panner?.disconnect();onEnded?.(handle);};
+  const handle={source,level,filter,panner,endsAt};
+  source.onended=()=>{releaseAudioSource(source);filter?.disconnect();level.disconnect();panner?.disconnect();onEnded?.(handle);};
   source.start(startsAt);
   return handle;
 }
@@ -271,21 +290,23 @@ export function installSampledAudio(AudioEngine,options={}){
     return false;
   };
 
-  p.playWorldSfx=function(cue,entity=null,{gain=.72,rate=1,bus='sfx',reverb=true,duck=null}={}){
+  p.playWorldSfx=function(cue,entity=null,{gain=.72,rate=1,bus='sfx',reverb=true,duck=null,minSpatialFloor=.35,distanceLowpass=false,jitterSpan=.08,onEnded=null}={}){
     const ctx=this.context;
     if(!ctx||ctx.state!=='running'||this.settings.volume<=0||!this.sampleBank?.has(cue))return false;
-    let pan=0,finalGain=gain;
+    let pan=0,finalGain=gain,lowpass=null;
     if(entity&&typeof this.combatListener==='function'){
       const spatial=this.combatListener(entity);
       if(!spatial||spatial.gain<=.005)return false;
       pan=spatial.pan||0;
-      finalGain=gain*(.35+spatial.gain*.65);
+      finalGain=gain*(minSpatialFloor+spatial.gain*(1-minSpatialFloor));
+      if(distanceLowpass&&spatial.gain<.78)lowpass=1150+spatial.gain*6800;
     }
     const outBus=bus==='voice'?(this.voiceBus||this.master):(this.sfxBus||this.master);
-    const jitter=.96+Math.random()*.08;
-    if(playCue(this,cue,{gain:finalGain,rate:rate*jitter,pan,bus:outBus,reverb})){
+    const jitter=1+(Math.random()-.5)*jitterSpan;
+    const handle=playCue(this,cue,{gain:finalGain,rate:rate*jitter,pan,bus:outBus,reverb,lowpass,onEnded});
+    if(handle){
       if(duck)this.duckMusic?.(duck[0],duck[1]);
-      return true;
+      return handle;
     }
     return false;
   };
@@ -295,34 +316,57 @@ export function installSampledAudio(AudioEngine,options={}){
     if(kind==='hero'){
       this.noteCombatActivity?.(.32);
       if(this.sampleBank?.has('hero-skill')){
-        return this.playWorldSfx('hero-skill',null,{gain:.72,bus:'voice',reverb:true,duck:[1.5,.58]});
+        return Boolean(this.playWorldSfx('hero-skill',null,{gain:.72,bus:'voice',reverb:true,duck:[1.5,.58]}));
       }
     }else if(kind==='oil'){
       this.noteCombatActivity?.(.24);
       if(this.sampleBank?.has('boiling-oil')){
-        return this.playWorldSfx('boiling-oil',entity,{gain:.70,bus:'sfx',reverb:true});
+        return Boolean(this.playWorldSfx('boiling-oil',entity,{gain:.70,bus:'sfx',reverb:true}));
       }
     }else if(kind==='cannon'||kind==='siege'){
       this.noteCombatActivity?.(.28);
       if(this.sampleBank?.has('cannon')){
-        return this.playWorldSfx('cannon',entity,{gain:.68,bus:'sfx',reverb:true});
+        return Boolean(this.playWorldSfx('cannon',entity,{gain:.68,bus:'sfx',reverb:true}));
       }
     }else if(kind==='trebuchet'){
       this.noteCombatActivity?.(.20);
       if(this.sampleBank?.has('trebuchet')){
-        return this.playWorldSfx('trebuchet',entity,{gain:.64,bus:'sfx',reverb:true});
+        return Boolean(this.playWorldSfx('trebuchet',entity,{gain:.64,bus:'sfx',reverb:true}));
       }
     }else if(kind==='collapse'){
+      const now=this.context.currentTime;
+      this.collapseVoices??=new Set();
+      for(const voice of [...this.collapseVoices])if(now>=voice.endsAt)this.collapseVoices.delete(voice);
+      if(this.collapseVoices.size>=MAX_COLLAPSE_VOICES||now-(this.lastCollapseAt??-Infinity)<COLLAPSE_COOLDOWN)return false;
       this.noteCombatActivity?.(.26);
       if(this.sampleBank?.has('collapse')){
-        return this.playWorldSfx('collapse',entity,{gain:.76,bus:'sfx',reverb:true});
+        const profile=collapseAudioProfile(entity);
+        const overlapScale=this.collapseVoices.size>0?.80:1;
+        // Collapse already bakes diffuse outdoor rubble air; skip the courtyard slapback reverb send.
+        const handle=this.playWorldSfx('collapse',entity,{
+          gain:profile.gain*overlapScale,
+          rate:profile.rate,
+          bus:'sfx',
+          reverb:false,
+          minSpatialFloor:.12,
+          distanceLowpass:true,
+          jitterSpan:.12,
+          onEnded:voice=>{this.collapseVoices?.delete(voice);},
+        });
+        if(!handle)return false;
+        this.collapseVoices.add(handle);
+        this.lastCollapseAt=now;
+        return true;
       }
+      const fallback=origStinger?origStinger.call(this,kind,entity):false;
+      if(fallback!==false)this.lastCollapseAt=now;
+      return Boolean(fallback);
     }else if(kind==='wonder'){
       this.noteCombatActivity?.(.45);
       // Let the studio-mastered age-up fanfare play cleanly without raw synth oscillators clashing over it.
       if(this.sampleBank?.has('age-up'))return true;
     }
-    return origStinger?origStinger.call(this,kind):false;
+    return origStinger?origStinger.call(this,kind,entity):false;
   };
 
   p.play=function(name,...rest){

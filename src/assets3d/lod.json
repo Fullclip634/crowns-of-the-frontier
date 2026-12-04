@@ -2,16 +2,16 @@
   "source": "frontier-low.glb",
   "output": "frontier-far.glb",
   "ratio": 0.35,
-  "sourceBytes": 4688172,
-  "lodBytes": 2763004,
-  "sourceSHA256": "020bb339376929ac6acfc158614733cecbaca03b3ad511e123e2a4a6ab536793",
-  "lodSHA256": "cd6d9e2d309ea94e9c18afc03e152002b0994bb157f5167da7d98039be2886bd",
+  "sourceBytes": 4525156,
+  "lodBytes": 2682632,
+  "sourceSHA256": "74f8ba5e530ac2e31e2f0e00c4253be8775da66ed59cdf9f7338dc4bb380c910",
+  "lodSHA256": "60c8438332a4bd24e9a2ef43dbd939069e1171acb117e145f901794517aeb707",
   "triangles": {
-    "source": 219528,
-    "lod": 146117,
-    "reduction": 0.3344
+    "source": 206624,
+    "lod": 138295,
+    "reduction": 0.3307
   },
   "assetKeys": 126,
-  "restoredMeshNodes": 1206,
-  "tool": "gltfpack -si -se -ke -kn -km -c + restoreMeshExtras"
+  "restoredMeshNodes": 1232,
+  "tool": "gltfpack -si -se -ke -kn -km -cc + restoreMeshExtras"
 }

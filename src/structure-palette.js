@@ -418,15 +418,19 @@ export function packBuildingModel(view,root,e){
   if(root.userData.structurePacked)return root;
   const palette=paletteMaterial(view),metadata=root.userData.model3d||{};
   const tier=metadata.wallTier||'stone',fortified=tier==='fortified',palisade=tier==='palisade';
-  const preserveSurface=!!metadata.authoredAgeVariant||palisade;
+  const isSultanate=metadata.artRevision==='aoe-sultanate-v1';
+  const preserveSurface=!!metadata.authoredAgeVariant||palisade||isSultanate;
   const surfaceAge=metadata.architectureAge||0,ageStyled=e.type==='towncenter'||e.type==='dock'||isAgeStyled(e.type);
   // Everyday buildings keep timber frames and limewashed panels as they grow.
-  // Dedicated Age 1 & Age 2 regional Blender models preserve their exact timber/adobe/plaster surfaces.
+  // Dedicated Age 1 & Age 2 regional Blender models and Sultanate sandstone landmarks preserve their authentic desert/timber/plaster surfaces.
   const wallAge=FRAMED_BUILDINGS.has(e.type)?Math.min(1,surfaceAge):surfaceAge;
   const style=architectureStyle(ageStyled?surfaceAge:0),masonry=e.type==='wall'||e.type==='gate';
-  const silverStone=fortified||(!masonry&&surfaceAge>=3);
-  const tint=masonry?(fortified?[.84,.89,.96]:palisade?[1,1,1]:[.98,.93,.86]):(metadata.authoredAgeVariant?[1,1,1]:style.tint),roofFinish=ageStyled?style.roof:null,roughnessScale=fortified?1.08:1+surfaceAge*.01;
+  const silverStone=!isSultanate&&(fortified||(!masonry&&surfaceAge>=3));
+  const sultanateTint=surfaceAge>=3?[1.03,1.00,.94]:surfaceAge===2?[1.00,.97,.91]:surfaceAge===1?[.97,.93,.87]:[.92,.88,.82];
+  const sultanateRoof=surfaceAge>=3?linearHex(0xb8a36e):surfaceAge===2?linearHex(0x7c9398):style.roof;
+  const tint=masonry?(fortified?[.84,.89,.96]:palisade?[1,1,1]:[.98,.93,.86]):(isSultanate?sultanateTint:metadata.authoredAgeVariant?[1,1,1]:style.tint),roofFinish=ageStyled?(isSultanate?sultanateRoof:style.roof):null,roughnessScale=fortified?1.08:1+surfaceAge*.01;
   const faction=view.sim.players[e.owner]?.faction||'alder';
+  const surfaceFaction=isSultanate?'sun':faction;
   const key=[e.type,faction,metadata.architectureAge||0,metadata.artRevision||'base',metadata.authoredAgeVariant?'early':'std',metadata.wallCorner?'corner':'run',e.owner,metadata.detail||'procedural',view.settings?.quality,
     view.teamMaterials[e.owner]?.color.getHex(),view.roofMaterials?.[e.owner]?.color.getHex(),tier,isSnowBiome(view.sim?.options?.map)?'snow':'dry'].join(':');
   view.structureGeometryCache??=new Map();view.sharedModelGeometry??=new Set();
@@ -442,7 +446,7 @@ export function packBuildingModel(view,root,e){
     if(!parts.length)return;
     const cacheKey=key+':'+path;let geometry=view.structureGeometryCache.get(cacheKey);
     if(!geometry){
-      const inverse=group.matrixWorld.clone().invert(),sources=parts.map(part=>bakeSurface(view,part,inverse.clone().multiply(part.matrixWorld),tint,roughnessScale,wallAge,roofFinish,silverStone,preserveSurface,faction));
+      const inverse=group.matrixWorld.clone().invert(),sources=parts.map(part=>bakeSurface(view,part,inverse.clone().multiply(part.matrixWorld),tint,roughnessScale,wallAge,roofFinish,silverStone,preserveSurface,surfaceFaction));
       geometry=mergeGeometries(sources);for(const source of sources)source.dispose();
       if(!geometry)throw new Error('Building surfaces could not be merged.');
       geometry.computeBoundingBox();geometry.computeBoundingSphere();

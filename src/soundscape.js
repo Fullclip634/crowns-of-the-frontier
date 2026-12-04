@@ -195,12 +195,18 @@ export function installSoundscape(AudioEngine){
       this.impact(640,.16,.085*spatialGain,pan);
       this.impact(135,.22,.09*spatialGain,pan);
     }else if(kind==='collapse'){
-      this.noteCombatActivity(.30);
-      // Multi-stage falling masonry + timber splinter + deep rubble rumble!
-      this.impact(105,.52,.16*spatialGain,pan);
-      this.impact(480,.28,.11*spatialGain,pan);
-      this.busTone(this.sfxBus,54,.58,'sine',.14*spatialGain,0,true);
-      this.busTone(this.sfxBus,86,.34,'triangle',.08*spatialGain,.12,true);
+      const now=this.context.currentTime||0;
+      if(now-(this.lastProceduralCollapseAt??-Infinity)<.18)return false;
+      this.lastProceduralCollapseAt=now;
+      this.noteCombatActivity(.26);
+      // Warm low-mid masonry & timber rubble fallback without tonal synth ringing or metallic slapback.
+      const scale=entity&&['house','mill','camp','mine','wall','farm'].includes(entity.type)?.78:1;
+      const g=spatialGain*scale;
+      this.impact(115,.54,.13*g,pan);
+      this.impact(290,.38,.10*g,pan);
+      this.impact(620,.24,.065*g,pan);
+      this.busTone(this.sfxBus,62,.28,'sine',.075*g,0,false);
+      return true;
     }else if(kind==='tree-fall'){
       // Crisp trunk snap + cascading leafy timber crash!
       this.impact(460,.08,.075*spatialGain,pan);

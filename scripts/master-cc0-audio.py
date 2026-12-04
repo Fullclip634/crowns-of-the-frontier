@@ -47,7 +47,7 @@ CUES = [
     ('fire', 'foley', 'fire_loop.wav', False, False, 0.5, 1.6, 0.78, 'StarNinjas - Fireplace Sound loop (fire.wav, CC0 1.0)'),
     ('cannon', 'foley', 'recipe:cannon', False, False, 0.0, 1.22, 0.90, 'OpenGameArt 75 CC0 SFX (bfh1_breaking_01.ogg, bfh1_rock_breaking_01.ogg) + Black-Powder Bombard mastering (CC0 1.0)'),
     ('trebuchet', 'foley', 'recipe:trebuchet', False, False, 0.0, 0.95, 0.86, 'Kenney creak1.ogg + remaxim Bow.wav + OpenGameArt swish-1.wav + Trebuchet mastering (CC0 1.0)'),
-    ('collapse', 'foley', 'recipe:collapse', False, False, 0.0, 1.45, 0.90, 'OpenGameArt 75 CC0 SFX (bfh1_breaking_02.ogg, bfh1_rock_breaking_02.ogg, bfh1_wood_breaking_02.ogg, bfh1_rock_falling_02.ogg, CC0 1.0)'),
+    ('collapse', 'foley', 'recipe:collapse', False, False, 0.0, 1.70, 0.84, 'OpenGameArt 75 CC0 SFX (bfh1_hit_01.ogg, bfh1_breaking_01.ogg, bfh1_wood_falling_02.ogg, bfh1_rock_falling_03.ogg, bfh1_falling_04.ogg) + IgnasD dungeon_rumble.ogg + Kenney creak1.ogg + qubodup wind1.wav (CC0 1.0)'),
     ('hero-skill', 'foley', 'recipe:hero-skill', False, False, 0.0, 1.35, 0.86, 'Artisticdude/HaelDB sword-unsheathe2.wav & magic1.wav + Royal Horn Hero Stinger mastering (CC0 1.0)'),
     ('boiling-oil', 'foley', 'recipe:boiling-oil', False, False, 0.0, 1.30, 0.86, 'OpenGameArt sfx_loops water_boiling.ogg + StarNinjas fire_loop.wav + Castle Boiling Oil mastering (CC0 1.0)'),
 
@@ -203,6 +203,26 @@ def courtyard_reverb(sig: np.ndarray, wet: float = 0.20, decay_sec: float = 0.45
     dry = np.zeros(out_len, dtype=np.float64)
     dry[:len(sig)] = sig
     return (dry * (1.0 - wet * 0.22) + wet_sig * wet).astype(np.float32)
+
+
+def outdoor_rubble_reverb(sig: np.ndarray, wet: float = 0.20, decay_sec: float = 0.42, tail_extra: float = 0.16) -> np.ndarray:
+    """Smooth, unity-energy diffuse open-air rubble tail with zero discrete metallic slapback spikes."""
+    ir_len = max(512, int(decay_sec * RATE))
+    rng = np.random.default_rng(202609)
+    t = np.linspace(0.0, 1.0, ir_len, dtype=np.float64)
+    noise = rng.standard_normal(ir_len).astype(np.float32)
+    tail = fft_eq(noise, hp=90.0, lp=1850.0).astype(np.float64)
+    onset = np.minimum(1.0, (t * decay_sec) / 0.018)
+    ir = tail * onset * np.exp(-t * 5.4)
+    ir[0] = 0.0
+    ir_energy = float(np.sqrt(np.sum(ir * ir))) + 1e-9
+    ir = ir / ir_energy
+    out_len = len(sig) + int(tail_extra * RATE)
+    nfft = 1 << int(math.ceil(math.log2(out_len + ir_len)))
+    wet_sig = np.fft.irfft(np.fft.rfft(sig.astype(np.float64), n=nfft) * np.fft.rfft(ir, n=nfft), n=nfft)[:out_len]
+    dry = np.zeros(out_len, dtype=np.float64)
+    dry[:len(sig)] = sig
+    return (dry + wet_sig * wet).astype(np.float32)
 
 
 def soft_saturate(sig: np.ndarray, drive: float = 1.18) -> np.ndarray:
@@ -615,20 +635,69 @@ def build_recipe(name: str) -> np.ndarray:
         return fade_edges(soft_saturate(courtyard_reverb(out, wet=0.20, decay_sec=0.45, tail_extra=0.02), 1.16), 0.003, 0.09)
 
     if name == 'collapse':
-        out = np.zeros(int(1.40 * RATE), dtype=np.float32)
-        brk = peak_unit(trim_silence_1d(load_mono('breaking_falling/bfh1_breaking_02.ogg')))
-        wood = peak_unit(trim_silence_1d(load_mono('breaking_falling/bfh1_wood_breaking_02.ogg')))
-        rock = peak_unit(trim_silence_1d(load_mono('breaking_falling/bfh1_rock_breaking_02.ogg')))
-        fall1 = peak_unit(trim_silence_1d(load_mono('breaking_falling/bfh1_rock_falling_02.ogg')))
-        fall2 = peak_unit(trim_silence_1d(load_mono('breaking_falling/bfh1_rock_falling_04.ogg')))
-        boom = peak_unit(war_drum(48.0, 0.65, seed=721))
-        mix_into(out, boom, 0.00, 0.74)
-        mix_into(out, fft_eq(resample_pitch(brk, 0.82)[:int(0.85 * RATE)], hp=55.0, lp=3600.0), 0.00, 0.76)
-        mix_into(out, fft_eq(resample_pitch(wood, 0.86)[:int(0.60 * RATE)], hp=90.0, lp=4200.0), 0.04, 0.64)
-        mix_into(out, fft_eq(resample_pitch(rock, 0.78)[:int(0.85 * RATE)], hp=50.0, lp=3200.0), 0.16, 0.70)
-        mix_into(out, fft_eq(fall1[:int(0.75 * RATE)], hp=100.0, lp=4000.0), 0.34, 0.56)
-        mix_into(out, fft_eq(fall2[:int(0.65 * RATE)], hp=120.0, lp=3600.0), 0.62, 0.44)
-        return fade_edges(soft_saturate(courtyard_reverb(out, wet=0.26, decay_sec=0.58, tail_extra=0.05), 1.24), 0.003, 0.16)
+        # Authentic multi-stage medieval timber & masonry collapse (AoE2/AoE4 style):
+        # 1. Heavy structural impact thud + oak beam groan & sharp wood/stone fracture
+        # 2. Controlled sub-bass earth shake (real dungeon_rumble, no tonal synth tom)
+        # 3. Clear cascading timber beams & heavy stone masonry blocks tumbling to rest
+        # 4. Smooth diffuse outdoor rubble tail (zero discrete metallic slapback spikes)
+        out = np.zeros(int(1.56 * RATE), dtype=np.float32)
+
+        def shape_foley(sig: np.ndarray, drive: float = 1.8) -> np.ndarray:
+            # Lift natural mid-level crunch body of high-crest field recordings without clipping.
+            return peak_unit(np.tanh(peak_unit(sig) * drive).astype(np.float32))
+
+        creak = shape_foley(trim_silence_1d(load_mono('kenney_rpg/OGG/creak1.ogg')), 1.4)
+        thud = shape_foley(trim_silence_1d(load_mono('breaking_falling/bfh1_hit_01.ogg')), 1.6)
+        brk = shape_foley(trim_silence_1d(load_mono('breaking_falling/bfh1_breaking_01.ogg')), 2.0)
+        wood_fall = shape_foley(trim_silence_1d(load_mono('breaking_falling/bfh1_wood_falling_02.ogg')), 2.0)
+        rock_fall = shape_foley(trim_silence_1d(load_mono('breaking_falling/bfh1_rock_falling_03.ogg')), 2.2)
+        avalanche = shape_foley(trim_silence_1d(load_mono('breaking_falling/bfh1_falling_04.ogg')), 2.0)
+
+        # Short, punchy low-end earth shake from real subterranean rumble + non-tonal sub impact pressure wave
+        rumble_src = load_mono('dungeon_rumble.ogg')
+        r_start = min(int(1.0 * RATE), max(0, len(rumble_src) - int(1.0 * RATE)))
+        rumble = peak_unit(rumble_src[r_start:r_start + int(0.95 * RATE)])
+        rt = np.arange(len(rumble), dtype=np.float64) / RATE
+        rumble_env = (np.minimum(1.0, rt / 0.025) * np.exp(-rt / 0.30)).astype(np.float32)
+        rumble = peak_unit(fft_eq(rumble * rumble_env, hp=34.0, lp=140.0))
+
+        # Broadband non-tonal sub-earth pressure thump (zero tonal sine tom resonance!)
+        rng_sub = np.random.default_rng(7219)
+        sub_n = int(0.62 * RATE)
+        st = np.arange(sub_n, dtype=np.float64) / RATE
+        sub_noise = fft_eq(rng_sub.standard_normal(sub_n).astype(np.float32), hp=36.0, lp=108.0)
+        sub_env = (np.minimum(1.0, st / 0.012) * np.exp(-st / 0.19)).astype(np.float32)
+        sub_earth = peak_unit(sub_noise * sub_env)
+
+        # Subtle dust-cloud rush
+        dust_src = load_mono('wind1.wav')
+        d_start = min(int(1.2 * RATE), max(0, len(dust_src) - int(1.1 * RATE)))
+        dust = peak_unit(dust_src[d_start:d_start + int(1.05 * RATE)])
+        dt = np.arange(len(dust), dtype=np.float64) / RATE
+        dust_env = (np.minimum(1.0, dt / 0.14) * np.exp(-dt / 0.36)).astype(np.float32)
+        dust = peak_unit(fft_eq(dust * dust_env, hp=140.0, lp=900.0))
+
+        creak_w = fade_edges(fft_eq(resample_pitch(creak, 0.76)[:int(0.28 * RATE)], hp=140.0, lp=2200.0), 0.004, 0.07)
+        thud_w = fade_edges(fft_eq(resample_pitch(thud, 0.62)[:int(0.36 * RATE)], hp=38.0, lp=620.0, bands=[(110, 3.0, 0.9)]), 0.002, 0.08)
+        brk_w = fade_edges(fft_eq(resample_pitch(brk, 0.84)[:int(0.68 * RATE)], hp=80.0, lp=4800.0, bands=[(280, 1.5, 1.0), (3800, -2.5, 1.0)]), 0.003, 0.10)
+        wood_w = fade_edges(fft_eq(resample_pitch(wood_fall, 0.86)[:int(0.82 * RATE)], hp=110.0, lp=4600.0, bands=[(520, 1.5, 1.0), (3600, -2.0, 1.1)]), 0.006, 0.12)
+        rock_w = fade_edges(fft_eq(resample_pitch(rock_fall, 0.86)[:int(0.95 * RATE)], hp=95.0, lp=4200.0, bands=[(380, 2.0, 1.0)]), 0.010, 0.18)
+        aval_w = fade_edges(fft_eq(resample_pitch(avalanche, 0.90)[:int(1.20 * RATE)], hp=110.0, lp=4200.0, bands=[(650, 1.5, 1.1), (4000, -2.5, 1.0)]), 0.020, 0.28)
+
+        mix_into(out, creak_w, 0.000, 0.24)
+        mix_into(out, sub_earth, 0.003, 0.42)
+        mix_into(out, thud_w, 0.004, 0.68)
+        mix_into(out, rumble, 0.015, 0.24)
+        mix_into(out, brk_w, 0.016, 0.72)
+        mix_into(out, wood_w, 0.095, 0.66)
+        mix_into(out, dust, 0.120, 0.09)
+        mix_into(out, rock_w, 0.180, 0.68)
+        mix_into(out, aval_w, 0.280, 0.58)
+
+        out = peak_unit(out) * 0.84
+        rev = outdoor_rubble_reverb(out, wet=0.22, decay_sec=0.42, tail_extra=0.14)
+        warm = fft_eq(rev, hp=36.0, lp=5200.0, bands=[(200, 1.5, 0.9), (3400, -2.0, 1.0)])
+        return fade_edges(soft_saturate(warm, 1.06), 0.003, 0.22)
 
     if name == 'hero-skill':
         out = np.zeros(int(1.30 * RATE), dtype=np.float32)

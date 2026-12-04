@@ -1,0 +1,340 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+import {WorldView} from '../src/world.js';
+import {BUILDINGS} from '../src/data.js';
+import {buildingModel} from '../src/models-3d.js';
+import {registerAuthoredAssets, clearAuthoredAssets} from '../src/authored-assets.js';
+import {packBuildingModel} from '../src/structure-palette.js';
+import {steepenRoof, strengthenArchitecture} from '../src/architecture-age.js';
+import {
+  installSampledAudio,
+  collapseAudioProfile,
+  MAX_COLLAPSE_VOICES,
+  COLLAPSE_COOLDOWN,
+} from '../src/sampled-audio.js';
+
+const audioDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../public/audio');
+
+const SUNWARD_KEYS = [
+  'building:house:sun:0',
+  'building:barracks:sun:0',
+  'building:range:sun:0',
+  'building:stable:sun:0',
+  'building:workshop:sun:0',
+  'building:blacksmith:sun:0',
+  'building:market:sun:0',
+  'building:monastery:sun:0',
+  'building:mill:sun:0',
+  'building:dock:sun:0',
+  'building:tower:sun:0',
+  'building:wonder:sun:0',
+  'building:towncenter:sun:0',
+  'building:towncenter:sun:1',
+  'building:towncenter:sun:2',
+  'building:towncenter:sun:3',
+];
+
+const SUNWARD_TYPES = [
+  'house', 'barracks', 'range', 'stable', 'workshop', 'blacksmith',
+  'market', 'monastery', 'mill', 'dock', 'tower', 'wonder', 'towncenter',
+];
+
+function mockAudioContext() {
+  const nodes = [];
+  const makeParam = initial => ({
+    value: initial,
+    setValueAtTime(v) { this.value = v; },
+    linearRampToValueAtTime(v) { this.value = v; },
+    exponentialRampToValueAtTime(v) { this.value = v; },
+    setTargetAtTime(v) { this.value = v; },
+    cancelScheduledValues() {},
+  });
+  const baseNode = kind => {
+    const node = {
+      kind,
+      connections: [],
+      disconnected: false,
+      connect(dest) { this.connections.push(dest); return dest; },
+      disconnect() { this.disconnected = true; },
+    };
+    nodes.push(node);
+    return node;
+  };
+  return {
+    state: 'running',
+    currentTime: 10,
+    nodes,
+    createBufferSource() {
+      return Object.assign(baseNode('source'), {
+        buffer: null,
+        loop: false,
+        playbackRate: makeParam(1),
+        started: false,
+        start() { this.started = true; },
+        stop() { this.stopped = true; },
+      });
+    },
+    createGain() {
+      return Object.assign(baseNode('gain'), {gain: makeParam(1)});
+    },
+    createStereoPanner() {
+      return Object.assign(baseNode('panner'), {pan: makeParam(0)});
+    },
+    createBiquadFilter() {
+      return Object.assign(baseNode('filter'), {frequency: makeParam(20000), Q: makeParam(0.7)});
+    },
+    decodeAudioData: async data => ({decoded: true, bytes: data.byteLength}),
+  };
+}
+
+function localFetch(url) {
+  const name = decodeURIComponent(new URL(url).pathname.split('/').pop());
+  const file = path.join(audioDir, name);
+  return fs.readFile(file).then(bytes => {
+    if (name === 'manifest.json') return {ok: true, json: async () => JSON.parse(bytes.toString('utf8'))};
+    return {ok: true, arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)};
+  }).catch(() => ({ok: false}));
+}
+
+async function createSampledEngine() {
+  class FakeEngine {
+    constructor() {
+      this.settings = {volume: 0.7, music: 0.4, sfx: 0.8, voice: 0.8};
+      this.context = mockAudioContext();
+      this.master = {name: 'master'};
+      this.sfxBus = {name: 'sfxBus'};
+      this.reverbSend = {name: 'reverbSend'};
+      this.procedural = [];
+      this.combatListener = entity => {
+        const d = Math.hypot(entity.x || 0, entity.z || 0);
+        if (d > 75) return null;
+        return {
+          pan: Math.max(-1, Math.min(1, (entity.x || 0) / 40)),
+          gain: Math.max(0.02, 1 - d / 80),
+        };
+      };
+    }
+    unlock() { return this.context; }
+    play(kind) { this.procedural.push(kind); }
+    warHorn() { return true; }
+    weather() {}
+    scoreStage() { return 'peace'; }
+    tick() {}
+  }
+  installSampledAudio(FakeEngine, {fetchData: localFetch, base: 'https://game.test/app/'});
+  const engine = new FakeEngine();
+  engine.unlock();
+  await engine.sampleBank.load();
+  await new Promise(resolve => setImmediate(resolve));
+  return engine;
+}
+
+async function loadCatalogue(detail) {
+  const file = detail === 'high' ? 'near' : detail === 'medium' ? 'balanced' : detail;
+  const bytes = await fs.readFile(new URL(`../src/assets3d/frontier-${file}.glb`, import.meta.url));
+  const gltf = await new GLTFLoader()
+    .setMeshoptDecoder(MeshoptDecoder)
+    .parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
+  return registerAuthoredAssets(gltf, detail, bytes.length);
+}
+
+function sunwardViewFixture(assets, faction = 'sun', age = 2) {
+  const view = Object.create(WorldView.prototype);
+  view.materials = {};
+  for (const template of assets.templates.values()) {
+    template.traverse(part => {
+      if (part.isMesh && part.userData.assetMaterial && !['team', 'teamRoof'].includes(part.userData.assetMaterial)) {
+        view.materials[part.userData.assetMaterial] ??= part.material.clone();
+      }
+    });
+  }
+  view.materials.plaster ??= new THREE.MeshStandardMaterial({color: 0xe6d6b8});
+  view.materials.water ??= new THREE.MeshStandardMaterial();
+  view.teamMaterials = Array.from({length: 8}, (_, i) => new THREE.MeshStandardMaterial({color: i ? 0xc84030 : 0x2558c8}));
+  view.roofMaterials = view.teamMaterials.map(mat => mat.clone());
+  view.geo = {
+    box: new THREE.BoxGeometry(1, 1, 1),
+    sphere: new THREE.IcosahedronGeometry(1, 0),
+    cylinder: new THREE.CylinderGeometry(1, 1, 1, 10),
+    cone: new THREE.ConeGeometry(1, 1, 7),
+    dome3d: new THREE.SphereGeometry(1, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5),
+  };
+  view.sim = {
+    players: Array.from({length: 8}, () => ({faction, age})),
+    options: {seed: 512, map: 'desert'},
+    isWater: () => false,
+  };
+  view.settings = {quality: assets.detail};
+  view.foundationHeights = new Map();
+  view.materials.wood.map = new THREE.Texture();
+  view.materials.stone.map = new THREE.Texture();
+  view.materials.plaster.map = new THREE.Texture();
+  for (const roof of view.roofMaterials) roof.map = new THREE.Texture();
+  return view;
+}
+
+test('building collapse audio scales by structure class, avoids double reverb, and caps simultaneous voices', async () => {
+  // 1. Structure-size pitch & gain profile checks
+  const wonderProf = collapseAudioProfile({type: 'wonder', progress: 1, hp: 0});
+  const keepProf = collapseAudioProfile({type: 'keep', progress: 1, hp: 0});
+  const barracksProf = collapseAudioProfile({type: 'barracks', progress: 1, hp: 0});
+  const houseProf = collapseAudioProfile({type: 'house', progress: 1, hp: 0});
+  const unfinishedProf = collapseAudioProfile({type: 'wonder', progress: 0.35, hp: 0});
+  assert.ok(wonderProf.gain > barracksProf.gain && barracksProf.gain > houseProf.gain, 'monumental buildings rumble louder than barracks and houses');
+  assert.ok(wonderProf.rate < barracksProf.rate && barracksProf.rate < houseProf.rate, 'monumental buildings pitch deeper than light timber buildings');
+  assert.equal(keepProf.rate, wonderProf.rate, 'keeps share the monumental collapse profile');
+  assert.ok(unfinishedProf.gain < houseProf.gain, 'unfinished foundations collapse softer than finished structures');
+
+  // 2. Live engine playback: dry routing (reverb: false), cooldown, MAX_COLLAPSE_VOICES, distance low-pass & cleanup
+  const engine = await createSampledEngine();
+
+  // Offscreen collapse beyond hearing range returns false without consuming cooldown or voice slots
+  assert.equal(engine.triggerSiegeStinger('collapse', {type: 'house', x: 120, z: 0, progress: 1}), false, 'offscreen collapse is silently ignored');
+  assert.equal(engine.collapseVoices?.size ?? 0, 0, 'offscreen collapse consumes zero voice slots');
+
+  // First collapse plays cleanly, routed dry to sfxBus (no double reverbSend!)
+  assert.equal(engine.triggerSiegeStinger('collapse', {type: 'barracks', x: 4, z: 0, progress: 1}), true);
+  const firstSrc = engine.context.nodes.filter(n => n.kind === 'source').at(-1);
+  const firstGain = engine.context.nodes.filter(n => n.kind === 'gain').at(-1);
+  assert.ok(firstSrc?.started, 'first collapse starts immediately');
+  assert.ok(!firstGain.connections.includes(engine.reverbSend), 'collapse does not feed into runtime reverbSend (avoids double slapback reverb)');
+
+  // Immediate duplicate collapse on same tick (e.g. splash or eliminateKingdom) is throttled by COLLAPSE_COOLDOWN
+  assert.equal(engine.triggerSiegeStinger('collapse', {type: 'house', x: 5, z: 1, progress: 1}), false, 'same-tick duplicate collapse is throttled');
+  engine.context.currentTime += COLLAPSE_COOLDOWN * 0.5;
+  assert.equal(engine.triggerSiegeStinger('collapse', {type: 'house', x: 5, z: 1, progress: 1}), false, 'collapse inside cooldown window is throttled');
+
+  // Distant collapse past cooldown plays with distance lowpass filter and 0.80x overlap attenuation
+  engine.context.currentTime += COLLAPSE_COOLDOWN + 0.05;
+  assert.equal(engine.triggerSiegeStinger('collapse', {type: 'towncenter', x: 42, z: 0, progress: 1}), true, 'second collapse past cooldown plays');
+  const secondSrc = engine.context.nodes.filter(n => n.kind === 'source').at(-1);
+  const filters = engine.context.nodes.filter(n => n.kind === 'filter');
+  assert.ok(filters.length >= 1, 'distant collapse engages distance air-absorption lowpass filter');
+  assert.equal(filters.at(-1).type, 'lowpass', 'distance filter uses lowpass topology');
+  assert.ok(filters.at(-1).frequency.value < 6000, `distant collapse rolls off harsh treble (${filters.at(-1).frequency.value} Hz)`);
+
+  // Third overlapping collapse while 2 voices are still active is blocked by MAX_COLLAPSE_VOICES
+  assert.equal(MAX_COLLAPSE_VOICES, 2);
+  engine.context.currentTime += COLLAPSE_COOLDOWN + 0.1;
+  assert.equal(engine.triggerSiegeStinger('collapse', {type: 'house', x: 6, z: 2, progress: 1}), false, 'polyphony cap blocks 3rd overlapping collapse');
+
+  // Finishing active voices frees slots and disconnects filter/nodes cleanly
+  firstSrc.onended();
+  secondSrc.onended();
+  assert.equal(filters.at(-1).disconnected, true, 'distance lowpass filter disconnects on voice end');
+  assert.equal(engine.triggerSiegeStinger('collapse', {type: 'keep', x: 3, z: 0, progress: 1}), true, 'slot reopens after previous collapses end');
+});
+
+test('all 16 Sunward Sultanate buildings carry authentic metadata, grounded plinths, clean geometry, and zero regressions', async () => {
+  try {
+    for (const detail of ['low', 'medium', 'high']) {
+      const assets = await loadCatalogue(detail);
+      for (const key of SUNWARD_KEYS) {
+        const root = assets.templates.get(key);
+        assert.ok(root, `${detail} missing ${key}`);
+        assert.equal(root.userData.model3d?.artRevision, 'aoe-sultanate-v1', `${detail} ${key} carries Sultanate revision`);
+        assert.equal(root.userData.model3d?.preserveRoofSilhouette, true, `${detail} ${key} protects roof silhouette`);
+        assert.equal(root.userData.model3d?.skipGenericFortification, true, `${detail} ${key} skips European box fortifications`);
+
+        root.updateMatrixWorld(true);
+        const bounds = new THREE.Box3().setFromObject(root);
+        assert.ok(bounds.min.y <= -0.35, `${detail} ${key} grounds plinth below -0.35 (${bounds.min.y.toFixed(2)})`);
+        assert.ok(bounds.max.y >= 3.2, `${detail} ${key} has stately vertical presence (${bounds.max.y.toFixed(2)}m)`);
+
+        let tris = 0;
+        let hasWindmill = false;
+        let mounts = 0;
+        let hasDockPier = false;
+        root.traverse(part => {
+          if (part.userData.windmill) hasWindmill = true;
+          if (part.isMesh && part.userData.windmillMount) mounts++;
+          if (part.userData.dockPier) hasDockPier = true;
+          if (!part.isMesh) return;
+          const pos = part.geometry.attributes.position;
+          const col = part.geometry.attributes.color;
+          assert.ok(pos && pos.count > 0, `${detail} ${key} mesh has vertices`);
+          for (let i = 0; i < pos.array.length; i++) assert.ok(Number.isFinite(pos.array[i]), `${detail} ${key} finite positions`);
+          if (col) for (let i = 0; i < col.array.length; i++) assert.ok(Number.isFinite(col.array[i]), `${detail} ${key} finite vertex colors`);
+          tris += (part.geometry.index?.count ?? pos.count) / 3;
+        });
+        assert.ok(tris >= 300, `${detail} ${key} has rich architectural detail (${Math.round(tris)} tris)`);
+        if (key === 'building:mill:sun:0') {
+          assert.equal(hasWindmill, true, `${detail} sun mill retains animated windmill rotor`);
+          assert.equal(mounts, 3, `${detail} sun mill retains all 3 solid windmill mount pieces`);
+        }
+        if (key === 'building:dock:sun:0') {
+          assert.equal(hasDockPier, true, `${detail} sun dock retains oriented dockPier`);
+        }
+      }
+
+      // Unrelated buildings remain strictly unaffected
+      assert.equal(assets.templates.get('building:keep:sun:0')?.userData.model3d?.artRevision, 'aoe2-fortress-v1', `${detail} sun keep remains untouched AoE2 fortress`);
+      assert.notEqual(assets.templates.get('building:house:alder:0')?.userData.model3d?.artRevision, 'aoe-sultanate-v1', `${detail} alder house remains untouched`);
+      assert.notEqual(assets.templates.get('building:house:raven:0')?.userData.model3d?.artRevision, 'aoe-sultanate-v1', `${detail} raven house remains untouched`);
+    }
+  } finally {
+    clearAuthoredAssets();
+  }
+});
+
+test('runtime Sultanate buildings resist roof stretching, skip European box props, pack cleanly, and keep warm desert sandstone in Castle & Imperial Ages', async () => {
+  const assets = await loadCatalogue('low');
+  try {
+    for (const type of SUNWARD_TYPES) {
+      const avgColors = {};
+      for (const age of [2, 3]) {
+        const view = sunwardViewFixture(assets, 'sun', age);
+        const entity = {id: 100 + age, kind: 'building', type, owner: 0, r: BUILDINGS[type].r, x: 0, z: 0};
+        const raw = buildingModel(view, entity);
+
+        // Guard checks: steepenRoof is a no-op and strengthenArchitecture adds zero European corner boxes
+        assert.equal(steepenRoof(raw, 1.38), false, `${type} age ${age} blocks steepenRoof distortion`);
+        strengthenArchitecture(view, raw, entity, age);
+        let genericFort = 0;
+        raw.traverse(part => { if (part.userData.ageFortification) genericFort++; });
+        assert.equal(genericFort, 0, `${type} age ${age} adds zero generic European ageFortification boxes`);
+
+        const packed = packBuildingModel(view, raw, entity);
+        const surfaces = [];
+        packed.traverse(part => { if (part.isMesh && part.userData.structureSurface) surfaces.push(part); });
+        assert.ok(surfaces.length >= 1 && surfaces.length <= 2, `${type} age ${age} packs to 1-2 static structure surfaces`);
+
+        // Verify sandstone walls stay warm desert ochre/ivory (R > B), never cold Nordic blue-grey!
+        const surf = surfaces[0];
+        const col = surf.geometry.attributes.color;
+        const modeAttr = surf.geometry.attributes.structureSurface;
+        let rSum = 0, bSum = 0, n = 0;
+        for (let i = 0; i < col.count; i++) {
+          if (Math.abs(modeAttr.getZ(i) - 3) < 0.25) {
+            rSum += col.getX(i);
+            bSum += col.getZ(i);
+            n++;
+          }
+        }
+        if (n > 0) {
+          assert.ok(rSum / n > bSum / n * 1.15, `${type} age ${age} sandstone plaster stays warm golden desert tone (R=${(rSum / n).toFixed(3)} > B=${(bSum / n).toFixed(3)})`);
+          avgColors[age] = rSum / n;
+        }
+      }
+      if (avgColors[2] !== undefined && avgColors[3] !== undefined) {
+        assert.notEqual(avgColors[2].toFixed(4), avgColors[3].toFixed(4), `${type} Castle and Imperial sandstone tones stay distinct`);
+      }
+    }
+
+    // Procedural fallback also builds flat crenelated Sultanate terrace roofs (zero dome3d ball on house!)
+    clearAuthoredAssets();
+    const procView = sunwardViewFixture(assets, 'sun', 2);
+    const procHouse = buildingModel(procView, {kind: 'building', type: 'house', owner: 0, r: BUILDINGS.house.r, x: 0, z: 0});
+    let domeMeshes = 0;
+    procHouse.traverse(part => { if (part.isMesh && part.geometry === procView.geo.dome3d) domeMeshes++; });
+    assert.equal(domeMeshes, 0, 'procedural Sunward house fallback contains zero dome3d balls');
+  } finally {
+    clearAuthoredAssets();
+  }
+});

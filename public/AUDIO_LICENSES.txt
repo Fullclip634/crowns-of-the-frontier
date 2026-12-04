@@ -37,7 +37,7 @@ Verified CC0 1.0 Source Provenance (per cue):
 - fire (fire.ogg / fire.mp3): StarNinjas - Fireplace Sound loop (fire.wav, CC0 1.0)
 - cannon (cannon.ogg / cannon.mp3): OpenGameArt 75 CC0 SFX (bfh1_breaking_01.ogg, bfh1_rock_breaking_01.ogg) + Black-Powder Bombard mastering (CC0 1.0)
 - trebuchet (trebuchet.ogg / trebuchet.mp3): Kenney creak1.ogg + remaxim Bow.wav + OpenGameArt swish-1.wav + Trebuchet mastering (CC0 1.0)
-- collapse (collapse.ogg / collapse.mp3): OpenGameArt 75 CC0 SFX (bfh1_breaking_02.ogg, bfh1_rock_breaking_02.ogg, bfh1_wood_breaking_02.ogg, bfh1_rock_falling_02.ogg, CC0 1.0)
+- collapse (collapse.ogg / collapse.mp3): OpenGameArt 75 CC0 SFX (bfh1_hit_01.ogg, bfh1_breaking_01.ogg, bfh1_wood_falling_02.ogg, bfh1_rock_falling_03.ogg, bfh1_falling_04.ogg) + IgnasD dungeon_rumble.ogg + Kenney creak1.ogg + qubodup wind1.wav (CC0 1.0)
 - hero-skill (hero-skill.ogg / hero-skill.mp3): Artisticdude/HaelDB sword-unsheathe2.wav & magic1.wav + Royal Horn Hero Stinger mastering (CC0 1.0)
 - boiling-oil (boiling-oil.ogg / boiling-oil.mp3): OpenGameArt sfx_loops water_boiling.ogg + StarNinjas fire_loop.wav + Castle Boiling Oil mastering (CC0 1.0)
 - metal-0 (metal-0.ogg / metal-0.mp3): StarNinjas - 20 Sword Sound Effects (sword_clash.1.ogg, CC0 1.0)

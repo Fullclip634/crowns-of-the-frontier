@@ -506,9 +506,9 @@
     }
   ],
   "sizes": {
-    "near": 10547088,
-    "low": 4688172,
-    "balanced": 10279844
+    "near": 11426848,
+    "low": 4525156,
+    "balanced": 9117612
   },
   "stage": "full",
   "completeCatalogue": true,
@@ -534,23 +534,23 @@
   "balancedPrecision": {
     "passed": true,
     "models": 126,
-    "meshes": 1431,
-    "visibleTriangles": 541518,
+    "meshes": 1452,
+    "visibleTriangles": 477482,
     "exactTrianglePositionsAndWinding": true,
     "normalLimitDegrees": 0.05,
-    "maxNormalDegrees": 0.0023986691202289977,
+    "maxNormalDegrees": 0.004284129732609737,
     "maxUVError": 0,
     "maxColorError": 0,
-    "referenceBytes": 13599336,
-    "candidateBytes": 10279844,
-    "referenceDecodedBufferBytes": 28997696,
-    "candidateDecodedBufferBytes": 26252620,
-    "referenceSHA256": "fae706e96565132c01dea14624bcb9cf912a3cbf7d1ce983b09929847be95fff",
-    "candidateSHA256": "58052da274222f8259d833397d8909e7ac7323a50f40b07e2e1413c0ff4bc5f3"
+    "referenceBytes": 11921528,
+    "candidateBytes": 9117612,
+    "referenceDecodedBufferBytes": 25109744,
+    "candidateDecodedBufferBytes": 22696876,
+    "referenceSHA256": "0cac4c042c3cec9c0973de18a37f3aa861c2678d9ce21ab00cda2eba0bf88b8d",
+    "candidateSHA256": "cb4154e34f02dea9b4c9140d48811d437a7b6225a62dfd4bd2239179805799b0"
   },
   "balancedSourceHashes": {
-    "near": "4915fbd0d366bbcca1760e91c93439e4fdbd2996ffefd467d53d05e72e9f1ef3",
-    "low": "020bb339376929ac6acfc158614733cecbaca03b3ad511e123e2a4a6ab536793",
+    "near": "1cb3d10056a61d23c4543ab70721051686268f7008115675e9b752cf5a752b74",
+    "low": "74f8ba5e530ac2e31e2f0e00c4253be8775da66ed59cdf9f7338dc4bb380c910",
     "foliage": "ed53993fc578cc5c2d4d1d74aea046812b422a87081cceac9d8d9ce644f244c0"
   },
   "sharedTrees": {
@@ -583,5 +583,7 @@
   "navalRevision": "carvel-timber-v1",
   "navalSourceSHA256": "9752b1faef9b5e3b5c8cdde5dd09d9d735eba584c8db49a7342bcbd183608fed",
   "castleRevision": "aoe2-fortress-v1",
-  "castleSourceSHA256": "4100152d23a04082583236e41af7eba907cf7351f3048effdbf922107c5459ac"
+  "castleSourceSHA256": "4100152d23a04082583236e41af7eba907cf7351f3048effdbf922107c5459ac",
+  "sunwardRevision": "aoe-sultanate-v1",
+  "sunwardSourceSHA256": "9b524c56123e84696af0b57c6bcbf7dda13777bd0e5148c4fd530ac694d30a0e"
 }

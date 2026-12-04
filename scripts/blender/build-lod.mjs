@@ -88,7 +88,7 @@ export function buildLod({directory = assetDirectory, source = 'frontier-low.glb
   const result = spawnSync(optimizer, [
     '-i', input, '-o', target,
     '-si', String(ratio), '-se', String(error),
-    '-ke', '-kn', '-km', '-c',
+    '-ke', '-kn', '-km', '-cc',
   ], {cwd: project, encoding: 'utf8'});
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error(`gltfpack exited with ${result.status}: ${result.stderr || result.stdout}`);
@@ -121,7 +121,7 @@ export function buildLod({directory = assetDirectory, source = 'frontier-low.glb
     triangles: {source: comparison.before, lod: comparison.after, reduction: Number(comparison.reduction.toFixed(4))},
     assetKeys: comparison.keys,
     restoredMeshNodes: repair.repaired,
-    tool: 'gltfpack -si -se -ke -kn -km -c + restoreMeshExtras',
+    tool: 'gltfpack -si -se -ke -kn -km -cc + restoreMeshExtras',
   };
   fs.writeFileSync(path.join(directory, 'lod.json'), JSON.stringify(report, null, 2) + '\n');
   return report;
