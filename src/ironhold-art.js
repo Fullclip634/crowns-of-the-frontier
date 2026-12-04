@@ -1,3 +1,4 @@
+import {Vector3} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {canonicalGeometry} from './authored-assets.js';
@@ -18,7 +19,23 @@ function registerScene(scene){
     const key=node.userData.assetKey;
     if(key)templates.set(key,node);
   });
-  return {templates,geometries};
+  const ironbreaker=templates.get('unit:ironbreaker');
+  let hammerFace;
+  ironbreaker?.traverse(part=>{
+    if(!part.isMesh||!part.userData.motion||!/MaulHeadSteel$/.test(part.name))return;
+    part.geometry.computeBoundingBox();
+    const front=part.geometry.boundingBox.max.z,positions=part.geometry.attributes.position;
+    const point=new Vector3(),vertex=new Vector3();
+    let count=0;
+    // The steel part also contains the rear spike. Sample only the flat front face.
+    for(let i=0;i<positions.count;i++){
+      if(front-positions.getZ(i)>.025)continue;
+      point.add(vertex.fromBufferAttribute(positions,i));
+      count++;
+    }
+    if(count)hammerFace={part,point:ironbreaker.worldToLocal(point.divideScalar(count).applyMatrix4(part.matrixWorld))};
+  });
+  return {templates,geometries,hammerFace};
 }
 
 export async function loadIronholdArtwork(){
@@ -55,6 +72,8 @@ export function hasIronholdArtwork(){
 export function ironholdGeometries(){
   return loaded?.geometries||null;
 }
+
+export function ironbreakerHammerFace(){return loaded?.hammerFace;}
 
 export function ironholdUnitTemplate(type){
   if(!loaded?.templates?.size)return null;

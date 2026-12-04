@@ -7,9 +7,11 @@ import {bowArcher,bowReleasePoint} from './archery-pose.js';
 import {visualBodyOffset} from './foot-placement.js';
 import {markInstancePrefix} from './render-batches.js';
 import {animatePart} from './world-polish.js';
-import {skirmisherJavelinGrip} from './tactical-depth-art.js';
-import {crossbowMuzzle,fireLanceTip} from './jade-heroes-art.js';
+import {skirmisherJavelinGrip,tacticalDepthUnitTemplate} from './tactical-depth-art.js';
+import {crossbowMuzzle,fireLanceTip,jadeHeroesUnitTemplate} from './jade-heroes-art.js';
 import {crossbowBoltSpacing} from './crossbow-visuals.js';
+import {ironbreakerHammerFace} from './ironhold-art.js';
+import {siegePayloadPart,weaponRoot} from './weapon-presentation.js';
 
 const clamp=(value,lo,hi)=>Math.max(lo,Math.min(hi,value));
 const buildingHeight=type=>({tower:6.2,bombard:7.4,keep:9.5,towncenter:5.8,wall:2.4,gate:3.8}[type]||2.6);
@@ -37,6 +39,22 @@ export function fireLanceFlashPoint(view,entity){
     .applyMatrix4(animatePart(view,tip.part,entity,root));
 }
 
+export function ironbreakerImpactPoint(view,entity){
+  const face=ironbreakerHammerFace();
+  if(!face)return null;
+  const node=view.nodes?.get(entity.id);
+  const posed=Boolean(node?.userData.headingReady);
+  const x=posed?node.position.x:entity.x,z=posed?node.position.z:entity.z;
+  const ground=view.entityHeight(entity,x,z);
+  const feet=view.footPoses?.get(entity.id);
+  const y=!view.disableFootPlacement&&feet?.x===x&&feet.z===z?feet.root.elements[13]:
+    ground+(view.locomotion?.get(entity.id)?.bob||0);
+  const root=view.ironbreakerHitRoot??=new THREE.Matrix4();
+  root.makeRotationY(posed?node.rotation.y:(entity.heading||0)).setPosition(x,y,z);
+  return (view.ironbreakerHitPoint??=new THREE.Vector3()).copy(face.point)
+    .applyMatrix4(animatePart(view,face.part,entity,root));
+}
+
 // Cosmetic flight follows the visible/interpolated figures. Damage and attack
 // timing remain authoritative simulation events, independent of visual quality.
 export function attackFlight(view,entity,target,arrowIndex=0,event={}){
@@ -46,7 +64,7 @@ export function attackFlight(view,entity,target,arrowIndex=0,event={}){
   const cannonball=Boolean(event.cannonball||entity.type==='bombard');
   const javelin=Boolean(event.javelin||entity.type==='skirmisher');
   const flaming=Boolean(!siege&&!javelin&&ranged&&(event.flaming||view.sim?.players?.[entity.owner]?.tech?.fireArrows>0));
-  const kind=fireball?'fireball':cannonball?'cannonball':entity.type==='catapult'?'mangonel':siege?'stone':javelin?'javelin':flaming?'firearrow':ranged?'arrow':'slash';
+  const kind=fireball?'fireball':cannonball||entity.type==='warship'?'cannonball':entity.type==='catapult'?'mangonel':siege?'stone':javelin?'javelin':flaming?'firearrow':ranged?'arrow':'slash';
   const x=entity.renderX??entity.x,z=entity.renderZ??entity.z;
   const tx=target.renderX??target.x,tz=target.renderZ??target.z;
   const distance=Math.hypot(tx-x,tz-z),heading=Math.atan2(tx-x,tz-z);
@@ -71,9 +89,23 @@ export function attackFlight(view,entity,target,arrowIndex=0,event={}){
   }
   if(bowArcher(entity)){const p=bowReleasePoint;from.set(x+Math.cos(heading)*p.x+Math.sin(heading)*p.z,ground+p.y,z-Math.sin(heading)*p.x+Math.cos(heading)*p.z);}
   if((entity.type==='catapult'||entity.type==='trebuchet')&&event.pendingImpact){
-    const angle=siegeArmAngle(entity),scale=entity.type==='trebuchet'?1.35:1;
-    const y=(1.33*Math.cos(angle)+2.66*Math.sin(angle))*scale+2.8*scale,offset=(1.33*Math.sin(angle)-2.66*Math.cos(angle))*scale;
-    from.set(x+Math.sin(heading)*offset,ground+y,z+Math.cos(heading)*offset);
+    const asset=entity.type==='catapult'?tacticalDepthUnitTemplate(entity.type):jadeHeroesUnitTemplate(entity.type);
+    const payload=siegePayloadPart(asset?.template);
+    if(payload){
+      if(!payload.geometry.boundingBox)payload.geometry.computeBoundingBox();
+      payload.geometry.boundingBox.getCenter(from).applyMatrix4(payload.matrixWorld);
+      const root=weaponRoot(view,entity,heading);
+      const releasePose=view.siegeReleasePose??={clock:0};
+      from.applyMatrix4(animatePart(releasePose,payload,entity,root));
+    }else{
+      const angle=siegeArmAngle(entity),scale=entity.type==='trebuchet'?1.35:1;
+      const y=(1.33*Math.cos(angle)+2.66*Math.sin(angle))*scale+2.8*scale,offset=(1.33*Math.sin(angle)-2.66*Math.cos(angle))*scale;
+      from.set(x+Math.sin(heading)*offset,ground+y,z+Math.cos(heading)*offset);
+    }
+  }
+  if(entity.type==='warship'){
+    // The released model has a forward bow chaser above its deck at y=2.26, z=2.98.
+    from.set(0,2.26,2.98).applyMatrix4(weaponRoot(view,entity,heading));
   }
   const duration=event.flightDuration??(cannonball?clamp(distance/36,.28,.95):siege?clamp(distance/(entity.type==='trebuchet'?26:30),.45,1.65):ranged?clamp(distance/34,.14,.65):.19);
   const crossbow=entity.type==='chukonu';
@@ -114,7 +146,10 @@ export function updateFlight(effect,t){
       if(effect.kind==='mangonel')effect.object.rotateZ(t*Math.PI*3);
     }
   }
-  if(effect.kind==='slash')effect.object.material.opacity=Math.sin(Math.PI*clamp(t,0,1))*.7;
+  if(effect.kind==='slash'){
+    effect.object.material.opacity=Math.sin(Math.PI*clamp(t,0,1))*.7;
+    if(effect.spinOffset!==undefined)effect.object.rotation.z=effect.spinOffset+t*Math.PI*1.55;
+  }
 }
 
 export function releaseEffect(effect){

@@ -242,7 +242,7 @@ export function triggerHeroSkill(sim,hero,slot=0){
   const power=1+(lv-1)*.18;
   const radius=14;
   const until=sim.time+10;
-  let affected=0;
+  let affected=0,visualTargets;
 
   if(['rally','solarblessing','bloodlust','dragonbanner','shieldwall','anvilfortify'].includes(skill.id)){
     const applyAtkBuff=(u,mult,endAt)=>applyHeroBuff(sim,u,'heroAttackBuffs','buffAttackMult','buffAttackUntil',mult,endAt,1.3);
@@ -289,6 +289,7 @@ export function triggerHeroSkill(sim,hero,slot=0){
     candidates.sort((a,b)=>a.dist-b.dist||a.e.id-b.e.id);
     const targets=candidates.slice(0,skill.id==='whirlwind'?8:6);
     if(!targets.length)return false;
+    visualTargets=targets.map(({e})=>({id:e.id,owner:e.owner,x:e.x,z:e.z,r:e.r,type:e.type,kind:e.kind}));
     const dmg=Math.round((skill.id==='earthshaker'?58:skill.id==='fireworkbarrage'?52:46)*power);
     for(const {e:t} of targets){
       const mult=t.kind==='building'&&(skill.id==='earthshaker'||skill.id==='fireworkbarrage')?2.0:1.0;
@@ -302,7 +303,7 @@ export function triggerHeroSkill(sim,hero,slot=0){
   sim.emit('hero-skill',{
     entity:hero,owner:hero.owner,x:hero.x,z:hero.z,
     skillId:skill.id,skillName:skill.name,heroTitle:def.title,
-    color:def.color,radius,offensive:['arrowstorm','whirlwind','earthshaker','fireworkbarrage'].includes(skill.id),
+    color:def.color,radius,...(visualTargets?{visualTargets}:{}),offensive:['arrowstorm','whirlwind','earthshaker','fireworkbarrage'].includes(skill.id),
   });
   return true;
 }

@@ -10,7 +10,7 @@ import {ensureModels,buildingModel,unitModel,resourceModel,treeModel} from './mo
 import {renderModelPortrait} from './portrait-3d.js';
 import {nearViewport,markInstancePrefix,prepareViewport} from './render-batches.js';
 import {applySurfaceMaterials} from './surface-assets.js';
-import {attackFlight,updateFlight,FlightEffects,witnessedEffect,fireLanceFlashPoint} from './battle-effects.js';
+import {attackFlight,updateFlight,FlightEffects,witnessedEffect,fireLanceFlashPoint,ironbreakerImpactPoint} from './battle-effects.js';
 import {fitFarmTerrain,farmSelectionGeometry} from './farm-grounding.js';
 import {groundBuildingFoundation,groundGatePortcullis,updateGatePortcullis,syncFoundationMaterials,fitBuildingSelectionRing} from './building-grounding.js';
 import {wallTier,FORTIFIED_WALL_TECH} from './fortified-walls.js';
@@ -28,6 +28,10 @@ import {retainedImperialWildlifeGeometries} from './imperial-wildlife-art.js';
 import {unitVisualTierKey} from './unit-upgrades.js';
 import {recordSkirmisherRelease} from './skirmisher-visuals.js';
 import {recordCrossbowVolley} from './crossbow-visuals.js';
+import {recordIronbreakerStrike} from './ironbreaker-visuals.js';
+import {ironbreakerHammerFace} from './ironhold-art.js';
+import {recordWeaponStrike,weaponRoot,recordSiegeRelease} from './weapon-presentation.js';
+import {animatePart} from './world-polish.js';
 import {orientDockPier} from './authored-assets.js';
 
 export function forestTransform(view,base,id,leaves=false,fall=null){
@@ -416,6 +420,34 @@ export function installRealm3D(WorldView){
   p.burst=function(x,z,color,size){const count=this.fx.length;burst.call(this,x,z,color,size);for(let i=count;i<this.fx.length;i++)this.fx[i].object.position.y=this.groundHeight(x,z)+.4;};
   p.effect=function(event){
     if(event.type==='attack'){
+      const {entity,target}=event;
+      if(entity.type==='ironbreaker'&&ironbreakerHammerFace()){
+        if(witnessedEffect(this,entity)&&witnessedEffect(this,target)){
+          recordIronbreakerStrike(this,entity,target);
+          const point=ironbreakerImpactPoint(this,entity);
+          if(point&&nearViewport(this,point.x,point.y,point.z,3)){
+            this.sparks(point.x,point.y,point.z,target.kind==='building'?0xd9c6a0:0xffe2a4,.85,.19);
+          }
+        }
+        return;
+      }
+      const anchor=this.nodes?.get(entity.id)?.userData.batch?.weapon;
+      if(anchor&&entity.kind==='unit'){
+        if(witnessedEffect(this,entity)&&witnessedEffect(this,target)){
+          const root=weaponRoot(this,entity);
+          const rootPosition=(this.weaponRootScratch??=new THREE.Vector3()).setFromMatrixPosition(root);
+          if(!nearViewport(this,rootPosition.x,rootPosition.y+1.5,rootPosition.z,5))return;
+          if(recordWeaponStrike(this,entity,target,anchor,root)){
+            const point=(this.weaponImpactScratch??=new THREE.Vector3()).copy(anchor.point)
+              .applyMatrix4(animatePart(this,anchor,entity,root));
+            if(nearViewport(this,point.x,point.y,point.z,3)){
+              this.sparks(point.x,point.y,point.z,target.kind==='building'?0xd9c6a0:0xffdfa4,entity.type==='ram'?1.25:.78,.19);
+            }
+            return;
+          }
+        }else return;
+      }
+      recordSiegeRelease(this,event);
       if(event.explosive&&event.entity.type==='firelancer'&&witnessedEffect(this,event.entity)){
         const point=fireLanceFlashPoint(this,event.entity);
         if(point&&nearViewport(this,point.x,point.y,point.z,3))this.sparks(point.x,point.y,point.z,0xfff1b6,.9,.15);

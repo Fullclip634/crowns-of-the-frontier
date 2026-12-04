@@ -1,3 +1,5 @@
+import {activeHeroCast,castJointRotation} from './hero-skill-visuals.js';
+import {activeWeaponStrike,strikeJointMatrix,strikeWeight,siegePayloadHidden} from './weapon-presentation.js';
 import {standardMaterial} from './render-runtime.js';
 import * as THREE from 'three';
 import {UNITS,seededRandom} from './data.js';
@@ -9,6 +11,7 @@ import {footPartPose} from './foot-placement.js';
 import {sampleUnitSkeletalRotation} from './skeletal-skinning.js';
 import {skirmisherReleaseElapsed,skirmisherPoseAge} from './skirmisher-visuals.js';
 import {prepareCrossbowPose} from './crossbow-visuals.js';
+import {prepareIronbreakerPose} from './ironbreaker-visuals.js';
 
 function texture(kind){const c=document.createElement('canvas');c.width=c.height=256;const ctx=c.getContext('2d');ctx.fillStyle=kind==='stone'?'#bdb8ac':kind==='roof'?'#d9d5cf':'#a98c67';ctx.fillRect(0,0,256,256);
   if(kind==='stone'){for(let row=0;row<8;row++)for(let col=-1;col<9;col++){const x=col*40+(row%2)*20,y=row*32;ctx.fillStyle=`rgb(${165+Math.random()*35},${162+Math.random()*32},${147+Math.random()*30})`;ctx.fillRect(x+2,y+2,36,28);ctx.strokeStyle='#8b897c';ctx.lineWidth=1;ctx.strokeRect(x+2,y+2,36,28);ctx.fillStyle='#dbd5c477';ctx.fillRect(x+3,y+3,34,2);}}
@@ -101,13 +104,22 @@ function jointAngle(view,m,e){
 }
 function jointRotation(view,joint,e,matrix){
   const same=view.jointPoseEntity===e;
+  const cast=same?view.jointPoseHeroCast:activeHeroCast(view,e);
+  const castAngles=cast?(view.heroCastAngles??={x:0,y:0,z:0}):null;
+  if(castAngles&&castJointRotation(view,cast,joint,castAngles)){
+    return matrix.makeRotationFromEuler((view.combatEuler??=new THREE.Euler()).set(castAngles.x,castAngles.y,castAngles.z));
+  }
   const hasCombat=same?view.jointPoseHasCombat:true;
   if(hasCombat){
     const combat=view.combatAngles??={x:0,y:0,z:0};
     const offset=same?view.jointPoseCombatOffset:combatRenderOffset(view);
     const skirmisherAge=same?view.jointPoseSkirmisherAge:skirmisherPoseAge(view,e,offset,skirmisherReleaseElapsed(view,e));
     const crossbowPose=same?view.jointPoseCrossbow:view.sampledCrossbowPose??prepareCrossbowPose(view,e,offset);
-    if(combatJointRotation(e,joint,offset,combat,skirmisherAge,crossbowPose))return matrix.makeRotationFromEuler((view.combatEuler??=new THREE.Euler()).set(combat.x,combat.y,combat.z));
+    const ironbreakerPose=same?view.jointPoseIronbreaker:prepareIronbreakerPose(view,e);
+    if(combatJointRotation(e,joint,offset,combat,skirmisherAge,crossbowPose,ironbreakerPose)){
+      matrix.makeRotationFromEuler((view.combatEuler??=new THREE.Euler()).set(combat.x,combat.y,combat.z));
+      return strikeJointMatrix(view,same?view.jointPoseWeaponStrike:activeWeaponStrike(view,e),joint,matrix);
+    }
   }
   const action=same?view.jointPoseAction:view.unitActions?.get(e.id);
   if(action){
@@ -134,6 +146,9 @@ export function beginJointPose(view,entity,matrix){
   view.jointPoseSkirmisherRelease=skirmisherReleaseElapsed(view,entity);
   view.jointPoseSkirmisherAge=skirmisherPoseAge(view,entity,view.jointPoseCombatOffset,view.jointPoseSkirmisherRelease);
   view.jointPoseCrossbow=prepareCrossbowPose(view,entity,view.jointPoseCombatOffset);
+  view.jointPoseIronbreaker=prepareIronbreakerPose(view,entity);
+  view.jointPoseWeaponStrike=activeWeaponStrike(view,entity);
+  view.jointPoseHeroCast=activeHeroCast(view,entity);
   const def=UNITS[entity.type];
   view.jointPoseHasCombat=Boolean(!entity.moving&&def?.damage&&(entity.cooldown>0||(def.role==='ranged'&&entity.order?.type==='attack')));
 }
@@ -153,7 +168,12 @@ export function animatePart(view,part,e,matrix){
   if(m.type==='bow'){const pose=bowPartPose(view,m,e,matrix,view.jointPoseEntity===e?view.jointPoseCombatOffset:combatRenderOffset(view));if(pose)return pose;}
   const feet=footPartPose(view,m,e,matrix);if(feet)return feet;
   const result=view.poseMatrix??=new THREE.Matrix4(),rotation=view.poseRotation??=new THREE.Matrix4();
-  if(m.type==='ram'){const translation=part.userData.ramTranslation??=new THREE.Matrix4();translation.makeTranslation(0,0,e.cooldown>0?Math.sin(e.cooldown*8)*.25:0);return result.copy(matrix).multiply(translation);}
+  if(m.type==='ram'){
+    const translation=part.userData.ramTranslation??=new THREE.Matrix4(),strike=activeWeaponStrike(view,e);
+    const extension=strike?strike.extension*strikeWeight(view,strike):e.cooldown>0?Math.sin(e.cooldown*8)*.25:0;
+    return result.copy(matrix).multiply(translation.makeTranslation(0,0,extension));
+  }
+  if(m.siegePayload&&siegePayloadHidden(view,e))return result.copy(matrix).scale(view.hiddenJavelinScale??=new THREE.Vector3(.0001,.0001,.0001));
   if(m.heldJavelin&&(view.jointPoseEntity===e?view.jointPoseSkirmisherRelease:skirmisherReleaseElapsed(view,e))!==undefined){
     return result.copy(matrix).scale(view.hiddenJavelinScale??=new THREE.Vector3(.0001,.0001,.0001));
   }

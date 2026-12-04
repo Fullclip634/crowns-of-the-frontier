@@ -1,3 +1,5 @@
+import {pruneHeroCasts} from './hero-skill-visuals.js';
+import {pruneWeaponPresentation} from './weapon-presentation.js';
 import * as THREE from 'three';
 import {animatePart,beginJointPose,endJointPose} from './world-polish.js';
 import {writeRigidPose,finishRigidFrame} from './rig-batches.js';
@@ -7,6 +9,7 @@ import {prepareFootPlacement} from './foot-placement.js';
 import {WallVisuals} from './wall-visuals.js';
 import {pruneSkirmisherReleases} from './skirmisher-visuals.js';
 import {pruneCrossbowVolleys} from './crossbow-visuals.js';
+import {pruneIronbreakerStrikes} from './ironbreaker-visuals.js';
 
 // Keep allocation slots stable while packing only the current visible poses.
 // Picking uses the packed IDs, never the allocator's potentially empty slots.
@@ -19,6 +22,9 @@ export function prepareViewport(view){
 export function beginUnitFrame(view,refreshViewport=true){
   pruneSkirmisherReleases(view);
   pruneCrossbowVolleys(view);
+  pruneIronbreakerStrikes(view);
+  pruneWeaponPresentation(view);
+  pruneHeroCasts(view);
   view.jointPoseDiagnostics={computed:0,reused:0};
   view.footDiagnostics={computed:0,reused:0,samples:0};
   if(refreshViewport)prepareViewport(view);

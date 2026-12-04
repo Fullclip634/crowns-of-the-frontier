@@ -105,14 +105,15 @@ test('flight draws pack visible opaque shots while preserving pose and pool life
   assert.equal(scene.children.length,0);
 });
 
-test('mangonels and trebuchets use distinct batched boulders on their existing trajectory',()=>{
+test('siege engines and galleons use distinct batched projectiles on their existing trajectories',()=>{
   const view={entityHeight:()=>0},target={kind:'building',type:'keep',x:16,z:12};
   const pool=new FlightEffects(),scene=new THREE.Scene();
   const shot=type=>attackFlight(view,{kind:'unit',type,x:0,z:0},target);
   const mangonel=shot('catapult'),trebuchet=shot('trebuchet'),warship=shot('warship');
   assert.equal(mangonel.kind,'mangonel');
   assert.equal(trebuchet.kind,'fireball');
-  assert.equal(warship.kind,'stone');
+  assert.equal(warship.kind,'cannonball');
+  assert.ok(warship.from.distanceTo(new THREE.Vector3(0,2.26,2.98).applyAxisAngle(new THREE.Vector3(0,1,0),Math.atan2(16,12)))<1e-8);
   assert.ok(trebuchet.arc>mangonel.arc);
   const fx=[mangonel,trebuchet,warship].map(flight=>({...flight,object:pool.acquire(flight.kind)}));
   for(const effect of fx){

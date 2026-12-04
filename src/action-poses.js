@@ -27,6 +27,13 @@ export function baseActionJointRotation(state,joint,output){
     else if(joint.type==='workerTool')output.x=.20;
     else if(joint.type==='torso')output.x=.045;
     else return false;
+  }else if(state.task==='convert'){
+    const pulse=Math.sin(state.phase*Math.PI*2);
+    if(joint.type==='arm'){output.x=side>0?-1.20:-.90;output.z=side>0?.23:-.17;}
+    else if(joint.type==='forearm')output.x=side>0?.17+pulse*.20:-.36+pulse*.10;
+    else if(joint.type==='torso')output.x=.10+pulse*.035;
+    else if(joint.type==='head')output.x=.05;
+    else return false;
   }else if(state.task==='heal'){
     const pulse=Math.sin(state.phase*Math.PI*2);
     if(joint.type==='arm')output.x=-.85+pulse*.08;

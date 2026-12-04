@@ -9,7 +9,7 @@ const smooth01=v=>{const t=clamp01(v);return t*t*(3-2*t);};
 // Dedicated multi-axis combat poses for newly articulated specialty units and
 // Hero Generals so javelins throw overhand, repeating crossbows pump bursts,
 // fire-lances couch & recoil, and twin-axe/warhammer champions strike cleanly.
-function specialtyCombatRotation(entity,joint,offset,output,skirmisherAge,crossbowPose){
+function specialtyCombatRotation(entity,joint,offset,output,skirmisherAge,crossbowPose,ironbreakerPose){
   const definition=UNITS[entity.type];
   if(!definition||entity.moving||!definition.damage)return false;
   const aiming=definition.role==='ranged'&&entity.order?.type==='attack';
@@ -108,7 +108,28 @@ function specialtyCombatRotation(entity,joint,offset,output,skirmisherAge,crossb
     return false;
   }
 
-  if(entity.type==='hero_iron'||entity.type==='ironbreaker'){
+  if(entity.type==='ironbreaker'){
+    const reach=ironbreakerPose?.reach??1;
+    const contact=1-smooth01(ironbreakerPose?.recovery??age/.28);
+    const ready=smooth01((phase-.66)/.34);
+    if(joint.type==='torso'){output.x=.22*contact+.04*ready;output.y=(-.055-.20*reach)*contact-.16*ready;return true;}
+    if(joint.type==='head'){output.y=(.055+.20*reach)*contact+.16*ready;return true;}
+    if(joint.type==='arm'){
+      if(joint.side<0){output.x=-.56-.10*contact;output.y=.22;return true;}
+      output.x=-.40+(.57-1.33*reach)*contact-.42*ready;
+      output.y=(-.50+.48*reach)*contact;
+      output.z=(.17-.31*reach)*contact+.24*ready;
+      return true;
+    }
+    if(joint.type==='forearm'){
+      output.x=joint.side<0?.42:-.12+(1.14+1.28*reach)*contact+.26*ready;
+      if(joint.side>0)output.z=-.14*reach*contact;
+      return true;
+    }
+    return false;
+  }
+
+  if(entity.type==='hero_iron'){
     // Heavy overhead breaching warhammer cleave & upright grounded tower-shield brace
     const recovery=clamp01(age/.32),windup=Math.max(0,(phase-.60)/.40),strike=1-recovery;
     if(joint.type==='torso'){output.x=.06+.22*strike-.10*windup;output.y=-.24*windup+.28*strike;return true;}
@@ -143,9 +164,9 @@ function specialtyCombatRotation(entity,joint,offset,output,skirmisherAge,crossb
   return false;
 }
 
-export function combatJointRotation(entity,joint,offset,output,skirmisherAge,crossbowPose){
+export function combatJointRotation(entity,joint,offset,output,skirmisherAge,crossbowPose,ironbreakerPose){
   if(archeryJointRotation(entity,joint,offset,output))return true;
-  if(specialtyCombatRotation(entity,joint,offset,output,skirmisherAge,crossbowPose))return true;
+  if(specialtyCombatRotation(entity,joint,offset,output,skirmisherAge,crossbowPose,ironbreakerPose))return true;
   const angle=combatJointAngle(entity,joint,offset);if(angle===null)return false;output.x=angle;output.y=output.z=0;return true;
 }
 

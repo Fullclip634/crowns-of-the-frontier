@@ -1,3 +1,5 @@
+import {recordHeroCast,playOffensiveHeroSkill} from './hero-skill-visuals.js';
+import {weaponAnchor,separateSiegePayload} from './weapon-presentation.js';
 import {updateFogTexture} from './fog-texture.js';
 import {installWorldPolish} from './world-polish.js';
 import {installVisualDepth} from './visual-depth.js';
@@ -135,15 +137,18 @@ export class WorldView {
   }
   unitNode(e){const variant=workerVisualTask(this,e),key=`${e.type}:${variant}`,rigid=this.settings.rigidUnits!==false;let batch=this.unitBatches.get(key);
     if(!batch){const capacity=Math.max(512,this.sim.players.length*(this.sim.options.populationLimit||160)),far=this.distantCatalogue();
-      const model=mergeUnitModel(this,this.makeUnit(e,null),true);model.updateMatrixWorld(true);
-      batch={parts:[],farParts:[],ids:[],renderIds:[],farRenderIds:[],free:[],capacity,model3d:model.userData.model3d};
+      const raw=this.makeUnit(e,null);
+      const weapon=weaponAnchor(raw,e.type);
+      if(e.type==='catapult'||e.type==='trebuchet')separateSiegePayload(raw);
+      const model=mergeUnitModel(this,raw,true);model.updateMatrixWorld(true);
+      batch={parts:[],farParts:[],ids:[],renderIds:[],farRenderIds:[],free:[],capacity,model3d:model.userData.model3d,weapon};
       const fill=(source,parts,renderIds,castFarShadow)=>{
         if(rigid){const part=createRigidUnitPart(this,source,batch,renderIds);if(part){part.castShadow=castFarShadow;parts.push(part);this.objects.add(part);}}
         source.traverse(part=>{if(!part.isMesh||rigid&&!part.material.transparent)return;const geometry=part.geometry.clone().applyMatrix4(part.matrixWorld);geometry.setAttribute('instanceOwner',new THREE.InstancedBufferAttribute(new Float32Array(capacity),1).setUsage(THREE.DynamicDrawUsage));const inst=new THREE.InstancedMesh(geometry,part.material,capacity);inst.count=0;inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);inst.castShadow=castFarShadow&&part.material!==this.materials.shadow;inst.receiveShadow=true;inst.frustumCulled=false;inst.userData.unitIds=renderIds;inst.userData.motion=part.userData.motion;parts.push(inst);this.objects.add(inst);});
         this.releaseNode(source);
       };
       fill(model,batch.parts,batch.renderIds,true);
-      if(far&&hasDistinctFarUnit(e,far)){const distant=mergeUnitModel(this,this.makeUnit(e,far),true);distant.updateMatrixWorld(true);fill(distant,batch.farParts,batch.farRenderIds,this.settings.quality==='high');}
+      if(far&&hasDistinctFarUnit(e,far)){const distantRaw=this.makeUnit(e,far);if(e.type==='catapult'||e.type==='trebuchet')separateSiegePayload(distantRaw);const distant=mergeUnitModel(this,distantRaw,true);distant.updateMatrixWorld(true);fill(distant,batch.farParts,batch.farRenderIds,this.settings.quality==='high');}
       this.unitBatches.set(key,batch);}
     const index=batch.free.length?batch.free.pop():batch.ids.length;batch.ids[index]=e.id;
     const node=new THREE.Group();node.userData.batch=batch;node.userData.index=index;node.userData.model3d=batch.model3d;node.userData.unitVariant=variant;return node;
@@ -153,7 +158,7 @@ export class WorldView {
     for(const sign of [1,-1]){ctx.strokeStyle='#ab9d78';ctx.lineWidth=20;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(((-39*sign+80)/160)*1024,((30*sign+80)/160)*1024);ctx.lineTo(((-27*sign+80)/160)*1024,((24*sign+80)/160)*1024);ctx.lineTo(((-27*sign+80)/160)*1024,((0+80)/160)*1024);ctx.stroke();}
     const texture=new THREE.CanvasTexture(c);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;return texture;
   }
-  attach(sim){const camera=this.sim===sim?{target:this.target.clone(),zoom:this.zoom,angle:this.angle,tilt:this.tilt}:null;if(this.sim!==sim){this.skirmisherReleases?.clear();this.crossbowVolleys?.clear();}this.sim=sim;this.canvasRect=null;
+  attach(sim){const camera=this.sim===sim?{target:this.target.clone(),zoom:this.zoom,angle:this.angle,tilt:this.tilt}:null;if(this.sim!==sim){this.skirmisherReleases?.clear();this.crossbowVolleys?.clear();this.ironbreakerStrikes?.clear();this.weaponStrikes?.clear();this.siegeReleases?.clear();this.heroCastPoses?.clear();}this.sim=sim;this.canvasRect=null;
     this.wallVisuals?.dispose();this.wallVisuals=null;
     this.unitOcclusion?.reset();
     if(this.selectionOverlays){this.selectionOverlays.treeForestRef=null;this.selectionOverlays.treeCoords=null;this.selectionOverlays.rangeKey='';}
@@ -360,13 +365,18 @@ export class WorldView {
     this.fx.push({object,time:0,duration:.95,shockwave:true,maxScale:Math.max(4,Math.min(14,radius*.85)),groundY:gy,recycle:mesh=>pool.release(mesh)});
     this.sparks(x,gy+1.2,z,color,1.6);
   }
-  effect(event){if(!effectsAllowed(this.fx.length,vfxBudget(this.renderQuality||this.settings.quality).events))return;const e=event.entity;
+  effect(event){
+    const e=event.entity;
+    if(event.type==='hero-skill'){
+      if(e&&!witnessedEffect(this,e))return;
+      if(event.offensive)recordHeroCast(this,event);
+    }
+    if(!effectsAllowed(this.fx.length,vfxBudget(this.renderQuality||this.settings.quality).events))return;
     if(event.type==='death'&&!witnessedEffect(this,e))return;
     if(event.type==='heal'&&!witnessedEffect(this,event.target))return;
     if(event.type==='hero-skill'){
-      if(e&&!witnessedEffect(this,e))return;
-      this.heroShockwave(event.x,event.z,event.color||0xf5d46e,event.radius||12);
-      if(event.offensive){this.burst(event.x,event.z,event.color||0xff8e42,2.1);this.crater(event.x,event.z,2.4,4);}
+      if(event.offensive)playOffensiveHeroSkill(this,event);
+      else this.heroShockwave(event.x,event.z,event.color||0xf5d46e,event.radius||12);
       return;
     }
     if(event.type==='hero-levelup'&&e){

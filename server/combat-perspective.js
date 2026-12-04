@@ -1,6 +1,10 @@
 // Pending damage is server-private. Only cosmetic launch/impact information
 // visible to this commander may enter effects or reconnect snapshots.
 export function combatPerspective(sim,side,event,{observer=false}={}){
+  if(event.type==='hero-skill'&&event.visualTargets&&!observer){
+    const visualTargets=event.visualTargets.filter(target=>target.owner===side||sim.canSee(side,target));
+    return {...event,visualTargets};
+  }
   if(!event.pendingImpact&&event.type!=='projectile-impact')return event;
   if(!event.entity||!event.target)return null;
   const source=event.entity,target=event.target,sourceVisible=observer||source.owner===side||sim.canSee(side,source),targetVisible=observer||target.owner===side||sim.canSee(side,target);

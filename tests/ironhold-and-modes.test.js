@@ -6,7 +6,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {Simulation,distance} from '../src/simulation.js';
 import {FACTIONS,UNITS,TECHS,MODES,BUILDINGS} from '../src/data.js';
-import {registerIronholdArtwork,clearIronholdArtwork,ironholdArtworkState,ironholdBuildingKey} from '../src/ironhold-art.js';
+import {registerIronholdArtwork,clearIronholdArtwork,ironholdArtworkState,ironholdBuildingKey,ironbreakerHammerFace} from '../src/ironhold-art.js';
 import {authoredUnit,authoredBuilding} from '../src/authored-assets.js';
 import {ensureModels} from '../src/models-3d.js';
 import {unitAttackValue,unitSpeedValue,inspectorStatsMarkup} from '../src/entity-inspector.js';
@@ -15,6 +15,40 @@ import {missionLoadingMarkup} from '../src/mission-loading.js';
 import {skirmishHubMarkup} from '../src/menus-ui.js';
 import {synthesizeVocalBark,isHumanVoiceUnit} from '../src/voice-system.js';
 import {bridgeFootprint} from '../src/bridge-layout.js';
+
+import {ironbreakerImpactPoint} from '../src/battle-effects.js';
+import {recordIronbreakerStrike,prepareIronbreakerPose} from '../src/ironbreaker-visuals.js';
+import {meleeSurfaceDistance} from '../src/melee-contact.js';
+
+test('Ironbreaker places the hammer face at unit and wall hits, then recovers',async()=>{
+  const bytes=await fs.readFile(new URL('../src/assets3d/frontier-ironhold.glb',import.meta.url));
+  const gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(
+    bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
+  registerIronholdArtwork(gltf.scene);
+  try{
+    assert.ok(ironbreakerHammerFace());
+    const sim=new Simulation({mode:'sandbox',map:'highlands',faction:'iron',seed:77});
+    const breaker=sim.addUnit('ironbreaker',0,0,0);
+    const targets=[sim.addUnit('swordsman',1,0,1.95),sim.addBuilding('wall',1,0,2,true)];
+    for(const target of targets){
+      const view={clock:1,entityHeight:()=>0};
+      const hp=target.hp;
+      breaker.cooldown=0;
+      sim.hit(breaker,target);
+      assert.ok(target.hp<hp);
+      recordIronbreakerStrike(view,breaker,target);
+      const impact=ironbreakerImpactPoint(view,breaker).clone();
+      const surfaceGap=target.kind==='building'?meleeSurfaceDistance(impact,target):
+        Math.hypot(impact.x-target.x,impact.z-target.z)-target.r;
+      assert.ok(Math.abs(surfaceGap)<.18,`${target.type} hammer gap is ${surfaceGap}`);
+      assert.ok(impact.y>1&&impact.y<2);
+      view.clock+=.2;
+      assert.ok(ironbreakerImpactPoint(view,breaker).distanceTo(impact)>.3);
+      view.clock+=.12;
+      assert.equal(prepareIronbreakerPose(view,breaker),undefined);
+    }
+  }finally{clearIronholdArtwork();}
+});
 
 function advance(sim,seconds,step=.2){
   for(let t=0;t<seconds;t+=step)sim.tick(step);
