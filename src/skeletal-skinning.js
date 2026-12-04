@@ -38,7 +38,7 @@ export function computeSeamSkinWeights(geometry,motion,jointIndex,parentJointInd
   }
   const [px,py,pz]=motion.pivot;
   // Exclude weapons/bows/wheels/siege arms from soft hinge blending so blades stay crisp
-  if(motion.type==='wheel'||motion.type==='bow'||motion.type==='ram'||motion.type==='siege'||motion.type==='siegearm'||motion.type==='sail'||motion.type==='oar'){
+  if(motion.heldJavelin||motion.type==='wheel'||motion.type==='bow'||motion.type==='ram'||motion.type==='siege'||motion.type==='siegearm'||motion.type==='sail'||motion.type==='oar'){
     return {skinJoint,skinWeight};
   }
   const r2=SEAM_BLEND_RADIUS*SEAM_BLEND_RADIUS;

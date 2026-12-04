@@ -2,10 +2,12 @@ import {standardMaterial} from './render-runtime.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {UNITS} from './data.js';
-import {siegeArmAngle,projectileTargetHeight} from './combat-timing.js';
+import {siegeArmAngle,projectileTargetHeight,releaseDelay} from './combat-timing.js';
 import {bowArcher,bowReleasePoint} from './archery-pose.js';
 import {visualBodyOffset} from './foot-placement.js';
 import {markInstancePrefix} from './render-batches.js';
+import {animatePart} from './world-polish.js';
+import {skirmisherJavelinGrip} from './tactical-depth-art.js';
 
 const clamp=(value,lo,hi)=>Math.max(lo,Math.min(hi,value));
 const buildingHeight=type=>({tower:6.2,bombard:7.4,keep:9.5,towncenter:5.8,wall:2.4,gate:3.8}[type]||2.6);
@@ -33,6 +35,20 @@ export function attackFlight(view,entity,target,arrowIndex=0,event={}){
   const localX=(kind==='arrow'||kind==='firearrow'||kind==='javelin')&&entity.kind==='unit'&&!def?.naval?-.48:entity.kind==='building'&&arrowIndex>0?(arrowIndex%2?-1:1)*Math.ceil(arrowIndex/2)*.55:0;
   const forward=entity.kind==='building'?Math.min(2,entity.r||1):def?.naval?1.7:entity.type==='trebuchet'?1.4:entity.type==='catapult'?1.1:.65;
   const from=new THREE.Vector3(x+Math.cos(heading)*localX+Math.sin(heading)*forward,ground+height,z-Math.sin(heading)*localX+Math.cos(heading)*forward);
+  if(kind==='javelin'&&entity.type==='skirmisher'){
+    const grip=skirmisherJavelinGrip();
+    const point=new THREE.Vector3(.51,2.47,.09);
+    if(grip){
+      // Sample the same articulated grip used on the release frame of the unit.
+      const poseView=view.skirmisherReleasePose??={clock:0};
+      const poseEntity={...entity,cooldown:UNITS.skirmisher.cooldown-releaseDelay(entity),moving:false};
+      const identity=poseView.identity??=new THREE.Matrix4();
+      point.copy(grip.point).applyMatrix4(animatePart(poseView,grip.part,poseEntity,identity));
+    }
+    const facing=view.nodes?.get(entity.id)?.rotation.y??heading;
+    const cos=Math.cos(facing),sin=Math.sin(facing);
+    from.set(x+cos*point.x+sin*point.z,ground+point.y,z-sin*point.x+cos*point.z);
+  }
   if(bowArcher(entity)){const p=bowReleasePoint;from.set(x+Math.cos(heading)*p.x+Math.sin(heading)*p.z,ground+p.y,z-Math.sin(heading)*p.x+Math.cos(heading)*p.z);}
   if((entity.type==='catapult'||entity.type==='trebuchet')&&event.pendingImpact){
     const angle=siegeArmAngle(entity),scale=entity.type==='trebuchet'?1.35:1;
@@ -152,10 +168,10 @@ function cannonballGeometry(){
   for(const part of parts)part.dispose();return merged;
 }
 function javelinGeometry(){
-  const shaft=colored(new THREE.CylinderGeometry(.024,.020,1.28,5).rotateX(Math.PI/2),0x6c4c2e);
-  const tip=colored(new THREE.ConeGeometry(.062,.30,4).rotateX(Math.PI/2).translate(0,0,.72),0xdce6e4);
-  const grip=colored(new THREE.CylinderGeometry(.032,.032,.22,5).rotateX(Math.PI/2).translate(0,0,-.06),0xb68642);
-  const streakH=colored(new THREE.PlaneGeometry(.07,1.05).rotateX(-Math.PI/2).translate(0,0,-.95),0xf0e4c2);
+  const shaft=colored(new THREE.CylinderGeometry(.027,.032,2.06,7).rotateX(Math.PI/2).translate(0,0,.15),0x6c4c2e);
+  const tip=colored(new THREE.ConeGeometry(.068,.44,4).rotateX(Math.PI/2).translate(0,0,1.40),0xdce6e4);
+  const grip=colored(new THREE.CylinderGeometry(.042,.042,.32,7).rotateX(Math.PI/2),0xb68642);
+  const streakH=colored(new THREE.PlaneGeometry(.07,1.05).rotateX(-Math.PI/2).translate(0,0,-1.31),0xf0e4c2);
   const streakV=streakH.clone().rotateZ(Math.PI/2);
   const parts=[shaft,tip,grip,streakH,streakV].map(g=>{
     const nonIdx=g.index?g.toNonIndexed():g;if(nonIdx!==g)g.dispose();

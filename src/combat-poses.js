@@ -8,13 +8,13 @@ const smooth01=v=>{const t=clamp01(v);return t*t*(3-2*t);};
 // Dedicated multi-axis combat poses for newly articulated specialty units and
 // Hero Generals so javelins throw overhand, repeating crossbows pump bursts,
 // fire-lances couch & recoil, and twin-axe/warhammer champions strike cleanly.
-function specialtyCombatRotation(entity,joint,offset,output){
+function specialtyCombatRotation(entity,joint,offset,output,skirmisherAge){
   const definition=UNITS[entity.type];
   if(!definition||entity.moving||!definition.damage)return false;
   const aiming=definition.role==='ranged'&&entity.order?.type==='attack';
   if(!entity.cooldown&&!aiming)return false;
   const interval=definition.cooldown||1.2;
-  const age=Math.max(0,interval-(entity.cooldown||0)+offset);
+  const age=entity.type==='skirmisher'&&skirmisherAge!==undefined?skirmisherAge:Math.max(0,interval-(entity.cooldown||0)+offset);
   const phase=clamp01(age/interval);
   const delay=releaseDelay(entity);
   output.x=output.y=output.z=0;
@@ -142,9 +142,9 @@ function specialtyCombatRotation(entity,joint,offset,output){
   return false;
 }
 
-export function combatJointRotation(entity,joint,offset,output){
+export function combatJointRotation(entity,joint,offset,output,skirmisherAge){
   if(archeryJointRotation(entity,joint,offset,output))return true;
-  if(specialtyCombatRotation(entity,joint,offset,output))return true;
+  if(specialtyCombatRotation(entity,joint,offset,output,skirmisherAge))return true;
   const angle=combatJointAngle(entity,joint,offset);if(angle===null)return false;output.x=angle;output.y=output.z=0;return true;
 }
 

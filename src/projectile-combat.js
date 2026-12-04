@@ -9,7 +9,7 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const clone=value=>JSON.parse(JSON.stringify(value));
 const targetAllowed=(sim,shot,target)=>target?.hp>0&&!target.embarked&&sim.hostile(shot.owner,target.owner);
 
-function rangedAttackInterval(sim,entity){
+export function rangedAttackInterval(sim,entity){
   let interval=attackInterval(entity);
   const pl=sim.players?.[entity.owner];
   if(!pl)return interval;

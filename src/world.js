@@ -153,7 +153,7 @@ export class WorldView {
     for(const sign of [1,-1]){ctx.strokeStyle='#ab9d78';ctx.lineWidth=20;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(((-39*sign+80)/160)*1024,((30*sign+80)/160)*1024);ctx.lineTo(((-27*sign+80)/160)*1024,((24*sign+80)/160)*1024);ctx.lineTo(((-27*sign+80)/160)*1024,((0+80)/160)*1024);ctx.stroke();}
     const texture=new THREE.CanvasTexture(c);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;return texture;
   }
-  attach(sim){const camera=this.sim===sim?{target:this.target.clone(),zoom:this.zoom,angle:this.angle,tilt:this.tilt}:null;this.sim=sim;this.canvasRect=null;
+  attach(sim){const camera=this.sim===sim?{target:this.target.clone(),zoom:this.zoom,angle:this.angle,tilt:this.tilt}:null;if(this.sim!==sim)this.skirmisherReleases?.clear();this.sim=sim;this.canvasRect=null;
     this.wallVisuals?.dispose();this.wallVisuals=null;
     this.unitOcclusion?.reset();
     if(this.selectionOverlays){this.selectionOverlays.treeForestRef=null;this.selectionOverlays.treeCoords=null;this.selectionOverlays.rangeKey='';}

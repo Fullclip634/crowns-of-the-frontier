@@ -201,6 +201,15 @@ export function makeRegionalLandmark(view,e,faction,age){
         block(m.stone,x+Math.cos(a)*r*.19,r*.94,z+Math.sin(a)*r*.19,.30,.34,.30);
       }
     }
+    // The roof deck and the four towers share a continuous defensive parapet.
+    for(const z of [-r*.665,r*.425]){
+      block(m.stone,0,r*1.005,z,r*1.15,r*.11,r*.07);
+      for(const x of [-.33,-.165,0,.165,.33])block(m.stone,x*r,r*1.08,z,r*.083,r*.07,r*.079);
+    }
+    for(const x of [-r*.585,r*.585]){
+      block(m.stone,x,r*1.005,-r*.12,r*.07,r*.11,r*.98);
+      for(const z of [-.43,-.275,-.12,.035,.19])block(m.stone,x,r*1.08,z*r,r*.079,r*.07,r*.083);
+    }
     block(m.darkwood,0,r*.20,r*.48,r*.37,r*.40,.14);
     if(view.geo.arch3d)piece(root,view.geo.arch3d,m.stone,0,.31,r*.51,r*.61,r*.52,.30);
     block(team,0,r*.56,r*.48,r*.31,r*.21,.09);

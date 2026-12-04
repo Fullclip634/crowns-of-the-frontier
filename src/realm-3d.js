@@ -26,6 +26,7 @@ import {fordAt} from './map-water.js';
 import {retainedEpicPropGeometries} from './epic-props-art.js';
 import {retainedImperialWildlifeGeometries} from './imperial-wildlife-art.js';
 import {unitVisualTierKey} from './unit-upgrades.js';
+import {recordSkirmisherRelease} from './skirmisher-visuals.js';
 import {orientDockPier} from './authored-assets.js';
 
 export function forestTransform(view,base,id,leaves=false,fall=null){
@@ -419,6 +420,7 @@ export function installRealm3D(WorldView){
         this.sparks(event.target.x,gy+1.1,event.target.z,0xff8e2c,1.45);
         this.burst(event.target.x,event.target.z,0xff7424,1.2);
       }
+      recordSkirmisherRelease(this,event);
       if(this.fx.length>(this.settings.quality==='low'?32:90))return;
       const flight=attackFlight(this,event.entity,event.target,event.garrisonArrow||0,event),pool=this.flightEffects??=new FlightEffects(),object=pool.acquire(flight.kind);
       // Crisp cannon muzzle flash & gunpowder smoke plume for Bombard Towers and Warships!

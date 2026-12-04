@@ -8,6 +8,9 @@ import {bindFootJoints} from '../src/foot-placement.js';
 import {bindMountedFootRig} from '../src/mounted-footing.js';
 import {animatePart} from '../src/world-polish.js';
 import {combatJointRotation} from '../src/combat-poses.js';
+import {attackFlight} from '../src/battle-effects.js';
+import {registerTacticalDepthArtwork,clearTacticalDepthArtwork,skirmisherJavelinGrip} from '../src/tactical-depth-art.js';
+import {recordSkirmisherRelease,skirmisherPoseAge} from '../src/skirmisher-visuals.js';
 
 async function loadGlbTemplates(relPath) {
   await MeshoptDecoder.ready;
@@ -141,6 +144,48 @@ import {technologyTreeMarkup} from '../src/technology-tree.js';
 import {inspectorStatsMarkup, unitSpeedValue} from '../src/entity-inspector.js';
 import {siegeProjectile, flightDuration} from '../src/combat-timing.js';
 import {combatSoundKind} from '../src/combat-audio.js';
+
+test('Skirmisher launches from its posed grip and only hides the held javelin until reload',async()=>{
+  const templates=await loadGlbTemplates('../src/assets3d/frontier-tactical-depth.glb');
+  const root=templates.get('unit:skirmisher');
+  registerTacticalDepthArtwork(root.parent);
+  try{
+    const grip=skirmisherJavelinGrip(),identity=new THREE.Matrix4();
+    const entity={id:9,kind:'unit',type:'skirmisher',owner:0,x:4,z:8,cooldown:1.36,order:{type:'attack'}};
+    const target={id:2,kind:'unit',type:'archer',x:12,z:8};
+    const view={clock:1,entityHeight:()=>3};
+    const jade=new Simulation({mode:'sandbox',map:'highlands',faction:'jade',seed:17});
+    const quick={...entity,cooldown:UNITS.skirmisher.cooldown/1.15};
+    assert.equal(skirmisherPoseAge({sim:jade},quick,0),0);
+    quick.cooldown-=.09;
+    assert.ok(Math.abs(skirmisherPoseAge({sim:jade},quick,0)-.09)<1e-6);
+    const before=animatePart(view,grip.part,entity,identity).clone();
+    const expected=grip.point.clone().applyMatrix4(before);
+    const flight=attackFlight(view,entity,target);
+    assert.equal(flight.kind,'javelin');
+    assert.ok(flight.from.distanceTo(new THREE.Vector3(4+expected.z,3+expected.y,8-expected.x))<1e-6);
+
+    const held=[],unaffected=[];
+    root.traverse(part=>{
+      if(part.userData.motion?.heldJavelin)held.push(part);
+      if(/SpareJavelin|Buckler/.test(part.name))unaffected.push(part);
+    });
+    assert.equal(held.length,3);
+    assert.ok(unaffected.length>0);
+    recordSkirmisherRelease(view,{entity});
+    view.clock=1.25;
+    for(const part of held)assert.ok(animatePart(view,part,entity,identity).getMaxScaleOnAxis()<.001);
+    for(const part of unaffected)assert.ok(animatePart(view,part,entity,identity).getMaxScaleOnAxis()>.99);
+    view.clock=1.55;
+    assert.ok(animatePart(view,grip.part,entity,identity).getMaxScaleOnAxis()>.99);
+
+    // Rebuilding an already airborne projectile after loading also hides the grip for the remaining reload.
+    recordSkirmisherRelease(view,{entity,flightAge:.35});
+    assert.ok(animatePart(view,grip.part,entity,identity).getMaxScaleOnAxis()<.001);
+    view.clock=1.75;
+    assert.ok(animatePart(view,grip.part,entity,identity).getMaxScaleOnAxis()>.99);
+  }finally{clearTacticalDepthArtwork();}
+});
 
 test('Castle Age Mangonel and Imperial Giant Trebuchet have distinct ages, roles, and ranges', () => {
   assert.equal(UNITS.catapult.name, 'Mangonel');

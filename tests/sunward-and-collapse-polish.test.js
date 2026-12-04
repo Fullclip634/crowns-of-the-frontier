@@ -384,6 +384,25 @@ test('every civilization has pale Imperial Bombard masonry in both authored mode
   }
 });
 
+test('both Sunward Castle ages have parapets on all four sides of their roof deck',async()=>{
+  const assets=await loadCatalogue('low');
+  try{
+    for(const age of [2,3]){
+      const view=sunwardViewFixture(assets,'sun',age);
+      const r=BUILDINGS.keep.r,entity={id:1,kind:'building',type:'keep',owner:0,r,x:0,z:0};
+      const castle=buildingModel(view,entity);
+      const rails=castle.children.filter(part=>part.geometry===view.geo.box&&part.material===view.materials.stone&&
+        part.position.y>r&&part.scale.y>r*.1);
+      assert.equal(rails.length,4);
+      const [front,back]=rails.filter(part=>part.scale.x>r);
+      const [left,right]=rails.filter(part=>part.scale.z>r*.9);
+      assert.ok(front.position.z*back.position.z<0&&left.position.x*right.position.x<0);
+      for(const rail of rails)assert.ok(rail.position.y-rail.scale.y*.5<r*.965);
+      assert.ok(masonryTones(packBuildingModel(view,castle,entity))[age===3?'pale':'warm']>0);
+    }
+  }finally{clearAuthoredAssets();}
+});
+
 test('Sunward Castles and Mining Camps turn promoted masonry pale only at Imperial Age',async()=>{
   const assets=await loadCatalogue('low');
   try{

@@ -1,3 +1,4 @@
+import {Vector3} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {canonicalGeometry} from './authored-assets.js';
@@ -20,7 +21,19 @@ function registerScene(scene){
     const key=node.userData.assetKey;
     if(key)templates.set(key,node);
   });
-  return {templates,geometries};
+  const skirmisher=templates.get('unit:skirmisher');
+  let grip;
+  skirmisher?.traverse(part=>{
+    if(!part.isMesh||!part.userData.motion||!/Javelin(?:Shaft|Grip|Head)$/.test(part.name))return;
+    // Give the held weapon its own batch entry so it can disappear without hiding the arm.
+    part.userData.motion={...part.userData.motion,heldJavelin:true};
+    if(/JavelinGrip$/.test(part.name)){
+      part.geometry.computeBoundingBox();
+      const point=part.geometry.boundingBox.getCenter(new Vector3()).applyMatrix4(part.matrixWorld);
+      grip={part,point:skirmisher.worldToLocal(point)};
+    }
+  });
+  return {templates,geometries,grip};
 }
 
 export async function loadTacticalDepthArtwork(){
@@ -59,6 +72,8 @@ export function tacticalDepthUnitTemplate(type){
   const template=loaded.templates.get(key);
   return template?{key,template}:null;
 }
+
+export function skirmisherJavelinGrip(){return loaded?.grip;}
 
 export function tacticalDepthBuildingTemplate(type){
   if(!loaded?.templates?.size||!TACTICAL_BUILDINGS.has(type))return null;
