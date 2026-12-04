@@ -8,6 +8,7 @@ import {actionJointRotation} from './unit-actions.js';
 import {footPartPose} from './foot-placement.js';
 import {sampleUnitSkeletalRotation} from './skeletal-skinning.js';
 import {skirmisherReleaseElapsed,skirmisherPoseAge} from './skirmisher-visuals.js';
+import {prepareCrossbowPose} from './crossbow-visuals.js';
 
 function texture(kind){const c=document.createElement('canvas');c.width=c.height=256;const ctx=c.getContext('2d');ctx.fillStyle=kind==='stone'?'#bdb8ac':kind==='roof'?'#d9d5cf':'#a98c67';ctx.fillRect(0,0,256,256);
   if(kind==='stone'){for(let row=0;row<8;row++)for(let col=-1;col<9;col++){const x=col*40+(row%2)*20,y=row*32;ctx.fillStyle=`rgb(${165+Math.random()*35},${162+Math.random()*32},${147+Math.random()*30})`;ctx.fillRect(x+2,y+2,36,28);ctx.strokeStyle='#8b897c';ctx.lineWidth=1;ctx.strokeRect(x+2,y+2,36,28);ctx.fillStyle='#dbd5c477';ctx.fillRect(x+3,y+3,34,2);}}
@@ -105,7 +106,8 @@ function jointRotation(view,joint,e,matrix){
     const combat=view.combatAngles??={x:0,y:0,z:0};
     const offset=same?view.jointPoseCombatOffset:combatRenderOffset(view);
     const skirmisherAge=same?view.jointPoseSkirmisherAge:skirmisherPoseAge(view,e,offset,skirmisherReleaseElapsed(view,e));
-    if(combatJointRotation(e,joint,offset,combat,skirmisherAge))return matrix.makeRotationFromEuler((view.combatEuler??=new THREE.Euler()).set(combat.x,combat.y,combat.z));
+    const crossbowPose=same?view.jointPoseCrossbow:view.sampledCrossbowPose??prepareCrossbowPose(view,e,offset);
+    if(combatJointRotation(e,joint,offset,combat,skirmisherAge,crossbowPose))return matrix.makeRotationFromEuler((view.combatEuler??=new THREE.Euler()).set(combat.x,combat.y,combat.z));
   }
   const action=same?view.jointPoseAction:view.unitActions?.get(e.id);
   if(action){
@@ -131,6 +133,7 @@ export function beginJointPose(view,entity,matrix){
   view.jointPoseCombatOffset=combatRenderOffset(view);
   view.jointPoseSkirmisherRelease=skirmisherReleaseElapsed(view,entity);
   view.jointPoseSkirmisherAge=skirmisherPoseAge(view,entity,view.jointPoseCombatOffset,view.jointPoseSkirmisherRelease);
+  view.jointPoseCrossbow=prepareCrossbowPose(view,entity,view.jointPoseCombatOffset);
   const def=UNITS[entity.type];
   view.jointPoseHasCombat=Boolean(!entity.moving&&def?.damage&&(entity.cooldown>0||(def.role==='ranged'&&entity.order?.type==='attack')));
 }

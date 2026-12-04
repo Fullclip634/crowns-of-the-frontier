@@ -8,6 +8,8 @@ import {visualBodyOffset} from './foot-placement.js';
 import {markInstancePrefix} from './render-batches.js';
 import {animatePart} from './world-polish.js';
 import {skirmisherJavelinGrip} from './tactical-depth-art.js';
+import {crossbowMuzzle} from './jade-heroes-art.js';
+import {crossbowBoltSpacing} from './crossbow-visuals.js';
 
 const clamp=(value,lo,hi)=>Math.max(lo,Math.min(hi,value));
 const buildingHeight=type=>({tower:6.2,bombard:7.4,keep:9.5,towncenter:5.8,wall:2.4,gate:3.8}[type]||2.6);
@@ -55,16 +57,35 @@ export function attackFlight(view,entity,target,arrowIndex=0,event={}){
     const y=(1.33*Math.cos(angle)+2.66*Math.sin(angle))*scale+2.8*scale,offset=(1.33*Math.sin(angle)-2.66*Math.cos(angle))*scale;
     from.set(x+Math.sin(heading)*offset,ground+y,z+Math.cos(heading)*offset);
   }
-  if(arrowIndex>0)from.y+=(arrowIndex%3-1)*.12;
+  const duration=event.flightDuration??(cannonball?clamp(distance/36,.28,.95):siege?clamp(distance/(entity.type==='trebuchet'?26:30),.45,1.65):ranged?clamp(distance/34,.14,.65):.19);
+  const crossbow=entity.type==='chukonu';
+  const spacing=crossbow?crossbowBoltSpacing(duration):0;
+  const launchDelay=spacing*Math.min(UNITS.chukonu.burstCount-1,Math.max(0,arrowIndex));
+  if(crossbow){
+    const muzzle=crossbowMuzzle();
+    if(muzzle){
+      const poseView=view.crossbowReleasePose??={clock:0,identity:new THREE.Matrix4(),sampledCrossbowPose:{}};
+      poseView.sampledCrossbowPose.age=releaseDelay(entity)+launchDelay;
+      poseView.sampledCrossbowPose.spacing=spacing;
+      const poseEntity={...entity,cooldown:UNITS.chukonu.cooldown,moving:false};
+      const point=muzzle.point.clone().applyMatrix4(animatePart(poseView,muzzle.part,poseEntity,poseView.identity));
+      const facing=view.nodes?.get(entity.id)?.rotation.y??heading,cos=Math.cos(facing),sin=Math.sin(facing);
+      from.set(x+cos*point.x+sin*point.z,ground+point.y,z-sin*point.x+cos*point.z);
+    }
+  }else if(arrowIndex>0)from.y+=(arrowIndex%3-1)*.12;
   const to=new THREE.Vector3(tx,targetGround+projectileTargetHeight(target,!!event.pendingImpact&&siege),tz);
   if(event.pendingImpact&&siege){to.x=event.aimX;to.z=event.aimZ;to.y=view.entityHeight(target,to.x,to.z)+projectileTargetHeight(target,true);}
   if(!ranged)from.lerp(to,.7);
-  return {kind,from,to,duration:event.flightDuration??(cannonball?clamp(distance/36,.28,.95):siege?clamp(distance/(entity.type==='trebuchet'?26:30),.45,1.65):ranged?clamp(distance/34,.14,.65):.19),
+  return {kind,from,to,duration:duration-launchDelay,...(crossbow?{launchDelay,crossbow:true}:{}),
     arc:fireball?clamp(distance*.38,4,15):cannonball?clamp(distance*.12,1.0,4.0):siege?clamp(distance*(entity.type==='warship'?.18:.32),2,12):javelin?clamp(distance*.075,.35,1.8):ranged?clamp(distance*.045,.18,1.4):.12,
-    alignFlight:true,impact:siege&&!event.pendingImpact,fireball,cannonball,javelin,flaming,authoritative:!!event.pendingImpact,releasedAt:event.releasedAt,tracked:!siege&&event.pendingImpact?target.id:null,impactColor:fireball?0xff8c38:cannonball?0xff9a44:UNITS[target.type]?.naval?0xa6c9c4:0xb5aa95,impactSize:fireball?2.35:cannonball?1.95:siege?1.6:0};
+    alignFlight:true,impact:siege&&!event.pendingImpact,fireball,cannonball,javelin,flaming,authoritative:!!event.pendingImpact,releasedAt:Number.isFinite(event.releasedAt)?event.releasedAt+launchDelay:event.releasedAt,tracked:!siege&&event.pendingImpact?target.id:null,impactColor:fireball?0xff8c38:cannonball?0xff9a44:UNITS[target.type]?.naval?0xa6c9c4:0xb5aa95,impactSize:fireball?2.35:cannonball?1.95:siege?1.6:0};
 }
 
 export function updateFlight(effect,t){
+  if(effect.launchDelay>0){
+    effect.object.visible=t>=0;
+    if(t<0)return;
+  }
   effect.object.position.lerpVectors(effect.from,effect.to,t);
   effect.object.position.y+=Math.sin(t*Math.PI)*(effect.arc||0);
   if(effect.alignFlight){

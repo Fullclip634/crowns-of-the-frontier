@@ -2,16 +2,20 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import {Matrix4,Object3D} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {FACTIONS,UNITS,TECHS,BUILDINGS} from '../src/data.js';
 import {Simulation} from '../src/simulation.js';
 import {HERO_DEFS,WONDER_POWERS,spawnHeroGeneral,triggerHeroSkill,wonderPowerFor,awardHeroExperience} from '../src/heroes.js';
-import {registerJadeHeroesArtwork,jadeBuildingTemplate,jadeHeroesUnitTemplate,rubblePropTemplate} from '../src/jade-heroes-art.js';
+import {registerJadeHeroesArtwork,crossbowMuzzle,jadeBuildingTemplate,jadeHeroesUnitTemplate,rubblePropTemplate} from '../src/jade-heroes-art.js';
 import {registerBiomeArtwork,biomeCliffCapGeometry} from '../src/biome-art.js';
 import {FACTION_SIGNATURES} from '../src/menus-ui.js';
 import {technologyTreeMarkup} from '../src/technology-tree.js';
 import {AudioEngine} from '../src/audio.js';
+import {attackFlight,updateFlight} from '../src/battle-effects.js';
+import {animatePart} from '../src/world-polish.js';
+import {releaseDelay} from '../src/combat-timing.js';
 
 async function loadGlb(relPath){
   await MeshoptDecoder.ready;
@@ -83,6 +87,44 @@ test('Jade Empire civilization, Repeating Crossbowman, Fire Lancer & Imperial Gu
 
   const html=technologyTreeMarkup(sim,'jade');
   assert.ok(html.includes('The Jade Empire')&&html.includes('Heavenly Dragon Pagoda'));
+});
+
+test('Repeating crossbow bolts launch in order from the weapon and share the original impact time',async()=>{
+  registerJadeHeroesArtwork((await loadGlb('src/assets3d/frontier-jade-heroes.glb')).scene);
+  const sim=new Simulation({mode:'skirmish',faction:'jade',map:'highlands',seed:77});
+  const archer=sim.addUnit('chukonu',0,5,3),enemy=sim.addUnit('swordsman',1,13,3);
+  const events=[];
+  sim.on(event=>{if(event.type==='attack'&&event.entity.id===archer.id)events.push(event);});
+  sim.hit(archer,enemy);
+  const hp=enemy.hp;
+  sim.time=releaseDelay(archer);
+  sim.tickProjectiles();
+  assert.equal(events.length,3);
+  const view={sim,entityHeight:()=>2};
+  const flights=events.map(event=>attackFlight(view,event.entity,event.target,event.garrisonArrow,event));
+  const spacing=flights[1].releasedAt-flights[0].releasedAt;
+  const muzzle=crossbowMuzzle();
+  const world=new Matrix4().makeRotationY(Math.PI/2).setPosition(5,2,3);
+  for(const [index,flight] of flights.entries()){
+    assert.ok(Math.abs(flight.releasedAt-(events[0].releasedAt+index*spacing))<1e-8);
+    assert.ok(Math.abs(flight.releasedAt+flight.duration-sim.projectiles[0].impactAt)<1e-8);
+    const poseView={clock:0,sampledCrossbowPose:{age:releaseDelay(archer)+index*spacing,spacing}};
+    const launch=muzzle.point.clone().applyMatrix4(animatePart(poseView,muzzle.part,archer,world));
+    assert.ok(flight.from.distanceTo(launch)<1e-6);
+    if(index>0){
+      const shot={...flight,object:new Object3D()};
+      updateFlight(shot,-.01);
+      assert.equal(shot.object.visible,false);
+      updateFlight(shot,0);
+      assert.equal(shot.object.visible,true);
+      assert.ok(shot.object.position.distanceTo(launch)<1e-6);
+    }
+  }
+  assert.ok(spacing>0);
+  assert.equal(enemy.hp,hp);
+  sim.time=sim.projectiles[0].impactAt;
+  sim.tickProjectiles();
+  assert.ok(enemy.hp<hp&&sim.projectiles.length===0);
 });
 
 test('Auto-Casting Hero Generals cast automatically in combat, level up, and enforce maxAlive=1 revival',()=>{

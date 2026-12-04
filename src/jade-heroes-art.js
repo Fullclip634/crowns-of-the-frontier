@@ -1,3 +1,4 @@
+import {Vector3} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {canonicalGeometry} from './authored-assets.js';
@@ -29,7 +30,18 @@ function registerScene(scene){
     const key=node.userData.assetKey;
     if(key)templates.set(key,node);
   });
-  return {templates,geometries};
+  const crossbowman=templates.get('unit:chukonu');
+  let crossbowMuzzle;
+  crossbowman?.traverse(part=>{
+    if(!part.isMesh||!part.userData.motion||!/CrossbowSteel$/.test(part.name))return;
+    const positions=part.geometry.attributes.position;
+    const tip=new Vector3();
+    tip.z=-Infinity;
+    for(let i=0;i<positions.count;i++)if(positions.getZ(i)>tip.z)tip.fromBufferAttribute(positions,i);
+    tip.applyMatrix4(part.matrixWorld);
+    crossbowMuzzle={part,point:crossbowman.worldToLocal(tip)};
+  });
+  return {templates,geometries,crossbowMuzzle};
 }
 
 export async function loadJadeHeroesArtwork(){
@@ -68,6 +80,8 @@ export function jadeHeroesUnitTemplate(type){
   const template=loaded.templates.get(key);
   return template?{key,template}:null;
 }
+
+export function crossbowMuzzle(){return loaded?.crossbowMuzzle;}
 
 export function jadeBuildingKey(type,age=0){
   if(!JADE_BUILDINGS.has(type)||age===0)return null;

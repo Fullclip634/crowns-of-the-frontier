@@ -6,6 +6,7 @@ import {canSubmitFrame,submittedFrame} from './render-flight.js';
 import {prepareFootPlacement} from './foot-placement.js';
 import {WallVisuals} from './wall-visuals.js';
 import {pruneSkirmisherReleases} from './skirmisher-visuals.js';
+import {pruneCrossbowVolleys} from './crossbow-visuals.js';
 
 // Keep allocation slots stable while packing only the current visible poses.
 // Picking uses the packed IDs, never the allocator's potentially empty slots.
@@ -17,6 +18,7 @@ export function prepareViewport(view){
 
 export function beginUnitFrame(view,refreshViewport=true){
   pruneSkirmisherReleases(view);
+  pruneCrossbowVolleys(view);
   view.jointPoseDiagnostics={computed:0,reused:0};
   view.footDiagnostics={computed:0,reused:0,samples:0};
   if(refreshViewport)prepareViewport(view);

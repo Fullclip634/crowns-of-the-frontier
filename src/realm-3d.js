@@ -27,6 +27,7 @@ import {retainedEpicPropGeometries} from './epic-props-art.js';
 import {retainedImperialWildlifeGeometries} from './imperial-wildlife-art.js';
 import {unitVisualTierKey} from './unit-upgrades.js';
 import {recordSkirmisherRelease} from './skirmisher-visuals.js';
+import {recordCrossbowVolley} from './crossbow-visuals.js';
 import {orientDockPier} from './authored-assets.js';
 
 export function forestTransform(view,base,id,leaves=false,fall=null){
@@ -421,6 +422,7 @@ export function installRealm3D(WorldView){
         this.burst(event.target.x,event.target.z,0xff7424,1.2);
       }
       recordSkirmisherRelease(this,event);
+      recordCrossbowVolley(this,event);
       if(this.fx.length>(this.settings.quality==='low'?32:90))return;
       const flight=attackFlight(this,event.entity,event.target,event.garrisonArrow||0,event),pool=this.flightEffects??=new FlightEffects(),object=pool.acquire(flight.kind);
       // Crisp cannon muzzle flash & gunpowder smoke plume for Bombard Towers and Warships!
@@ -429,7 +431,8 @@ export function installRealm3D(WorldView){
         this.smoke?.(flight.from.x,flight.from.y+.15,flight.from.z,1.05);
         this.addCameraShake?.(.14,.16,event.entity.x,event.entity.z);
       }
-      const shot={...flight,object,time:event.flightAge||0,recycle:mesh=>pool.release(mesh)};updateFlight(shot,Math.min(1,shot.time/shot.duration));if(flight.kind==='slash')this.scene.add(object);this.fx.push(shot);return;
+      if(flight.crossbow)object.scale.z=.72;
+      const shot={...flight,object,time:(event.flightAge||0)-(flight.launchDelay||0),recycle:mesh=>pool.release(mesh)};updateFlight(shot,Math.min(1,shot.time/shot.duration));if(flight.kind==='slash')this.scene.add(object);this.fx.push(shot);return;
     }
     const count=this.fx.length;effect.call(this,event);
     for(let i=count;i<this.fx.length;i++){

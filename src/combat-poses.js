@@ -1,6 +1,7 @@
 import {UNITS} from './data.js';
 import {releaseDelay} from './combat-timing.js';
 import {archeryJointRotation} from './archery-pose.js';
+import {crossbowRecoil} from './crossbow-visuals.js';
 
 const clamp01=v=>Math.max(0,Math.min(1,v));
 const smooth01=v=>{const t=clamp01(v);return t*t*(3-2*t);};
@@ -8,7 +9,7 @@ const smooth01=v=>{const t=clamp01(v);return t*t*(3-2*t);};
 // Dedicated multi-axis combat poses for newly articulated specialty units and
 // Hero Generals so javelins throw overhand, repeating crossbows pump bursts,
 // fire-lances couch & recoil, and twin-axe/warhammer champions strike cleanly.
-function specialtyCombatRotation(entity,joint,offset,output,skirmisherAge){
+function specialtyCombatRotation(entity,joint,offset,output,skirmisherAge,crossbowPose){
   const definition=UNITS[entity.type];
   if(!definition||entity.moving||!definition.damage)return false;
   const aiming=definition.role==='ranged'&&entity.order?.type==='attack';
@@ -53,9 +54,9 @@ function specialtyCombatRotation(entity,joint,offset,output,skirmisherAge){
 
   if(entity.type==='chukonu'){
     // Level repeating-crossbow firing stance with crisp 3-bolt rapid lever recoil!
-    const aimBlend=age<=delay?smooth01(age/Math.max(.08,delay)):1-smooth01((age-delay-.55)/Math.max(.2,interval-delay-.55));
-    const burstWindow=age>delay?clamp01((age-delay)/.48):0;
-    const recoil=burstWindow>0&&burstWindow<1?Math.sin(burstWindow*Math.PI*3)*.13:0;
+    const elapsed=(crossbowPose?.age??age)-delay;
+    const aimBlend=elapsed<=0?smooth01(1+elapsed/delay):1-smooth01((elapsed-.55)/Math.max(.2,interval-delay-.55));
+    const recoil=crossbowRecoil(elapsed,crossbowPose?.spacing);
     if(joint.type==='torso'){output.y=.22*aimBlend;output.x=-.04*recoil;return true;}
     if(joint.type==='head'){output.y=-.22*aimBlend;output.x=-.05;return true;}
     if(joint.type==='arm'){
@@ -142,9 +143,9 @@ function specialtyCombatRotation(entity,joint,offset,output,skirmisherAge){
   return false;
 }
 
-export function combatJointRotation(entity,joint,offset,output,skirmisherAge){
+export function combatJointRotation(entity,joint,offset,output,skirmisherAge,crossbowPose){
   if(archeryJointRotation(entity,joint,offset,output))return true;
-  if(specialtyCombatRotation(entity,joint,offset,output,skirmisherAge))return true;
+  if(specialtyCombatRotation(entity,joint,offset,output,skirmisherAge,crossbowPose))return true;
   const angle=combatJointAngle(entity,joint,offset);if(angle===null)return false;output.x=angle;output.y=output.z=0;return true;
 }
 
