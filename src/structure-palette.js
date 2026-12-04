@@ -341,6 +341,10 @@ function paletteMaterial(view){
 const linearHex=hex=>new THREE.Color(hex).toArray();
 const IMPERIAL_PALE_STONE=linearHex(0xf4f1eb);
 const IMPERIAL_PALE_FOOTING=linearHex(0xc9c7c3);
+const SUNWARD_TERRACE_STONE=linearHex(0xbc9572);
+const SUNWARD_TERRACE_ASHLAR=linearHex(0xeee9dd);
+const SUNWARD_CLAY_TILES=linearHex(0x985c43);
+const SUNWARD_GLAZED_TILES=linearHex(0x52777f);
 const EARLY_SURFACE_COLOR={
   strawTex:linearHex(0x8c7248),
   strawFlat:linearHex(0x7a623c),
@@ -365,7 +369,29 @@ function promotedWallColor(material,rawMode,mode,m){
   return material.color.toArray();
 }
 
-function bakeSurface(view,part,matrix,tint,roughnessScale,wallAge,roofFinish,silverStone=false,preserveSurface=false,faction='alder',paleStoneFinish=false){
+function sunwardAwningPlanes(parts,inverse,canvas){
+  const planes=[],a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();
+  for(const part of parts){
+    if(part.material!==canvas)continue;
+    const {position}=part.geometry.attributes,index=part.geometry.index;
+    const matrix=inverse.clone().multiply(part.matrixWorld);
+    for(let i=0;i<(index?.count??position.count);i+=3){
+      a.fromBufferAttribute(position,index?index.getX(i):i).applyMatrix4(matrix);
+      b.fromBufferAttribute(position,index?index.getX(i+1):i+1).applyMatrix4(matrix);
+      c.fromBufferAttribute(position,index?index.getX(i+2):i+2).applyMatrix4(matrix);
+      if(Math.min(a.y,b.y,c.y)<=2)continue;
+      const plane=new THREE.Plane().setFromCoplanarPoints(a,b,c);
+      if(plane.normal.y<.9)continue;
+      planes.push({
+        plane,minX:Math.min(a.x,b.x,c.x),maxX:Math.max(a.x,b.x,c.x),
+        minZ:Math.min(a.z,b.z,c.z),maxZ:Math.max(a.z,b.z,c.z),
+      });
+    }
+  }
+  return planes;
+}
+
+function bakeSurface(view,part,matrix,tint,roughnessScale,wallAge,roofFinish,silverStone=false,preserveSurface=false,faction='alder',paleStoneFinish=false,sunwardRoofAge=-1,awnings=[]){
   const geometry=part.geometry.clone().applyMatrix4(matrix),count=geometry.attributes.position.count;
   // Indexed geometry retains the compressed catalogue's shared vertices in RAM.
   if(!geometry.index)geometry.setIndex(Array.from({length:count},(_,i)=>i));
@@ -375,6 +401,11 @@ function bakeSurface(view,part,matrix,tint,roughnessScale,wallAge,roofFinish,sil
   const old=geometry.attributes.color,colors=new Float32Array(count*3),surface=new Float32Array(count*3),emission=new Float32Array(count*3),nightGlow=new Float32Array(count);
   const m=view.materials,material=part.material,emissive=material.emissive?.toArray()||[0,0,0];
   const hasRoofMap=Boolean(roofSurfaceMaps().color||material.map);
+  const hasTileMap=Boolean(roofSurfaceMaps().color||view.roofMaterials?.some(roof=>roof.map));
+  const canopy=part.material===m.canvas&&sunwardRoofAge>=2;
+  const stripe=awnings.length&&view.roofMaterials?.includes(part.material)?new Uint8Array(count):null;
+  const terraceSurface=part.material===m.stoneDark&&sunwardRoofAge>=0;
+  const position=geometry.attributes.position,normal=geometry.attributes.normal,uv=geometry.attributes.uv;
   const rawMode=[m.wood,m.timberEdge,m.darkwood,m.lacquer].includes(material)&&m.wood.map?1:preserveSurface&&(material===m.straw||material===m.trunk)&&m.wood.map?1:[m.stone,m.stoneDark,m.brick].includes(material)&&m.stone.map?2:(material===m.plaster||(preserveSurface&&material===m.canvas))&&m.plaster.map?3:(view.roofMaterials?.includes(material)||material===m.jadeRoof)&&hasRoofMap?4:0;
   const ageMode=preserveSurface?rawMode:(material===m.lacquer&&rawMode===1?1:material===m.darkwood&&rawMode===1&&wallAge<3?1:ageSurface(rawMode,wallAge));
   const paleMasonry=paleStoneFinish&&material!==m.brick&&
@@ -396,12 +427,42 @@ function bakeSurface(view,part,matrix,tint,roughnessScale,wallAge,roofFinish,sil
   // Roofs keep clear team ownership color (72%) with a subtle age-specific finish tint (28%).
   const styledRoof=mode===4&&roofFinish;
   const color=styledRoof?sourceColor.map((channel,i)=>THREE.MathUtils.lerp(channel,roofFinish[i],.28)):sourceColor;
-  for(let i=0;i<count;i++)for(let k=0;k<3;k++){
-    // The authored surface bakes warm RGB over shared shading. Keep the shading for pale stone.
-    const shade=old?old.getComponent(i,paleMasonry?0:k):1;
-    colors[i*3+k]=color[k]*shade*(styledRoof||paleMasonry?1:tint[k]);
-    surface[i*3+k]=k===0?Math.min(1,(material.roughness??.9)*roughnessScale):k===1?material.metalness??0:mode;
-    emission[i*3+k]=emissive[k]*(material.emissiveIntensity??1);
+  const roughness=Math.min(1,(material.roughness??.9)*roughnessScale),point=new THREE.Vector3();
+  for(let i=0;i<count;i++){
+    // The Sunward meshes group materials. Height keeps canvas stall goods
+    // and the stable horse out of the tile finish. Upward faces distinguish
+    // terrace paving from the same stone used on doors and foundations.
+    const terrace=terraceSurface&&position.getY(i)>1.65&&normal.getY(i)>.98;
+    if(stripe){
+      point.fromBufferAttribute(position,i);
+      stripe[i]=Number(awnings.some(({plane,minX,maxX,minZ,maxZ})=>
+        point.x>=minX-.03&&point.x<=maxX+.03&&point.z>=minZ-.03&&point.z<=maxZ+.03&&Math.abs(plane.distanceToPoint(point))<.12));
+    }
+    const tiles=canopy&&position.getY(i)>2;
+    const finish=terrace?(sunwardRoofAge===3?SUNWARD_TERRACE_ASHLAR:SUNWARD_TERRACE_STONE):
+      tiles?(sunwardRoofAge===3?SUNWARD_GLAZED_TILES:SUNWARD_CLAY_TILES):color;
+    const finishMode=terrace?(m.stone.map?2:0):tiles?(hasTileMap?4:0):mode;
+    const roofOverride=terrace||tiles;
+    if(terrace)uv.setXY(i,position.getX(i)*.62,position.getZ(i)*.62);
+    if(tiles)uv.setXY(i,position.getX(i)*.105,position.getZ(i)*.115);
+    for(let k=0;k<3;k++){
+      const shade=old?old.getComponent(i,paleMasonry||roofOverride?0:k):1;
+      colors[i*3+k]=finish[k]*shade*(styledRoof||paleMasonry||roofOverride?1:tint[k]);
+      emission[i*3+k]=emissive[k]*(material.emissiveIntensity??1);
+    }
+    surface[i*3]=tiles ? .82 : roughness;
+    surface[i*3+1]=material.metalness??0;
+    surface[i*3+2]=finishMode;
+  }
+  // Drop fabric stripes over terracotta or slate while retaining team-colored
+  // dome and minaret meshes that share the same material bucket.
+  if(stripe){
+    const index=geometry.index.array,remaining=[];
+    for(let i=0;i<index.length;i+=3){
+      const a=index[i],b=index[i+1],c=index[i+2];
+      if(!(stripe[a]&&stripe[b]&&stripe[c]))remaining.push(a,b,c);
+    }
+    if(remaining.length!==index.length)geometry.setIndex(remaining);
   }
   geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
   geometry.setAttribute('structureSurface',new THREE.BufferAttribute(surface,3));
@@ -456,7 +517,9 @@ export function packBuildingModel(view,root,e){
     if(!parts.length)return;
     const cacheKey=key+':'+path;let geometry=view.structureGeometryCache.get(cacheKey);
     if(!geometry){
-      const inverse=group.matrixWorld.clone().invert(),sources=parts.map(part=>bakeSurface(view,part,inverse.clone().multiply(part.matrixWorld),tint,roughnessScale,wallAge,roofFinish,silverStone,preserveSurface,surfaceFaction,paleStoneFinish));
+      const inverse=group.matrixWorld.clone().invert();
+      const awnings=isSultanate&&surfaceAge>=2?sunwardAwningPlanes(parts,inverse,view.materials.canvas):[];
+      const sources=parts.map(part=>bakeSurface(view,part,inverse.clone().multiply(part.matrixWorld),tint,roughnessScale,wallAge,roofFinish,silverStone,preserveSurface,surfaceFaction,paleStoneFinish,isSultanate?surfaceAge:-1,awnings));
       geometry=mergeGeometries(sources);for(const source of sources)source.dispose();
       if(!geometry)throw new Error('Building surfaces could not be merged.');
       geometry.computeBoundingBox();geometry.computeBoundingSphere();

@@ -104,3 +104,29 @@ test('flight draws pack visible opaque shots while preserving pose and pool life
   pool.dispose();
   assert.equal(scene.children.length,0);
 });
+
+test('mangonels and trebuchets use distinct batched boulders on their existing trajectory',()=>{
+  const view={entityHeight:()=>0},target={kind:'building',type:'keep',x:16,z:12};
+  const pool=new FlightEffects(),scene=new THREE.Scene();
+  const shot=type=>attackFlight(view,{kind:'unit',type,x:0,z:0},target);
+  const mangonel=shot('catapult'),trebuchet=shot('trebuchet'),warship=shot('warship');
+  assert.equal(mangonel.kind,'mangonel');
+  assert.equal(trebuchet.kind,'fireball');
+  assert.equal(warship.kind,'stone');
+  assert.ok(trebuchet.arc>mangonel.arc);
+  const fx=[mangonel,trebuchet,warship].map(flight=>({...flight,object:pool.acquire(flight.kind)}));
+  for(const effect of fx){
+    const geometry=pool.geometry[effect.kind];
+    assert.ok(geometry.attributes.normal.array.every(Number.isFinite));
+    updateFlight(effect,0);
+    assert.ok(effect.object.position.distanceTo(effect.from)<1e-8);
+    updateFlight(effect,1);
+    assert.ok(effect.object.position.distanceTo(effect.to)<1e-8);
+    updateFlight(effect,.5);
+  }
+  pool.syncBatches({scene,fx});
+  assert.equal(scene.children.length,3);
+  assert.ok(scene.children.every(mesh=>mesh.isInstancedMesh&&mesh.count===1));
+  assert.notEqual(pool.geometry.mangonel,pool.geometry.stone);
+  pool.dispose();
+});

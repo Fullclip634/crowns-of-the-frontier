@@ -483,7 +483,7 @@ export class WorldView {
       }
       if(f.from)updateFlight(f,t);
       // Opaque shots are culled at their current position during batch packing.
-      if(['arrow','firearrow','javelin','stone','fireball','cannonball'].includes(f.kind))continue;
+      if(['arrow','firearrow','javelin','stone','mangonel','fireball','cannonball'].includes(f.kind))continue;
       object.visible=!fog||sim.isVisible(object.position.x,object.position.z);
       if(!object.visible)continue;
       if(f.particles){

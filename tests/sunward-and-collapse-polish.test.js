@@ -395,3 +395,37 @@ test('Sunward Castles and Mining Camps turn promoted masonry pale only at Imperi
     }
   }finally{clearAuthoredAssets();}
 });
+
+test('Sunward house terraces are paved in every quality and late awnings switch to tile',async()=>{
+  try{
+    for(const detail of ['low','medium','high']){
+      const assets=await loadCatalogue(detail);
+      const terraceColors=[];
+      for(const age of [1,2,3]){
+        const view=sunwardViewFixture(assets,'sun',age);
+        const entity={id:age,kind:'building',type:'house',owner:0,r:BUILDINGS.house.r,x:0,z:0};
+        const packed=packBuildingModel(view,buildingModel(view,entity),entity);
+        let terraces=0,tiles=0,brightness=0;
+        packed.traverse(part=>{
+          if(!part.userData.structureSurface)return;
+          const {position,uv,structureSurface,color}=part.geometry.attributes;
+          for(let i=0;i<position.count;i++){
+            const x=position.getX(i),z=position.getZ(i);
+            if(structureSurface.getZ(i)===2&&Math.abs(uv.getX(i)-x*.62)<1e-5&&Math.abs(uv.getY(i)-z*.62)<1e-5){
+              terraces++;
+              brightness+=color.getX(i)+color.getY(i)+color.getZ(i);
+            }
+            if(structureSurface.getZ(i)===4&&Math.abs(uv.getX(i)-x*.105)<1e-5&&Math.abs(uv.getY(i)-z*.115)<1e-5)tiles++;
+          }
+        });
+        assert.ok(terraces>0,`${detail} age ${age} has terrace paving`);
+        assert.equal(tiles>0,age>=2,`${detail} age ${age} has the expected awning finish`);
+        terraceColors.push(brightness/terraces);
+      }
+      assert.ok(terraceColors[2]>terraceColors[1],`${detail} Imperial terrace is lighter than Castle sandstone`);
+      clearAuthoredAssets();
+    }
+  }finally{
+    clearAuthoredAssets();
+  }
+});

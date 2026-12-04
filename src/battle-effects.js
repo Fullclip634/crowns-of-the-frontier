@@ -24,7 +24,7 @@ export function attackFlight(view,entity,target,arrowIndex=0,event={}){
   const cannonball=Boolean(event.cannonball||entity.type==='bombard');
   const javelin=Boolean(event.javelin||entity.type==='skirmisher');
   const flaming=Boolean(!siege&&!javelin&&ranged&&(event.flaming||view.sim?.players?.[entity.owner]?.tech?.fireArrows>0));
-  const kind=fireball?'fireball':cannonball?'cannonball':siege?'stone':javelin?'javelin':flaming?'firearrow':ranged?'arrow':'slash';
+  const kind=fireball?'fireball':cannonball?'cannonball':entity.type==='catapult'?'mangonel':siege?'stone':javelin?'javelin':flaming?'firearrow':ranged?'arrow':'slash';
   const x=entity.renderX??entity.x,z=entity.renderZ??entity.z;
   const tx=target.renderX??target.x,tz=target.renderZ??target.z;
   const distance=Math.hypot(tx-x,tz-z),heading=Math.atan2(tx-x,tz-z);
@@ -54,7 +54,10 @@ export function updateFlight(effect,t){
   if(effect.alignFlight){
     const tangent=effect.tangent??=new THREE.Vector3(),forward=effect.forward??=new THREE.Vector3(0,0,1);
     tangent.subVectors(effect.to,effect.from);tangent.y+=Math.PI*(effect.arc||0)*Math.cos(t*Math.PI);
-    if(tangent.lengthSq()>1e-8)effect.object.quaternion.setFromUnitVectors(forward,tangent.normalize());
+    if(tangent.lengthSq()>1e-8){
+      effect.object.quaternion.setFromUnitVectors(forward,tangent.normalize());
+      if(effect.kind==='mangonel')effect.object.rotateZ(t*Math.PI*3);
+    }
   }
   if(effect.kind==='slash')effect.object.material.opacity=Math.sin(Math.PI*clamp(t,0,1))*.7;
 }
@@ -100,16 +103,42 @@ function fireArrowGeometry(){
   }),merged=mergeGeometries(parts);
   for(const part of parts)part.dispose();return merged;
 }
+function siegeBoulderGeometry(radius,hot=false){
+  const geometry=new THREE.IcosahedronGeometry(radius,1),position=geometry.attributes.position;
+  const color=new THREE.Color(),colors=new Float32Array(position.count*3);
+  const dark=new THREE.Color(hot?0x2d211d:0x575953),light=new THREE.Color(hot?0x694430:0xadab9d);
+  for(let i=0;i<position.count;i++){
+    const x=position.getX(i)/radius,y=position.getY(i)/radius,z=position.getZ(i)/radius;
+    const face=Math.sin(x*5.4-y*3.2)*Math.cos(z*5.1+x*2.0);
+    const warp=1+.14*face+.09*Math.sin(x*3.1+z*4.6);
+    position.setXYZ(i,x*radius*warp,y*radius*warp*.86,z*radius*warp*1.08);
+    color.copy(dark).lerp(light,.48+.30*face+.17*y).toArray(colors,i*3);
+  }
+  geometry.deleteAttribute('normal');
+  geometry.computeVertexNormals();
+  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
+  return geometry;
+}
+
+function emberFlameGeometry(width,length,offset){
+  const geometry=new THREE.SphereGeometry(1,7,5);
+  const position=geometry.attributes.position,colors=new Float32Array(position.count*3);
+  const bright=new THREE.Color(0xffc569),ember=new THREE.Color(0xc0441b),color=new THREE.Color();
+  for(let i=0;i<position.count;i++){
+    const t=(1-position.getY(i))*.5,spread=width*(1-.72*t);
+    position.setXYZ(i,position.getX(i)*spread+offset*t*t,-position.getZ(i)*spread+offset*.55*t,-.15-length*t);
+    color.copy(bright).lerp(ember,t).toArray(colors,i*3);
+  }
+  geometry.computeVertexNormals();
+  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
+  const unindexed=geometry.toNonIndexed();geometry.dispose();return unindexed;
+}
+
 function fireballGeometry(){
-  const rock=colored(new THREE.IcosahedronGeometry(.44,1),0xff6a18);
-  const tail=colored(new THREE.ConeGeometry(.38,1.25,6).rotateX(-Math.PI/2).translate(0,0,-.62),0xffb830);
-  const parts=[rock,tail].map(g=>{
-    const nonIdx=g.index?g.toNonIndexed():g;if(nonIdx!==g)g.dispose();
-    if(!nonIdx.attributes.normal)nonIdx.computeVertexNormals();
-    if(!nonIdx.attributes.uv)nonIdx.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(nonIdx.attributes.position.count*2),2));
-    return nonIdx;
-  }),merged=mergeGeometries(parts);
-  for(const part of parts)part.dispose();return merged;
+  const parts=[siegeBoulderGeometry(.43,true),emberFlameGeometry(.37,1.02,.16),emberFlameGeometry(.25,.71,-.23)];
+  const geometry=mergeGeometries(parts);
+  for(const part of parts)part.dispose();
+  return geometry;
 }
 function cannonballGeometry(){
   const ironBall=colored(new THREE.IcosahedronGeometry(.32,1),0x2c3035);
@@ -860,16 +889,17 @@ function wakeGeometry(){
 // retain individual opacity and transparent sorting.
 export class FlightEffects{
   constructor(){
-    this.geometry={arrow:arrowGeometry(),firearrow:fireArrowGeometry(),javelin:javelinGeometry(),stone:stoneGeometry(),fireball:fireballGeometry(),cannonball:cannonballGeometry(),slash:new THREE.TorusGeometry(.42,.022,4,16,Math.PI*.78)};
+    this.geometry={arrow:arrowGeometry(),firearrow:fireArrowGeometry(),javelin:javelinGeometry(),stone:stoneGeometry(),mangonel:siegeBoulderGeometry(.38),fireball:fireballGeometry(),cannonball:cannonballGeometry(),slash:new THREE.TorusGeometry(.42,.022,4,16,Math.PI*.78)};
     this.material={
       arrow:standardMaterial({vertexColors:true,roughness:.75,metalness:.18}),
       firearrow:standardMaterial({vertexColors:true,emissive:0xff6b1c,emissiveIntensity:1.1,roughness:.45}),
       javelin:standardMaterial({vertexColors:true,roughness:.70,metalness:.26}),
       stone:standardMaterial({vertexColors:true,roughness:.94}),
-      fireball:standardMaterial({vertexColors:true,emissive:0xff5512,emissiveIntensity:1.35,roughness:.42}),
+      mangonel:standardMaterial({vertexColors:true,roughness:.96,flatShading:true}),
+      fireball:standardMaterial({vertexColors:true,emissive:0xe3440f,emissiveIntensity:.16,roughness:.83}),
       cannonball:standardMaterial({vertexColors:true,emissive:0xff6a1c,emissiveIntensity:.65,roughness:.45,metalness:.68}),
     };
-    this.free={arrow:[],firearrow:[],javelin:[],stone:[],fireball:[],cannonball:[],slash:[]};this.retained=new Set();this.limit=96;this.batches={};
+    this.free={arrow:[],firearrow:[],javelin:[],stone:[],mangonel:[],fireball:[],cannonball:[],slash:[]};this.retained=new Set();this.limit=96;this.batches={};
   }
   acquire(kind){
     let mesh=this.free[kind].pop();
@@ -890,12 +920,12 @@ export class FlightEffects{
     const fog=view.battleFog?.enabled.value;
     for(const effect of view.fx){
       const {kind,object}=effect;
-      if(!['arrow','firearrow','javelin','stone','fireball','cannonball'].includes(kind)||!object.visible)continue;
+      if(!['arrow','firearrow','javelin','stone','mangonel','fireball','cannonball'].includes(kind)||!object.visible)continue;
       if(fog&&!view.sim.isVisible(object.position.x,object.position.z))continue;
       let batch=this.batches[kind];
       if(!batch){
         batch=this.batches[kind]=new THREE.InstancedMesh(this.geometry[kind],this.material[kind],this.limit);
-        batch.name=kind==='fireball'?'Trebuchet fire boulders':kind==='cannonball'?'Bombard cannonballs':kind==='javelin'?'Skirmisher javelins':kind==='firearrow'?'Flaming arrows':kind==='arrow'?'Battlefield arrows':'Battlefield siege stones';
+        batch.name=kind==='fireball'?'Trebuchet fire boulders':kind==='cannonball'?'Bombard cannonballs':kind==='javelin'?'Skirmisher javelins':kind==='firearrow'?'Flaming arrows':kind==='arrow'?'Battlefield arrows':kind==='mangonel'?'Mangonel stones':'Battlefield siege stones';
         batch.userData.flightKind=kind;
         batch.frustumCulled=false;
         batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
