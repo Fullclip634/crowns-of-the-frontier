@@ -20,14 +20,14 @@ test('spectator hosts retain the chosen human kingdoms and use no player slot',(
 
 test('setup labels distinguish play, spectating and multiplayer-only controllers',()=>{
   const draft={map:'highlands',mapSize:'vast',seed:2026,playerSlot:1,slots:battlePreset('2v2')},playing=customBattleMarkup(draft),watching=customBattleMarkup({...draft,playerSlot:0,spectator:true});
-  assert.match(playing,/Play against AI/);assert.match(playing,/<option value="human"[^>]*>Human \(multiplayer\)/);assert.match(playing,/Standard — Commander/);
+  assert.match(playing,/Play against AI/);assert.match(playing,/<option value="human"[^>]*>Human \(multiplayer\)/);assert.match(playing,/Standard · Commander/);
   assert.match(watching,/Watch AI battle/);assert.match(watching,/<option value="human"/);assert.match(watching,/data-action="custom-host">Host as spectator/);assert.match(watching,/id="custom-ai-health-0"/);
 });
 
 test('closing a middle kingdom does not renumber the remaining playable slots',()=>{
   const draft={map:'highlands',mapSize:'vast',seed:2026,playerSlot:3,slots:battlePreset('2v2')};draft.slots[1].enabled=false;
   const html=customBattleMarkup(draft),roles=html.match(/<select id="custom-player-slot">([\s\S]*?)<\/select>/)[1];
-  assert.match(roles,/<option value="3" selected>Play as slot 3/);assert.doesNotMatch(roles,/<option value="2"/);assert.match(roles,/<option value="4"/);
+  assert.match(roles,/<option value="3" selected>Slot 3: Kingdom 3 · Team 2/);assert.doesNotMatch(roles,/<option value="2"/);assert.match(roles,/<option value="4"/);
   assert.match(html,/<select id="custom-type-1">/,'a closed kingdom keeps its controller picker available so it can be reopened');
 });
 

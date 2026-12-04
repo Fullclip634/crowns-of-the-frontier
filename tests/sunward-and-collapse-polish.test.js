@@ -283,11 +283,11 @@ test('all 16 Sunward Sultanate buildings carry authentic metadata, grounded plin
   }
 });
 
-test('runtime Sultanate buildings resist roof stretching, skip European box props, pack cleanly, and keep warm desert sandstone in Castle & Imperial Ages', async () => {
+test('runtime Sultanate buildings resist roof stretching, skip European box props, pack cleanly, and switch from warm Castle stone to pale Imperial ashlar', async () => {
   const assets = await loadCatalogue('low');
   try {
     for (const type of SUNWARD_TYPES) {
-      const avgColors = {};
+      const masonryLight = [];
       for (const age of [2, 3]) {
         const view = sunwardViewFixture(assets, 'sun', age);
         const entity = {id: 100 + age, kind: 'building', type, owner: 0, r: BUILDINGS[type].r, x: 0, z: 0};
@@ -305,26 +305,24 @@ test('runtime Sultanate buildings resist roof stretching, skip European box prop
         packed.traverse(part => { if (part.isMesh && part.userData.structureSurface) surfaces.push(part); });
         assert.ok(surfaces.length >= 1 && surfaces.length <= 2, `${type} age ${age} packs to 1-2 static structure surfaces`);
 
-        // Verify sandstone walls stay warm desert ochre/ivory (R > B), never cold Nordic blue-grey!
-        const surf = surfaces[0];
-        const col = surf.geometry.attributes.color;
-        const modeAttr = surf.geometry.attributes.structureSurface;
-        let rSum = 0, bSum = 0, n = 0;
-        for (let i = 0; i < col.count; i++) {
-          if (Math.abs(modeAttr.getZ(i) - 3) < 0.25) {
-            rSum += col.getX(i);
-            bSum += col.getZ(i);
-            n++;
+        let red = 0, blue = 0, count = 0;
+        for (const mesh of surfaces) {
+          const surface = mesh.geometry.attributes;
+          for (let i = 0; i < surface.color.count; i++) {
+            const materialMode = surface.structureSurface.getZ(i);
+            if (materialMode !== 2 && (age === 3 || materialMode !== 3)) continue;
+            if (age === 3 && surface.structureNightGlow.getX(i) !== -1) continue;
+            red += surface.color.getX(i);
+            blue += surface.color.getZ(i);
+            count++;
           }
         }
-        if (n > 0) {
-          assert.ok(rSum / n > bSum / n * 1.15, `${type} age ${age} sandstone plaster stays warm golden desert tone (R=${(rSum / n).toFixed(3)} > B=${(bSum / n).toFixed(3)})`);
-          avgColors[age] = rSum / n;
-        }
+        assert.ok(count > 0, `${type} age ${age} has the expected wall surface`);
+        if (age === 2) assert.ok(red / blue > 1.15, `${type} Castle stone is warm brown`);
+        else assert.ok(red / blue < 1.13, `${type} Imperial ashlar is near-neutral`);
+        masonryLight.push((red + blue) / (2 * count));
       }
-      if (avgColors[2] !== undefined && avgColors[3] !== undefined) {
-        assert.notEqual(avgColors[2].toFixed(4), avgColors[3].toFixed(4), `${type} Castle and Imperial sandstone tones stay distinct`);
-      }
+      assert.ok(masonryLight[1] > masonryLight[0], `${type} Imperial masonry is lighter than Castle masonry`);
     }
 
     // Procedural fallback also builds flat crenelated Sultanate terrace roofs (zero dome3d ball on house!)

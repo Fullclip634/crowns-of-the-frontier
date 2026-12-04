@@ -178,7 +178,7 @@ test('a timed stage counts its own clock and cannot complete early',()=>{
   advance(s,12);
   assert.equal(s.campaignState.stage,1,'the hold completes once the clock runs out');
   assert.ok(s.campaignState.elapsed<5,'the next stage starts its own clock');
-  assert.ok(s.campaignState.history.some(entry=>/Dawn is breaking/.test(entry.text)));
+  assert.equal(s.campaignState.history.at(-1).text,CAMPAIGN_SCRIPTS.campaign9.stages[0].dialogue);
 });
 
 test('a timed stage does not jump forward when an older save is loaded',()=>{

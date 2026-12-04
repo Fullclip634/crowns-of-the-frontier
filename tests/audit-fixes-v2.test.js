@@ -118,7 +118,7 @@ test('#6 Hero skills match tooltips, Entity Inspector shows live buffs, and comp
   assert.match(HERO_DEFS.hero_sun.skills[0].desc,/\+30% attack and \+25% attack speed/);
   assert.match(HERO_DEFS.hero_raven.skills[0].desc,/\+35% attack damage and \+25% movement speed for 9s/);
   assert.match(HERO_DEFS.hero_iron.skills[1].desc,/\+5 armor/);
-  assert.match(WONDER_POWERS.iron.desc,/\+35% HP.*repair automatically/i);
+  assert.match(WONDER_POWERS.iron.desc,/\+35% HP and auto-repair \(\+12 HP\/s\)/i);
 
   const sim=new Simulation({mode:'skirmish',faction:'raven',difficulty:'normal',seed:4420});
   sim.tickAI=()=>{};
@@ -284,7 +284,7 @@ test('#16 Desktop framing polish: sticky briefing footer, concise command hint, 
   const mainJs=readText('src/main.js');
   assert.match(mapCss,/\.brief-actions\{[\s\S]*position:sticky;[\s\S]*bottom:-16px/,'campaign briefing actions stick to bottom');
   assert.match(commsCss,/\.war-comms-log\{[\s\S]*padding:6px 4px 14px 0/,'war-comms log has clean bottom padding');
-  assert.match(mainJs,/PAN: EDGE \/ WASD · ORDER: RIGHT-CLICK/);
+  assert.match(mainJs,/PAN: \$\{settings\.edgeScroll\?'EDGE \/ ':''\}\$\{panKeys\} · ORDER: RIGHT-CLICK/);
 });
 
 test('#19 Blender LTS 3D assets include articulated deerHead pivots and fit phone GLB budget',()=>{
@@ -343,7 +343,7 @@ test('#21 Faction voice signatures, faction-tuned war horns, and 5-civilization 
   comms.reset(sim);
   const res=comms.sendEnemyTaunt(sim,'bringit');
   assert.equal(res.ok,true);
-  assert.match(res.reply,/fire-lances|repeating crossbows/i,'Jade enemy delivers civilization-flavored taunt reply');
+  assert.match(res.reply,/Advance in formation\. Sweep the rival army from the field\./,'Jade enemy delivers civilization-flavored taunt reply');
   assert.ok(comms.history.some(h=>h.role==='enemy'),'enemy replied to taunt');
   assert.ok(hornCalls.some(c=>c.faction==='jade'),'warHorn received enemy jade faction');
 });

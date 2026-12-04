@@ -20,3 +20,17 @@ test('collapse dust still emits while the persistent damage batches are present'
     view.buildingDamage.dispose();
   }
 });
+
+test('building collapse emits dust and craters without moving the camera',()=>{
+  const view=Object.create(WorldView.prototype);
+  view.fx=[];
+  view.settings={quality:'medium'};
+  const seen=[];
+  for(const effect of ['burst','sparks','smoke','crater','siegeShockwave','dust','addCameraShake']){
+    view[effect]=()=>seen.push(effect);
+  }
+  view.effect({type:'death',entity:{kind:'building',owner:0,r:4,x:4,z:8}});
+  assert.ok(seen.includes('dust'));
+  assert.ok(seen.includes('crater'));
+  assert.ok(!seen.includes('addCameraShake'));
+});

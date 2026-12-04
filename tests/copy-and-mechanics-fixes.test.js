@@ -5,7 +5,6 @@ import {Simulation} from '../src/simulation.js';
 import {BUILDINGS,FACTIONS,MAPS,UNITS} from '../src/data.js';
 import {HERO_DEFS,WONDER_POWERS} from '../src/heroes.js';
 import {normalizePersonality} from '../src/ai-personalities.js';
-import {SCENARIO_HERO_TITLES} from '../src/campaign-scenarios.js';
 import {entityStatusText,inspectorStatsMarkup} from '../src/entity-inspector.js';
 import {resourceBarMarkup} from '../src/resource-bar.js';
 import {graphicsRecoveryMarkup} from '../src/graphics-recovery-ui.js';
@@ -67,7 +66,8 @@ test('Jade Wonder boosts Fire Lancer fire rate, Ironhold Wonder repairs Siege Ga
 });
 
 test('Campaign XIX hero title and Act V scenario AI personalities are valid',()=>{
-  assert.equal(SCENARIO_HERO_TITLES.campaign19[5],'Dragon Marshal Lin');
+  const sim=new Simulation({mode:'campaign19'});
+  assert.equal(sim.owned(5,'unit','hero_jade')[0]?.displayName,'Dragon Marshal Lin');
   assert.equal(HERO_DEFS.hero_sun.title,'Sun Sultan');
   const src=fs.readFileSync(new URL('../src/campaign-scenarios.js',import.meta.url),'utf8');
   for(const match of src.matchAll(/aiPersonality:\s*'([^']+)'/g)){

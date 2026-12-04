@@ -417,7 +417,7 @@ test('P1-6: Weather mute zeroes windGain, Wonder alerts do not replay on save re
 
 test('P1-7 & P1-9: Atlas Direct-Entry badge, graphics-status non-overlap, WCAG viewport, limestonevale profiles, and visual-qa selectors',()=>{
   const atlasHtml=campaignMapMarkup({progress:{},selectedId:'campaign15',actFilter:'all',freeSelect:false});
-  assert.match(atlasHtml,/Direct-Entry Act/,'Chapter XV displays Direct-Entry Act badge');
+  assert.match(atlasHtml,/class="brief-badge direct-entry">Open Act<\/span>/,'Chapter XV displays the open-act badge');
   assert.match(atlasHtml,/data-atlas-launch="campaign15"/,'Chapter XV stays directly launchable');
 
   const phoneCss=readText('src/phone-hud.css');

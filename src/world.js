@@ -403,7 +403,7 @@ export class WorldView {
       object.position.set(e.x,3,e.z);this.scene.add(object);
       this.fx.push({object,time:0,duration:siege?.65:ranged?.3:.2,from:new THREE.Vector3(e.x,e.kind==='building'?5:1.6,e.z),to:new THREE.Vector3(target.x,1.2,target.z),arc:siege?10:1,impact:siege,recycle:mesh=>pool.release(mesh)});
     }else if(event.type==='death'){const gy=this.groundHeight?.(e.x,e.z)||0;this.burst(e.x,e.z,e.kind==='building'?0xa99e8e:0xcbb28d,e.kind==='building'?2.6:1);
-      // Scorched crater + masonry rubble cloud + micro camera shake when a building collapses!
+      // Collapsing buildings leave craters and kick up rubble and dust.
       if(e.kind==='building'){
         const r=Math.max(1.6,e.r||2);
         this.sparks(e.x,gy+1.1,e.z,0xffb35c,Math.min(2.2,r*.5));
@@ -414,7 +414,6 @@ export class WorldView {
           this.siegeShockwave?.(e.x,e.z,Math.min(6.5,r*1.9),0xcab99c);
           this.dust?.(e.x,e.z,Math.min(3.2,r*1.05),0xb9ab94);
         }
-        this.addCameraShake?.(Math.min(.42,.18+r*.05),.36,e.x,e.z);
       }
     }
     else if(event.type==='heal'){const pool=this.impactEffects??=new ImpactEffects(),object=pool.acquire('heal',0x91e0b4);object.rotation.x=-Math.PI/2;object.position.set(event.target.x,.3,event.target.z);this.scene.add(object);this.fx.push({object,time:0,duration:.65,heal:true,recycle:mesh=>pool.release(mesh)});}

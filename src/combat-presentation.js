@@ -31,17 +31,18 @@ export function installCombatPresentation(WorldView){
         return;
       }
       this.burst(point.x,point.z,event.fireball?0xff7a22:event.siege?0xb5aa95:event.flaming?0xffa438:point.kind==='building'?0xc3a17a:0xd9d7bd,event.fireball?2.35:event.siege?1.6:event.flaming?.55:.24);
+      const destroyedBuilding=point.kind==='building'&&point.hp<=0;
       if(event.fireball){
         this.sparks?.(point.x,gy+.6,point.z,0xffa634,2.1);
         this.smoke?.(point.x,gy+.7,point.z,1.75);
         this.crater?.(point.x,point.z,2.5,5.5);
         this.siegeShockwave?.(point.x,point.z,4.8,0xffb464);
-        this.addCameraShake?.(.36,.32,point.x,point.z);
+        if(!destroyedBuilding)this.addCameraShake?.(.36,.32,point.x,point.z);
       }else if(event.siege){
         this.sparks?.(point.x,gy+.4,point.z,0xffd68a,1.2);
         this.crater?.(point.x,point.z,1.6);
         this.siegeShockwave?.(point.x,point.z,3.4,0xdcc9a4);
-        this.addCameraShake?.(.24,.24,point.x,point.z);
+        if(!destroyedBuilding)this.addCameraShake?.(.24,.24,point.x,point.z);
       }else if(event.flaming){
         this.sparks?.(point.x,gy+.8,point.z,0xff9e38,.7);
       }else if(event.entity&&point.kind==='building'){

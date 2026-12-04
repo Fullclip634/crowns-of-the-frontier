@@ -124,6 +124,15 @@ test('a fireball leaves a crater, a shockwave and shakes the camera',()=>{
  assert.ok(n.includes('smoke'),'a fireball leaves smoke');
 });
 
+test('a finishing siege impact on a building keeps its effects without camera shake',()=>{
+ for(const fireball of [false,true]){
+  const view=impactView();
+  view.effect({type:'projectile-impact',siege:true,fireball,target:{x:0,z:0,kind:'building',owner:1,hp:0},damage:30});
+  assert.ok(names(view).includes('shockwave'));
+  assert.ok(!names(view).includes('shake'));
+ }
+});
+
 test('a siege hit is smaller than a fireball but still shakes',()=>{
  const view=impactView();
  view.effect({type:'projectile-impact',siege:true,target:{x:0,z:0,kind:'unit',owner:1},damage:30});
