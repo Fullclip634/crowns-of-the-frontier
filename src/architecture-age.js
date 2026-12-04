@@ -259,7 +259,7 @@ export function strengthenArchitecture(view,root,entity,age){
   }
 
   // 6. Stone hearth chimney stack rising cleanly beside the roof ridge (Feudal+ on houses, workshops, blacksmiths).
-  if(age>=1&&CHIMNEY_BUILDINGS.has(entity.type)&&!roof.isEmpty()){
+  if(age>=1&&CHIMNEY_BUILDINGS.has(entity.type)&&!root.userData.chimneyOutlet&&!roof.isEmpty()){
     const chTop=Math.max(eaveY+.75,roof.max.y+.36),chBase=Math.max(.4,eaveY*.55),chH=Math.max(.7,chTop-chBase);
     const cx=center.x-hx*.52,cz=center.z-hz*.45;
     detailMesh(root,boxGeo,stoneDark||stone,cx,chBase+chH*.5,cz,.44,chH,.44);

@@ -26,6 +26,7 @@ import {fordAt} from './map-water.js';
 import {retainedEpicPropGeometries} from './epic-props-art.js';
 import {retainedImperialWildlifeGeometries} from './imperial-wildlife-art.js';
 import {unitVisualTierKey} from './unit-upgrades.js';
+import {orientDockPier} from './authored-assets.js';
 
 export function forestTransform(view,base,id,leaves=false,fall=null){
   const pose=view.forestPose??=new THREE.Matrix4(),rotation=view.forestRotation??=new THREE.Matrix4();pose.copy(base);
@@ -393,6 +394,7 @@ export function installRealm3D(WorldView){
     }
   };
   p.showGhost=function(type,x,z,valid,angle=0){
+    const moved=this.ghost.position.x!==x||this.ghost.position.z!==z;
     const faction=this.sim?.players?.[0]?.faction||'alder',age=architectureAge(this.sim,{owner:0});
     const ghostKey=(type==='wall'||type==='gate')?`${type}:${faction}:${age}:${wallTier(this.sim,{kind:'building',type,owner:0})}`:`${type}:${faction}:${age}`;
     if(this.ghost.userData.type!==ghostKey){
@@ -404,6 +406,7 @@ export function installRealm3D(WorldView){
     }
     const rotationY=(type==='wall'||type==='gate')?(angle||0):0;
     this.ghost.position.set(x,foundation(this,{type,r:BUILDINGS[type]?.r||2.5,x,z}),z);this.ghost.rotation.y=rotationY;this.ghost.visible=true;
+    if(type==='dock'&&faction==='jade'&&moved)orientDockPier(this,this.ghost,{x,z});
     if(type==='farm'&&(this.ghost.userData.farmGroundX!==x||this.ghost.userData.farmGroundZ!==z)){fitFarmTerrain(this.ghost,this.landscape,true);this.ghost.userData.farmGroundX=x;this.ghost.userData.farmGroundZ=z;}
     if(!['farm','dock'].includes(type)&&(this.ghost.userData.foundationGroundX!==x||this.ghost.userData.foundationGroundZ!==z||this.ghost.userData.foundationGroundAngle!==rotationY)){groundBuildingFoundation(this.ghost.children[0],this.landscape,true);this.ghost.userData.foundationGroundX=x;this.ghost.userData.foundationGroundZ=z;this.ghost.userData.foundationGroundAngle=rotationY;}
     this.ghost.traverse(mesh=>{if(mesh.isMesh)mesh.material.color.setHex(valid?0x8de3c5:0xee816a);});

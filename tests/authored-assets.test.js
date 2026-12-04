@@ -117,7 +117,12 @@ test('Blender catalogues cover all civilizations, buildings, troops, resources a
         const view=fixture(assets,faction);
         for(const [type,data] of Object.entries(BUILDINGS)){
           const model=buildingModel(view,{kind:'building',type,owner:0,r:data.r,x:0,z:0});
-          assert.equal(model.userData.model3d.authored,true,`${type} is loaded from Blender`);
+          const regional=faction==='sun'&&type==='keep'?'aoe-sultanate-v1':
+            faction==='raven'&&['keep','wonder'].includes(type)?'raven-stave-landmarks':null;
+          if(regional){
+            assert.ok(assets.templates.has(`building:${type}:${faction}:0`));
+            assert.equal(model.userData.model3d.artRevision,regional);
+          }else assert.equal(model.userData.model3d.authored,true,`${type} is loaded from Blender`);
           solid(model);view.mergeModel(model);solid(model);
         }
         for(const type of Object.keys(UNITS)){

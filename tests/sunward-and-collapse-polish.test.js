@@ -13,6 +13,9 @@ import {registerAuthoredAssets, clearAuthoredAssets} from '../src/authored-asset
 import {registerTacticalDepthArtwork,clearTacticalDepthArtwork} from '../src/tactical-depth-art.js';
 import {registerIronholdArtwork,clearIronholdArtwork} from '../src/ironhold-art.js';
 import {registerJadeHeroesArtwork,clearJadeHeroesArtwork} from '../src/jade-heroes-art.js';
+import {registerEarlyAgeArtwork,clearEarlyAgeArtwork} from '../src/early-ages-art.js';
+import {Simulation} from '../src/simulation.js';
+import {dockPierCenter,dockWaterAngle,navalSpawnPoint,shipClearance,DOCK_PIER_RADIUS} from '../src/naval-spacing.js';
 import {packBuildingModel} from '../src/structure-palette.js';
 import {steepenRoof, strengthenArchitecture} from '../src/architecture-age.js';
 import {
@@ -426,6 +429,98 @@ test('Sunward house terraces are paved in every quality and late awnings switch 
       clearAuthoredAssets();
     }
   }finally{
+    clearAuthoredAssets();
+  }
+});
+
+
+test('regional building fixes preserve ownership, moving geometry and age progression',async()=>{
+  const [assets,early,iron,jade]=await Promise.all([
+    loadCatalogue('low'),loadArtwork('early-ages'),loadArtwork('ironhold'),loadArtwork('jade-heroes'),
+  ]);
+  registerEarlyAgeArtwork(early.gltf.scene);
+  registerIronholdArtwork(iron.gltf.scene);
+  registerJadeHeroesArtwork(jade.gltf.scene);
+  const entity=(type,owner=0)=>({id:owner+1,type,owner,kind:'building',r:BUILDINGS[type].r,x:0,z:0});
+  const parts=(root,key)=>{
+    const found=[];
+    root.traverse(part=>{if(part.userData[key])found.push(part);});
+    return found;
+  };
+  const height=root=>new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3()).y;
+  try{
+    for(const faction of ['jade','iron']){
+      const view=sunwardViewFixture(assets,faction,1);
+      for(const age of [1,2,3]){
+        view.sim.players[0].age=age;
+        const mill=buildingModel(view,entity('mill'));
+        const [rotor]=parts(mill,'windmill');
+        assert.equal(rotor.children.filter(part=>part.isGroup).length,4);
+        const body=new THREE.Box3();
+        for(const part of mill.children){
+          if(part!==rotor&&!part.userData.windmillMount)body.union(new THREE.Box3().setFromObject(part));
+        }
+        for(let turn=0;turn<16;turn++){
+          rotor.rotation.z=turn*Math.PI/8;
+          mill.updateMatrixWorld(true);
+          const blades=new THREE.Box3().setFromObject(rotor);
+          assert.ok(blades.min.y>0&&blades.min.z>body.max.z,`${faction} age ${age} rotor clears ground and roof`);
+        }
+      }
+
+      const type=faction==='jade'?'house':'range';
+      view.sim.players[0].age=1;
+      const feudal=height(buildingModel(view,entity(type)));
+      view.sim.players[0].age=2;
+      assert.ok(height(buildingModel(view,entity(type)))>=feudal-.15);
+      assert.equal(buildingModel(view,entity('wonder')).userData.foundation,undefined);
+    }
+    const jadeView=sunwardViewFixture(assets,'jade',3);
+    for(const type of ['house','mill','camp','mine','workshop','blacksmith','tower','monastery','wonder','dock','towncenter','keep']){
+      for(const owner of [0,1]){
+        const ent=entity(type,owner),root=buildingModel(jadeView,ent);
+        const banners=parts(root,'regionalBanner');
+        assert.ok(banners.some(banner=>banner.userData.regionalBanner===1)&&banners.some(banner=>banner.userData.regionalBanner===-1),`${type} has ownership marks on both sides`);
+        assert.ok(banners.every(part=>part.material===jadeView.teamMaterials[owner]));
+        packBuildingModel(jadeView,root,ent);
+      }
+    }
+    const coast=new Simulation({mode:'custom',map:'coast',startAge:2,seed:512,slots:[
+      {faction:'jade',team:1},
+      {faction:'alder',team:2},
+    ]});
+    const dock=coast.owned(0,'building','dock')[0];
+    assert.ok(dock);
+    jadeView.sim=coast;
+    const [jetty]=parts(buildingModel(jadeView,dock),'dockPier');
+    assert.equal(jetty.name,'Water-facing Jade jetty');
+    assert.equal(jetty.rotation.y,-dockWaterAngle(coast,dock));
+    const pier=dockPierCenter(coast,dock);
+    for(const type of ['fishingboat','transport','galley','warship']){
+      const spawn=navalSpawnPoint(coast,dock,type);
+      assert.ok(spawn&&coast.isWater(spawn.x,spawn.z));
+      assert.ok(Math.hypot(spawn.x-pier.x,spawn.z-pier.z)>=DOCK_PIER_RADIUS+shipClearance(type)-.25);
+    }
+    for(const faction of ['alder','raven']){
+      const view=sunwardViewFixture(assets,faction,3);
+      const monastery=buildingModel(view,entity('monastery'));
+      assert.equal(monastery.userData.model3d.preserveRoofSilhouette,true);
+      assert.equal(monastery.userData.model3d.architecturePitch,undefined);
+      const smith=buildingModel(view,entity('blacksmith'));
+      assert.ok(smith.userData.chimneyOutlet);
+      assert.equal(smith.userData.chimneyOutlet.x,1.2);
+      assert.equal(smith.userData.chimneyOutlet.z,1.3);
+    }
+    const raven=sunwardViewFixture(assets,'raven',3),sun=sunwardViewFixture(assets,'sun',3);
+    assert.equal(buildingModel(raven,entity('keep')).userData.model3d.artRevision,'raven-stave-landmarks');
+    assert.equal(buildingModel(raven,entity('wonder')).userData.model3d.artRevision,'raven-stave-landmarks');
+    const keep=buildingModel(sun,entity('keep'));
+    assert.equal(keep.userData.model3d.artRevision,'aoe-sultanate-v1');
+    assert.ok(keep.children.some(part=>part.geometry===sun.geo.dome3d));
+  }finally{
+    clearEarlyAgeArtwork();
+    clearIronholdArtwork();
+    clearJadeHeroesArtwork();
     clearAuthoredAssets();
   }
 });

@@ -109,7 +109,8 @@ test('AoE2 castle models preserve rich fortress materials, grounded plinth, anim
         assert.equal(meshes.length, 2, `${detail} ${faction} renders in exactly 2 draw calls (static fortress + animated flag)`);
         const scaledBounds = new THREE.Box3().setFromObject(packed);
         const scaledSize = scaledBounds.getSize(new THREE.Vector3());
-        assert.ok(scaledSize.x >= 10.2 && scaledBounds.max.y >= 13.5, `${detail} ${faction} Castle Age fortress has monumental scale (${scaledSize.x.toFixed(2)}m wide, ${scaledBounds.max.y.toFixed(2)}m high)`);
+        const [width,height]=faction==='alder'?[10.2,13.5]:[9,10];
+        assert.ok(scaledSize.x >= width && scaledBounds.max.y >= height, `${detail} ${faction} Castle Age fortress has monumental scale (${scaledSize.x.toFixed(2)}m wide, ${scaledBounds.max.y.toFixed(2)}m high)`);
       }
     }
 

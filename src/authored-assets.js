@@ -20,6 +20,12 @@ import {readAssetResponse} from './load-progress.js';
 import {loadStartupGraphics} from './offline-registration.js';
 import {UNITS} from './data.js';
 import {fitCharacterDress} from './character-dress.js';
+import {addJadeDockPier,addRegionalBanners,makeRegionalLandmark,matchRegionalAgeHeight,rebuildRegionalMill,supportIronholdOreCart,useAuthoredSmithChimney} from './regional-building-details.js';
+
+const LATE_JADE_HEIGHTS=new Set(['house','mill','camp','mine','range','stable','workshop','blacksmith','market','monastery']);
+const LATE_IRON_HEIGHTS=new Set(['house','camp','mine','barracks','range','stable','blacksmith','market']);
+const LATE_SUN_HEIGHTS=new Set(['range','blacksmith','market']);
+const RAVEN_SHIELDS=new Set(['towncenter','house','barracks','range','stable','workshop','blacksmith','market','tower','monastery']);
 
 const sources={
   low:new URL('./assets3d/frontier-low.glb',import.meta.url).href,
@@ -211,7 +217,7 @@ function cloneAsset(view,key,owner=0,catalogue=null){
   return root;
 }
 
-function orientDockPier(view,root,e){
+export function orientDockPier(view,root,e){
   const angle=dockWaterAngle(view.sim,e);
   root.traverse(part=>{
     if(!part.userData.dockPier)return;
@@ -343,12 +349,19 @@ export function authoredBuilding(view,e){
   const isBombard=e.type==='bombard';
   const modelType=isBombard?'tower':e.type;
   const playerAge=isBombard?3:architectureAge(view.sim,e);
+  if(!view.exportingOriginalCatalogue){
+    const landmark=makeRegionalLandmark(view,e,rawFaction,playerAge);
+    if(landmark)return landmark;
+  }
+  const polish=!view.exportingOriginalCatalogue;
   const tier=(e.type==='wall'||e.type==='gate')?wallTier(view.sim,e):'stone';
   const corner=e.type==='wall'&&isWallCorner(view.sim,e);
   const jadeModel=rawFaction==='jade'?jadeBuildingTemplate(modelType,playerAge):null;
   if(jadeModel){
     const root=bindAuthoredTemplate(view,jadeModel.template,jadeModel.key,e.owner,'jade-heroes');
     if(isBombard){root.scale.set(root.scale.x*1.12,root.scale.y*1.14,root.scale.z*1.12);crownBombardTower(view,root);return root;}
+    if(polish&&e.type==='mill')rebuildRegionalMill(view,root);
+    if(polish&&e.type==='dock')addJadeDockPier(view,root);
     if(jadeModel.feudal){
       const sc=jadeModel.scale||1;
       if(sc!==1){for(const child of root.children){child.position.multiplyScalar(sc);child.scale.multiplyScalar(sc);}}
@@ -367,7 +380,9 @@ export function authoredBuilding(view,e){
     const styledAge=e.type==='towncenter'?Math.max(2,Math.min(3,playerAge)):playerAge;
     if(e.type==='towncenter'||e.type==='dock'||isAgeStyled(e.type))root.userData.model3d={...root.userData.model3d,architectureAge:styledAge};
     if(e.type==='keep')root.scale.set(root.scale.x*1.25,root.scale.y*1.28,root.scale.z*1.25);
-    foundation(view,root,e,styledAge);
+    if(polish&&LATE_JADE_HEIGHTS.has(e.type))matchRegionalAgeHeight(root,jadeBuildingTemplate(modelType,1));
+    if(polish)addRegionalBanners(view,root,e);
+    if(!polish||!['wonder','monastery'].includes(e.type))foundation(view,root,e,styledAge);
     if(e.type==='dock')orientDockPier(view,root,e);
     if(e.type==='blacksmith')root.userData.chimneyOutlet=new THREE.Vector3(-1.58,5.48,.05);
     else if(e.type==='workshop')root.userData.chimneyOutlet=new THREE.Vector3(2.15,5.98,-1.35);
@@ -379,6 +394,7 @@ export function authoredBuilding(view,e){
   if(ironModel){
     const root=bindAuthoredTemplate(view,ironModel.template,ironModel.key,e.owner,'ironhold');
     if(isBombard){root.scale.set(root.scale.x*1.12,root.scale.y*1.14,root.scale.z*1.12);crownBombardTower(view,root);return root;}
+    if(polish&&e.type==='mill')rebuildRegionalMill(view,root);
     if(ironModel.feudal){
       const earlyScale=ironModel.scale||1;
       if(earlyScale!==1){
@@ -402,7 +418,9 @@ export function authoredBuilding(view,e){
     const styledAge=e.type==='towncenter'?Math.max(2,Math.min(3,playerAge)):playerAge;
     if(e.type==='towncenter'||e.type==='dock'||isAgeStyled(e.type))root.userData.model3d={...root.userData.model3d,architectureAge:styledAge};
     if(e.type==='keep')root.scale.set(root.scale.x*1.25,root.scale.y*1.28,root.scale.z*1.25);
-    foundation(view,root,e,styledAge);
+    if(polish&&e.type==='mine')supportIronholdOreCart(view,root);
+    if(polish&&LATE_IRON_HEIGHTS.has(e.type))matchRegionalAgeHeight(root,ironholdBuildingTemplate(modelType,1));
+    if(!polish||e.type!=='wonder')foundation(view,root,e,styledAge);
     if(e.type==='dock')orientDockPier(view,root,e);
     if(e.type==='blacksmith')root.userData.chimneyOutlet=new THREE.Vector3(-1.95,5.95,.15);
     else if(e.type==='workshop')root.userData.chimneyOutlet=new THREE.Vector3(2.68,7.05,-1.35);
@@ -447,7 +465,12 @@ export function authoredBuilding(view,e){
   if(root){
     const styledAge=e.type==='towncenter'?Math.max(0,Math.min(3,age)):playerAge;
     if(e.type==='towncenter'||e.type==='dock'||isAgeStyled(modelType))root.userData.model3d={...root.userData.model3d,architectureAge:styledAge};
+    const legacy=rawFaction==='alder'||rawFaction==='raven';
+    if(polish&&legacy&&styledAge>=2&&e.type==='monastery')root.userData.model3d.preserveRoofSilhouette=true;
     if(isAgeStyled(modelType))applyArchitectureAge(view,root,e,styledAge);
+    if(polish&&legacy&&styledAge>=2&&e.type==='blacksmith')useAuthoredSmithChimney(root);
+    if(polish&&rawFaction==='sun'&&styledAge>=2&&LATE_SUN_HEIGHTS.has(e.type))matchRegionalAgeHeight(root,earlyAgeBuildingTemplate(modelType,'sun',1,tier,corner));
+    if(polish&&rawFaction==='raven'&&styledAge>=2&&RAVEN_SHIELDS.has(e.type))addRegionalBanners(view,root,e);
     if(e.type==='keep')root.scale.set(root.scale.x*1.25,root.scale.y*1.28,root.scale.z*1.25);
     if(isBombard){root.scale.set(root.scale.x*1.12,root.scale.y*1.14,root.scale.z*1.12);crownBombardTower(view,root);}
     strengthenArchitecture(view,root,e,styledAge);

@@ -1,12 +1,35 @@
 # Crowns of the Frontier — Complete 3D Building Models Audit (All 5 Civilizations × All 4 Ages)
 
 > [!IMPORTANT]
-> **Audit Scope & Methodology**: Every playable civilization (**5 civs**: Alder Kingdom, Sunward Sultanate, Raven Clans, Ironhold Vanguard, Jade Empire) × every age (**4 ages**: Frontier, Feudal, Castle, Imperial) × every building class (**20 building types + automatic wall corner towers** = **400 civ/age/building slots**, **173 distinct authored GLB templates**) was audited through three independent passes (baseline commit `411a83d`, line references updated to `e78f4f8`):
+> **Audit Scope & Methodology**: Every playable civilization (**5 civs**: Alder Kingdom, Sunward Sultanate, Raven Clans, Ironhold Vanguard, Jade Empire) × every age (**4 ages**: Frontier, Feudal, Castle, Imperial) × every building class (the baseline counted **400 civ/age/building slots** and **173 distinct authored GLB templates**; automatic corner towers are a wall variant) was audited through three independent passes (baseline commit `411a83d`, line references updated to `e78f4f8`):
 > 1. **Quantitative Mesh & Runtime Audit**: Decoded all 5 building GLB catalogues (`frontier-near/balanced/low/far.glb`, `frontier-early-ages.glb`, `frontier-ironhold.glb`, `frontier-jade-heroes.glb`, `frontier-tactical-depth.glb`) through the game's actual `authoredBuilding()` + `packBuildingModel()` pipeline to verify exact triangle counts, LOD tiers, heights, footprint-to-collision ratios, slope-grounding skirts, degenerate triangles, team-color surface area, and animated joints.
 > 2. **Visual Studio Inspection (37 Rendered Plates)**: Rendered every civilization, age, building, cross-civ Castle/Wonder comparison, Town Center age progression, and Blue-vs-Red mirror team-color test using the game's real Three.js PBR shaders, AgX tone mapping, and PBR texture maps (`medieval_blocks_05`, `old_wood_floor`, `painted_plaster_wall`, `roof_slates_02`), and visually inspected all 37 plates.
 > 3. **Blender Authoring & Runtime Code Review**: Inspected all building authoring scripts (`scripts/blender/author-*.py`, `refine-catalogue.py`, `build-*.mjs`, `rebuild-atlas.mjs`) and runtime transformers (`src/authored-assets.js`, `src/architecture-age.js`, `src/structure-palette.js`).
 >
-> *Note on commit `e78f4f8`*: A subsequent `src/structure-palette.js` update added `surfaceAge=3` pale-stone finishing for `bombard` and Imperial Sunward terrace/tile finishes; all geometric, scale, team-color, animation, Jade plaster, and civ-clone findings below remain open.
+## Current fixes and verification
+
+The scorecards, severity labels, counts, and roadmap below describe the original review. The quality scores are editorial judgments. The original 37 render plates are referenced by that review and are not checked into the repository.
+
+Commit `7a96bd5` applied pale Imperial stone to Bombard towers and Sunward masonry. Commit `e78f4f8` refined Sunward roof finishes and siege projectiles.
+
+| Area | Current result | Verification |
+|---|---|---|
+| Jade ownership | Owner-colored banners mark the Castle and Imperial buildings that lacked clear ownership cues. | Both owners and opposing facades checked on affected templates. |
+| Alder and Raven monastery | The authored spire-to-tower joins keep their original roof pitch through the late ages. | Castle/Imperial route preserves the roof geometry instead of applying the common pitch transform. |
+| Jade and Ironhold mills | Four aligned canvas sails, an axle, and a timber mount replace the original rotors. | Six faction/age combinations checked through 16 rotation positions apiece. |
+| Jade dock | The shoreline building remains fixed and the independent jetty points toward open water. | Compared the jetty angle with the coast simulation's berth direction and checked clear spawns for four ship types. The historical report concerns the visible pier. |
+| Ironhold mining camp | The Castle and Imperial ore cart has four wheels and rails. | Parts sit under the cart on its authored axis. |
+| Plinths and chimneys | Jade's monastery and wonder and Ironhold's wonder retain their authored bases. Alder and Raven blacksmith smoke uses the existing chimney. | Checked foundation metadata and the retained chimney outlet. |
+| Age finishes and proportions | Jade plaster and late Raven timber retain their material. Alder's late Town Center keeps its timber trim. Height correction is limited to the affected regional buildings. | Checked representative Feudal-to-Castle height transitions and the existing early-age and Imperial surface tests. |
+| Cultures and landmarks | Raven gains round-shield accents and distinctive stave Castle and Wonder models. The Sunward Castle has round towers and a domed center. | Verified the models use their regional runtime paths and that Sunward keeps its warm Castle and pale Imperial masonry. |
+
+`tests/sunward-and-collapse-polish.test.js` contains the regional model regression checks. The remaining roadmap includes wider redesigns and art-build tooling work.
+
+**In-game WebGL captures, High quality**
+
+| Jade ownership and mill | Raven and Sunward Imperial Castles |
+|---|---|
+| ![Blue and red Jade houses with a lattice-sail mill between them](artifacts/regional-building-jade.jpg) | ![Raven stave Castle beside a pale stone Sunward Castle with a gold dome](artifacts/regional-building-castles.jpg) |
 
 ---
 

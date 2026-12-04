@@ -391,7 +391,7 @@ function sunwardAwningPlanes(parts,inverse,canvas){
   return planes;
 }
 
-function bakeSurface(view,part,matrix,tint,roughnessScale,wallAge,roofFinish,silverStone=false,preserveSurface=false,faction='alder',paleStoneFinish=false,sunwardRoofAge=-1,awnings=[]){
+function bakeSurface(view,part,matrix,tint,roughnessScale,wallAge,roofFinish,silverStone=false,preserveSurface=false,faction='alder',paleStoneFinish=false,sunwardRoofAge=-1,awnings=[],preserveTimber=false){
   const geometry=part.geometry.clone().applyMatrix4(matrix),count=geometry.attributes.position.count;
   // Indexed geometry retains the compressed catalogue's shared vertices in RAM.
   if(!geometry.index)geometry.setIndex(Array.from({length:count},(_,i)=>i));
@@ -407,7 +407,8 @@ function bakeSurface(view,part,matrix,tint,roughnessScale,wallAge,roofFinish,sil
   const terraceSurface=part.material===m.stoneDark&&sunwardRoofAge>=0;
   const position=geometry.attributes.position,normal=geometry.attributes.normal,uv=geometry.attributes.uv;
   const rawMode=[m.wood,m.timberEdge,m.darkwood,m.lacquer].includes(material)&&m.wood.map?1:preserveSurface&&(material===m.straw||material===m.trunk)&&m.wood.map?1:[m.stone,m.stoneDark,m.brick].includes(material)&&m.stone.map?2:(material===m.plaster||(preserveSurface&&material===m.canvas))&&m.plaster.map?3:(view.roofMaterials?.includes(material)||material===m.jadeRoof)&&hasRoofMap?4:0;
-  const ageMode=preserveSurface?rawMode:(material===m.lacquer&&rawMode===1?1:material===m.darkwood&&rawMode===1&&wallAge<3?1:ageSurface(rawMode,wallAge));
+  const keepRegionalFinish=material===m.plaster&&faction==='jade'||material===m.darkwood&&preserveTimber;
+  const ageMode=preserveSurface||keepRegionalFinish?rawMode:(material===m.lacquer&&rawMode===1?1:material===m.darkwood&&rawMode===1&&wallAge<3?1:ageSurface(rawMode,wallAge));
   const paleMasonry=paleStoneFinish&&material!==m.brick&&
     (ageMode===2||material===m.stone||material===m.stoneDark||material===m.plaster);
   const mode=paleMasonry?(m.stone.map?2:0):ageMode;
@@ -423,6 +424,7 @@ function bakeSurface(view,part,matrix,tint,roughnessScale,wallAge,roofFinish,sil
     else if(material===m.leaf)sourceColor=EARLY_SURFACE_COLOR.mossLight;
     else if(material===m.leafDark)sourceColor=EARLY_SURFACE_COLOR.mossDark;
   }
+  if(mode===3&&material===m.plaster&&faction==='jade')sourceColor=EARLY_SURFACE_COLOR.creamPlasterTex;
   if(paleMasonry)sourceColor=material===m.stoneDark?IMPERIAL_PALE_FOOTING:IMPERIAL_PALE_STONE;
   // Roofs keep clear team ownership color (72%) with a subtle age-specific finish tint (28%).
   const styledRoof=mode===4&&roofFinish;
@@ -488,7 +490,7 @@ export function packBuildingModel(view,root,e){
   const palette=paletteMaterial(view),metadata=root.userData.model3d||{};
   const tier=metadata.wallTier||'stone',fortified=tier==='fortified',palisade=tier==='palisade';
   const isSultanate=metadata.artRevision==='aoe-sultanate-v1';
-  const preserveSurface=!!metadata.authoredAgeVariant||palisade||isSultanate;
+  const preserveSurface=!!metadata.authoredAgeVariant||palisade||isSultanate||metadata.artRevision==='raven-stave-landmarks';
   // Bombard towers unlock in Imperial Age, including the shared model with no age metadata.
   const surfaceAge=e.type==='bombard'?3:(metadata.architectureAge||0),ageStyled=e.type==='towncenter'||e.type==='dock'||isAgeStyled(e.type);
   // Everyday buildings keep timber frames and limewashed panels as they grow.
@@ -496,6 +498,7 @@ export function packBuildingModel(view,root,e){
   const wallAge=FRAMED_BUILDINGS.has(e.type)?Math.min(1,surfaceAge):surfaceAge;
   const style=architectureStyle(ageStyled?surfaceAge:0),masonry=e.type==='wall'||e.type==='gate';
   const faction=view.sim.players[e.owner]?.faction||'alder';
+  const preserveTimber=surfaceAge>=2&&(faction==='raven'||faction==='alder'&&e.type==='towncenter');
   const silverStone=fortified||(!masonry&&surfaceAge>=3);
   const paleStoneFinish=surfaceAge>=3&&!masonry&&(e.type==='bombard'||isSultanate||faction==='sun');
   const sultanateTint=surfaceAge>=3?[1.03,1.00,.94]:surfaceAge===2?[1.00,.97,.91]:surfaceAge===1?[.97,.93,.87]:[.92,.88,.82];
@@ -519,7 +522,7 @@ export function packBuildingModel(view,root,e){
     if(!geometry){
       const inverse=group.matrixWorld.clone().invert();
       const awnings=isSultanate&&surfaceAge>=2?sunwardAwningPlanes(parts,inverse,view.materials.canvas):[];
-      const sources=parts.map(part=>bakeSurface(view,part,inverse.clone().multiply(part.matrixWorld),tint,roughnessScale,wallAge,roofFinish,silverStone,preserveSurface,surfaceFaction,paleStoneFinish,isSultanate?surfaceAge:-1,awnings));
+      const sources=parts.map(part=>bakeSurface(view,part,inverse.clone().multiply(part.matrixWorld),tint,roughnessScale,wallAge,roofFinish,silverStone,preserveSurface,surfaceFaction,paleStoneFinish,isSultanate?surfaceAge:-1,awnings,preserveTimber));
       geometry=mergeGeometries(sources);for(const source of sources)source.dispose();
       if(!geometry)throw new Error('Building surfaces could not be merged.');
       geometry.computeBoundingBox();geometry.computeBoundingSphere();
