@@ -458,7 +458,7 @@ export function installCommanderAI(Simulation){
     staffSettlements(this,state,owner,workers,buildings);
     manageRepairs(this,owner,workers,buildings,visible,tc);
     manageExpansion(this,state,owner,workers,baseThreats);
-    if(this.options.map==='coast'&&!buildings.some(site=>site.type==='dock')){const z=player.start?.z??tc.z;this.commanderBuild('dock',{x:Math.sin(z*.03)*2+Math.sign(tc.x)*20,z},owner);}
+    if((this.options.map==='coast'||profile.navalFocus&&['archipelago','templelagoon'].includes(this.options.map))&&!buildings.some(site=>site.type==='dock')){const z=player.start?.z??tc.z;this.commanderBuild('dock',{x:Math.sin(z*.03)*2+Math.sign(tc.x)*20,z},owner);}
     const ageCost=AGE_COSTS[player.age];
     const populationLimit=this.options.populationLimit||160,ageWorkerThreshold=Math.min(12,Math.max(8,Math.floor(populationLimit*.4)));
     state.budget={savingAge:!!(ageCost&&!player.agePending&&workers.length>=ageWorkerThreshold&&player.resources.food>=ageCost.food*.45),workerGoal:Math.min(profile.workers+Math.max(0,towns.length-1)*6,18+player.age*8,Math.floor(populationLimit*.5))};

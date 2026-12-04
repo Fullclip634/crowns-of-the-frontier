@@ -268,9 +268,9 @@ export function campaignMapMarkup({progress={},selectedId='campaign1',actFilter=
       </div>
       <nav class="atlas-acts" role="tablist" aria-label="Campaign acts">${actTabs}</nav>
       <div class="atlas-top-actions">
-        <span class="atlas-progress-pill" title="Completed campaign chapters">${uiVectorIcon('trophy')} <strong>${atlas.completedCount}/${atlas.total}</strong></span>
-        <button type="button" class="atlas-chip ${freeSelect?'active':''}" data-action="atlas-free-select" aria-pressed="${freeSelect}" title="Unlock all chapters immediately for testing or replay">${uiVectorIcon('map')}<span>Free Select</span></button>
-        <button type="button" class="atlas-chip" data-mode="tutorial" title="Play the First Light interactive tutorial">${uiVectorIcon('graduation-cap')}<span>Tutorial</span></button>
+        <span class="atlas-progress-pill" title="Completed chapters and bonus crowns">${uiVectorIcon('trophy')} <strong>${atlas.completedCount}/${atlas.total}</strong> · ${uiVectorIcon('crown')} <strong>${atlas.optionalCount||0}</strong></span>
+        <button type="button" class="atlas-chip ${freeSelect?'active':''}" data-action="atlas-free-select" aria-pressed="${freeSelect}" title="Unlock all chapters to play in any order">${uiVectorIcon('map')}<span>Free Select</span></button>
+        <button type="button" class="atlas-chip" data-mode="tutorial" title="Play the First light interactive tutorial">${uiVectorIcon('graduation-cap')}<span>Tutorial</span></button>
         <button type="button" class="atlas-chip" data-action="custom-battle" title="Create a custom multi-kingdom battle">${uiVectorIcon('users-round')}<span>Custom</span></button>
         <button type="button" class="atlas-close" data-action="close" aria-label="Close campaign map">${uiVectorIcon('x')}</button>
       </div>
@@ -285,8 +285,9 @@ export function campaignMapMarkup({progress={},selectedId='campaign1',actFilter=
         </div>
         <div class="atlas-legend">
           <span><i class="leg-dot completed"></i> Conquered</span>
-          <span><i class="leg-dot current"></i> Current Frontier</span>
-          <span><i class="leg-dot locked"></i> Uncharted</span>
+          <span><i class="leg-dot current"></i> Current</span>
+          <span><i class="leg-dot unlocked"></i> Available</span>
+          <span><i class="leg-dot locked"></i> Locked</span>
           <span class="atlas-lore-note">${esc(selected.region)} · ${esc(selected.lore)}</span>
         </div>
       </div>
@@ -298,7 +299,7 @@ export function campaignMapMarkup({progress={},selectedId='campaign1',actFilter=
             <span class="brief-chapter">CHAPTER ${selected.chapter}</span>
             <span class="brief-badge">${esc(selected.archetype)}</span>
             <span class="brief-badge age">${esc(selected.ageName)}</span>
-            ${!selected.unlockAfter&&selected.id!=='campaign1'?'<span class="brief-badge direct-entry">Direct-Entry Act</span>':''}
+            ${!selected.unlockAfter&&selected.id!=='campaign1'?'<span class="brief-badge direct-entry">Open Act</span>':''}
           </div>
           <h3>${esc(selected.name)}</h3>
           <p class="brief-region">${uiVectorIcon('map')} ${esc(selected.region)} · ${esc(selected.mapName)}</p>
@@ -323,7 +324,7 @@ export function campaignMapMarkup({progress={},selectedId='campaign1',actFilter=
         </div>
 
         <div class="brief-relic-box">
-          <label class="field-label" for="atlas-relic">WARBAND CROWN RELIC <small>(${relics.filter(r=>r.unlocked).length}/${relics.length} UNLOCKED)</small></label>
+          <label class="field-label" for="atlas-relic">CAMPAIGN RELIC <small>(${relics.filter(r=>r.unlocked).length}/${relics.length} UNLOCKED · ${atlas.optionalCount||0} CROWNS)</small></label>
           <select id="atlas-relic">${relics.map(r=>`<option value="${r.id}" ${r.id===selectedRelic?'selected':''} ${r.unlocked?'':'disabled'}>${esc(r.name)} · ${esc(r.badge)}${r.unlocked?'':` (Unlock: ${r.unlockWins} wins or ${r.unlockCrowns} crowns)`}</option>`).join('')}</select>
           <small class="brief-relic-desc">${esc(activeRelicObj?.desc||'')}</small>
         </div>
@@ -341,7 +342,7 @@ export function campaignMapMarkup({progress={},selectedId='campaign1',actFilter=
           </div>
           ${selected.unlocked
             ? `<button type="button" class="primary full" data-atlas-launch="${selected.id}">Launch Chapter ${selected.chapter} ${uiIcon('chevron-right')}</button>`
-            : `<button type="button" class="secondary full" data-action="atlas-free-select">Unlock with Free Select to play early</button>`}
+            : `<button type="button" class="secondary full" data-action="atlas-free-select">Enable Free Select to play now</button>`}
         </div>
       </aside>
     </div>

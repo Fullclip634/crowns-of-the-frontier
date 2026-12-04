@@ -61,7 +61,7 @@ export const CAMPAIGN_RELICS=Object.freeze([
     unlockCrowns:1,
     unlockWins:1,
     badge:'+12% Starting Army HP',
-    desc:'Battle-hardened starting soldiers deploy with +12% maximum health.',
+    desc:'Starting combat and support units deploy with +12% maximum health.',
     apply(sim){
       for(const u of sim.owned(0,'unit')){
         if(ironVanguardUnit(u)){
@@ -78,7 +78,7 @@ export const CAMPAIGN_RELICS=Object.freeze([
     unlockCrowns:1,
     unlockWins:2,
     badge:'+1 Villager · +150 Stone',
-    desc:'An extra master builder and +150 Stone accompany your frontier settlement.',
+    desc:'An extra villager and +150 Stone accompany your expedition.',
     apply(sim){
       const res=sim.players?.[0]?.resources;if(res)res.stone=(res.stone||0)+150;
       const tc=sim.owned(0,'building','towncenter')[0];
@@ -95,7 +95,7 @@ export const CAMPAIGN_RELICS=Object.freeze([
     unlockCrowns:2,
     unlockWins:3,
     badge:'+20% Scout Vision · +120 Gold',
-    desc:'Expanded reconnaissance lenses (+20% scout vision) and +120 Gold war chest.',
+    desc:'Improved route maps (+20% scout vision) and a +120 Gold war chest.',
     apply(sim){
       const res=sim.players?.[0]?.resources;if(res)res.gold=(res.gold||0)+120;
       sim.campaignRelicVisionBonus=1.2;
@@ -108,7 +108,7 @@ export const CAMPAIGN_RELICS=Object.freeze([
     unlockCrowns:3,
     unlockWins:5,
     badge:'+150 Wood · +120 Gold',
-    desc:'Siegewright timber and forged bullion (+150 Wood, +120 Gold) ready for war machines.',
+    desc:'Extra siege supplies (+150 Wood, +120 Gold) ready for war machines.',
     apply(sim){
       const res=sim.players?.[0]?.resources;if(!res)return;
       res.wood=(res.wood||0)+150;res.gold=(res.gold||0)+120;
@@ -119,8 +119,8 @@ export const CAMPAIGN_RELICS=Object.freeze([
     name:'Sovereign’s Guard',
     unlockCrowns:4,
     unlockWins:7,
-    badge:'+2 Swordsmen · +1 Archer',
-    desc:'A veteran royal escort joins your banner at the start of each chapter.',
+    badge:'+2 Men-at-arms · +1 Archer',
+    desc:'A royal escort joins your banner at the start of each chapter.',
     apply(sim){
       const tc=sim.owned(0,'building','towncenter')[0];
       if(sim.simulationRules===0){
@@ -163,21 +163,21 @@ export function applyCampaignRelic(sim,relicId){
 
 /** Named Rival Warlords & Citadels displayed in Briefing Drawers & Boss Banners. */
 export const CAMPAIGN_BOSSES=Object.freeze({
-  campaign3:{name:'Warlord Varek',title:'Iron Ridge Raider Chief',fortress:'Northern Warcamp'},
-  campaign5:{name:'Lord Draven',title:'Warden of the Walled Capital',fortress:'Twin-Gate Citadel'},
+  campaign3:{name:'Warlord Varek',title:'Iron Ridge Raider Chief',fortress:'Northern Raider Waves'},
+  campaign5:{name:'Lord Draven',title:'Warden of the Walled Capital',fortress:'Walled Capital'},
   campaign6:{name:'Corsair Admiral Rask',title:'Master of the Divided Sea',fortress:'Eastern Armada Harbor'},
-  campaign7:{name:'Ash-Lord Kaelen',title:'Cinder Reach Commander',fortress:'Ember Keep'},
+  campaign7:{name:'Ash-Lord Kaelen',title:'Cinder Reach Commander',fortress:'Ember Stronghold'},
   campaign9:{name:'Siege-Master Torv',title:'Frostmarch Besieger',fortress:'Northern Siege Camp'},
-  campaign10:{name:'Valkor the Usurper',title:'Claimant to the Shattered Crown',fortress:'Summit Imperial Keep'},
+  campaign10:{name:'Valkor the Usurper',title:'Claimant to the Shattered Crown',fortress:'Summit Citadel'},
   campaign11:{name:'Lord Korr & General Syra',title:'Encircling Warlord Coalition',fortress:'Northern Siege Camp & Eastern Hold'},
   campaign12:{name:'Iron-Marshal Garen',title:'Warden of the Sundered Pass',fortress:'Central Mountain Fortress'},
-  campaign13:{name:'High Warlord Malrik',title:'Scourge of the Deepwood',fortress:'Northwood Timber Citadel'},
-  campaign14:{name:'The Usurper Coalition',title:'Sunward & Raven High Lords',fortress:'Twin Imperial Citadels'},
-  campaign15:{name:'Overlord Draven & the Four Warlords',title:'Coalition of Ironfall Pass',fortress:'Four Outer War-Camps'},
+  campaign13:{name:'High Warlord Malrik',title:'Scourge of the Deepwood',fortress:'Northern Blackwood Citadel'},
+  campaign14:{name:'The Usurper Coalition',title:'Sunward & Raven High Lords',fortress:'Twin River Citadels'},
+  campaign15:{name:'Overlord Draven & the Four Warlords',title:'Coalition of Ironfall Pass',fortress:'Four Outer Strongholds'},
   campaign16:{name:'Lord Korr & General Syra',title:'Commanders of the Gorge Crossings',fortress:'Twin River Strongholds'},
   campaign17:{name:'Jarl Skald',title:'Warlord of the Glacial Siege',fortress:'Frostfall Cliff Citadel'},
   campaign18:{name:'Temple Warden Arak & Warlord Kael',title:'Lords of the Coral Lagoon',fortress:'Stepped Jungle Temples'},
-  campaign20:{name:'Warden Corvin',title:'Keeper of the Ford',fortress:'Eastern hilltop stronghold'},
+  campaign20:{name:'Warden Corvin',title:'Keeper of the Ford',fortress:'Eastern Hilltop Stronghold'},
   campaign19:{name:'Overlord Malrik, Khan Varek & Sultan Zafar',title:'The Three Imperial Warlords',fortress:'Deepwood Ravine Imperial Citadels'},
 });
 
@@ -185,21 +185,21 @@ export const CAMPAIGN_BOSSES=Object.freeze({
 export const CAMPAIGN_SIDE_QUESTS=Object.freeze({
   campaign1:{
     id:'sq-c1-timber',title:'Frontier Lumber Depot',
-    text:'Complete a Lumber Camp to establish steady timber supply.',
+    text:'Complete a Lumber camp to establish a steady wood supply.',
     rewardText:'+150 Wood · +100 Food',
     done:s=>completed(s,'camp').length>0,
     reward(s){s.players[0].resources.wood+=150;s.players[0].resources.food+=100;},
   },
   campaign2:{
     id:'sq-c2-watch',title:'River Watchpost',
-    text:'Raise a new Watchtower to overlook the crossing.',
+    text:'Raise a new Watchtower to reinforce your defenses.',
     rewardText:'+2 Archers reinforce',
     done:s=>completed(s,'tower').length>baseline(s,'tower'),
     reward(s,spawn){spawn(s,{owner:0,type:'archer',count:2});},
   },
   campaign3:{
     id:'sq-c3-forge',title:'Iron Ridge Forge',
-    text:'Research any weapon or armor upgrade at your Blacksmith to strengthen castle defenders.',
+    text:'Research Forged weapons, Tempered armor, or Bodkin arrows to strengthen defenders.',
     rewardText:'+200 Stone · +120 Gold',
     done:s=>(s.players[0].tech?.attack||0)+(s.players[0].tech?.armor||0)+(s.players[0].tech?.ranged||0)>0,
     reward(s){s.players[0].resources.stone+=200;s.players[0].resources.gold+=120;},
@@ -214,7 +214,7 @@ export const CAMPAIGN_SIDE_QUESTS=Object.freeze({
   campaign5:{
     id:'sq-c5-healer',title:'Field Apothecary',
     text:'Train a Healer to keep your siege escort fighting.',
-    rewardText:'+2 Swordsmen reinforce',
+    rewardText:'+2 Men-at-arms reinforce',
     done:s=>s.owned(0,'unit','monk').length>0,
     reward(s,spawn){spawn(s,{owner:0,type:'swordsman',count:2});},
   },
@@ -227,42 +227,42 @@ export const CAMPAIGN_SIDE_QUESTS=Object.freeze({
   },
   campaign7:{
     id:'sq-c7-forge',title:'Tempered in Ash',
-    text:'Research any weapon or armor upgrade at a Blacksmith.',
+    text:'Research Forged weapons, Tempered armor, or Bodkin arrows.',
     rewardText:'+2 Knights reinforce',
     done:s=>(s.players[0].tech?.attack||0)+(s.players[0].tech?.armor||0)+(s.players[0].tech?.ranged||0)>0,
     reward(s,spawn){spawn(s,{owner:0,type:'knight',count:2});},
   },
   campaign8:{
     id:'sq-c8-rangers',title:'Canopy Archers',
-    text:'Raise a second Archery Range or muster six Archers to match the forest ambushers.',
+    text:'Raise a second Archery range or muster six Archers to match the forest garrison.',
     rewardText:'+3 Archers reinforce',
     done:s=>completed(s,'range').length>baseline(s,'range')||s.owned(0,'unit','archer').length>=6,
     reward(s,spawn){spawn(s,{owner:0,type:'archer',count:3});},
   },
   campaign9:{
     id:'sq-c9-walls',title:'Reinforced Frost Watch',
-    text:'Complete a third Watchtower along the frozen perimeter.',
+    text:'Complete a third Watchtower to bolster your winter defense.',
     rewardText:'+250 Food · +200 Stone',
     done:s=>completed(s,'tower').length>=3,
     reward(s){s.players[0].resources.food+=250;s.players[0].resources.stone+=200;},
   },
   campaign10:{
     id:'sq-c10-siege',title:'Royal Siege Arsenal',
-    text:'Complete a Siege Workshop to shatter the Usurper’s keep.',
+    text:'Complete a Siege workshop to bring down the Usurper’s castle.',
     rewardText:'+1 Trebuchet arrives',
     done:s=>completed(s,'workshop').length>0,
     reward(s,spawn){spawn(s,{owner:0,type:'trebuchet',count:1});},
   },
   campaign11:{
     id:'sq-c11-bastion',title:'Citadel Siegeworks',
-    text:'Construct a Siege Workshop inside the Iron Ring to break out.',
+    text:'Construct a Siege workshop to support your breakout.',
     rewardText:'+2 Battering Rams · +200 Gold',
     done:s=>completed(s,'workshop').length>0,
     reward(s,spawn){s.players[0].resources.gold+=200;spawn(s,{owner:0,type:'ram',count:2});},
   },
   campaign12:{
     id:'sq-c12-castle',title:'Bastion of the Pass',
-    text:'Raise a Castle Keep guarding one of the narrow mountain passes.',
+    text:'Raise a Castle to anchor your defenses.',
     rewardText:'+300 Gold · +3 Knights reinforce',
     done:s=>completed(s,'keep').length>0,
     reward(s,spawn){s.players[0].resources.gold+=300;spawn(s,{owner:0,type:'knight',count:3});},
@@ -276,49 +276,49 @@ export const CAMPAIGN_SIDE_QUESTS=Object.freeze({
   },
   campaign14:{
     id:'sq-c14-trebuchet',title:'Coalition Artillery',
-    text:'Field two Trebuchets to shatter the rival Imperial citadels.',
+    text:'Field two Mangonels or Trebuchets to breach the rival citadels.',
     rewardText:'+400 Gold · +300 Stone',
     done:s=>s.owned(0,'unit').filter(e=>e.type==='trebuchet'||e.type==='catapult').length>=2,
     reward(s){s.players[0].resources.gold+=400;s.players[0].resources.stone+=300;},
   },
   campaign15:{
     id:'sq-c15-citadel',title:'Ironfall Artillery',
-    text:'Build an additional Siege Workshop or field two more siege engines to crack the four war-camps.',
+    text:'Build an additional Siege workshop or field two more siege engines.',
     rewardText:'+350 Gold · +250 Stone',
     done:s=>completed(s,'workshop').length>baseline(s,'workshop')||s.owned(0,'unit').filter(siegeUnit).length>=baseline(s,'siege')+2,
     reward(s){s.players[0].resources.gold+=350;s.players[0].resources.stone+=250;},
   },
   campaign16:{
     id:'sq-c16-ford',title:'Gorge Watchpost',
-    text:'Raise an additional Watchtower to reinforce the contested waterfall crossings.',
+    text:'Raise an additional Watchtower to reinforce your river crossings.',
     rewardText:'+2 Knights reinforce',
     done:s=>completed(s,'tower').length>baseline(s,'tower'),
     reward(s,spawn){spawn(s,{owner:0,type:'knight',count:2});},
   },
   campaign17:{
     id:'sq-c17-forge',title:'Glacial Armories',
-    text:'Research any weapon, armor, or fortification upgrade to endure the winter siege.',
+    text:'Research Forged weapons, Tempered armor, Bodkin arrows, or Masonry.',
     rewardText:'+300 Wood · +250 Stone',
     done:s=>(s.players[0].tech?.attack||0)+(s.players[0].tech?.armor||0)+(s.players[0].tech?.ranged||0)+(s.players[0].tech?.fortification||0)>0,
     reward(s){s.players[0].resources.wood+=300;s.players[0].resources.stone+=250;},
   },
   campaign18:{
     id:'sq-c18-lagoon',title:'Lagoon Stronghold',
-    text:'Raise a forward Castle Keep or Bombard Tower overlooking the coral delta.',
+    text:'Raise a new Castle or Bombard tower to secure the delta.',
     rewardText:'+350 Gold · +3 Archers reinforce',
     done:s=>completed(s,'keep').length>baseline(s,'keep')||completed(s,'bombard').length>baseline(s,'bombard'),
     reward(s,spawn){s.players[0].resources.gold+=350;spawn(s,{owner:0,type:'archer',count:3});},
   },
   campaign20:{
-    id:'sq-c20-workshop',title:'Build a Siege Workshop',
-    text:'Complete a Siege Workshop to prepare for the assault.',
+    id:'sq-c20-workshop',title:'Valley Siegeworks',
+    text:'Complete a Siege workshop to prepare for the ridge assault.',
     rewardText:'+220 Wood · +160 Gold',
     done:s=>completed(s,'workshop').length>baseline(s,'workshop'),
     reward(s){s.players[0].resources.wood+=220;s.players[0].resources.gold+=160;},
   },
   campaign19:{
     id:'sq-c19-imperial',title:'Grand Siege Train',
-    text:'Field two Trebuchets (or two additional siege engines) to shatter the rival Imperial coalition.',
+    text:'Field two Trebuchets (or two additional siege engines) against the rival Imperial coalition.',
     rewardText:'+500 Gold · +400 Stone',
     done:s=>s.owned(0,'unit','trebuchet').length>=2||s.owned(0,'unit').filter(siegeUnit).length>=baseline(s,'siege')+2,
     reward(s){s.players[0].resources.gold+=500;s.players[0].resources.stone+=400;},

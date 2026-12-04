@@ -25,11 +25,11 @@ export class LanClient {
     const delay=Math.min(remaining,RECONNECT_DELAYS[Math.min(this.retry++,RECONNECT_DELAYS.length-1)]);
     this.reconnectTimer=setTimeout(()=>{if(this.leaving||!this.session)return;if(Date.now()>=this.reconnectUntil){this.reconnectStopped();return;}this.connect({type:'resume',...this.session},{automatic:true});},delay);
   }
-  reconnectStopped(){this.callbacks.notice(this.active?'Automatic reconnection stopped. Open the pause menu to try reconnecting again.':'Automatic reconnection stopped. Open Play with friends to try reconnecting again.');}
+  reconnectStopped(){this.callbacks.notice(this.active?'Automatic reconnection stopped. Open the menu to try reconnecting again.':'Automatic reconnection stopped. Open Multiplayer to try reconnecting again.');}
   recovered(){clearTimeout(this.handshakeTimer);this.reconnectUntil=0;this.retry=0;}
-  connect(message,{automatic=false}={}){clearTimeout(this.reconnectTimer);clearTimeout(this.handshakeTimer);clearInterval(this.pinger);this.commandReady=false;this.pendingMatch=null;if(!automatic){this.reconnectUntil=0;this.retry=0;}this.intent=message;this.leaving=false;try{
+  connect(message,{automatic=false}={}){clearTimeout(this.reconnectTimer);clearTimeout(this.handshakeTimer);clearInterval(this.pinger);this.commandReady=false;this.pendingMatch=null;this.errorNotified=false;if(!automatic){this.reconnectUntil=0;this.retry=0;}this.intent=message;this.leaving=false;try{
       if(this.transport){this.socket?.close();this.socket=this.transport.open();}
-      else{const endpoint=multiplayerEndpoint(location,import.meta.env?.VITE_MULTIPLAYER_URL||'',import.meta.env?.VITE_STATIC_HOST==='true');if(!endpoint){this.callbacks.notice('Online multiplayer has not been enabled on this hosted game yet. Choose Nearby to play on the same Wi-Fi or hotspot.');return;}this.socket?.close();this.socket=new WebSocket(endpoint);}
+      else{const endpoint=multiplayerEndpoint(location,import.meta.env?.VITE_MULTIPLAYER_URL||'',import.meta.env?.VITE_STATIC_HOST==='true');if(!endpoint){this.callbacks.notice('Online multiplayer is not configured here. Choose Nearby to play over the same Wi-Fi or hotspot.');return;}this.socket?.close();this.socket=new WebSocket(endpoint);}
     }catch(error){if(this.transport&&!this.transport.reconnectable){this.callbacks.notice(error.message);return;}if(this.session&&message.type==='resume'){if(!automatic)this.callbacks.notice('Connection interrupted. Trying to reconnect.');this.scheduleReconnect();}else this.callbacks.notice(error.message);return;}const socket=this.socket;
     this.visibility=new VisibilityReceiver();this.visibilityResync=false;
     if(message.type==='resume')this.handshakeTimer=setTimeout(()=>{if(this.socket===socket)socket.close();},RESUME_TIMEOUT);
@@ -56,8 +56,8 @@ export class LanClient {
       // A data channel cannot be redialled without a fresh QR handshake; keep
       // the session so scanning a new invite resumes the same commander.
       if(this.transport&&!this.transport.reconnectable){this.callbacks.notice(this.transport.lostMessage);this.callbacks.lost?.();return;}
-      if(!this.reconnectUntil)this.callbacks.notice(this.transport?(this.active?'The nearby room is reconnecting.':'Could not open the nearby room. Try again.'):this.active?'Connection interrupted. The match waits while you reconnect.':'Could not connect to multiplayer. The server may be waking up; try again shortly.');this.scheduleReconnect();});
-    socket.addEventListener('error',()=>{if(this.socket===socket&&!this.reconnectUntil&&!this.transport)this.callbacks.notice('Could not reach the multiplayer server. Please try again shortly.');});
+      if(!this.reconnectUntil&&!this.errorNotified)this.callbacks.notice(this.transport?(this.active?'The nearby room is reconnecting.':'Could not open the nearby room. Try again.'):this.active?'Connection interrupted. The match waits while you reconnect.':'Could not connect to the multiplayer server. Please try again shortly.');this.scheduleReconnect();});
+    socket.addEventListener('error',()=>{if(this.socket===socket&&!this.reconnectUntil&&!this.transport){this.errorNotified=true;this.callbacks.notice(this.active?'Connection interrupted. Trying to reconnect.':'Could not reach the multiplayer server. Please try again shortly.');}});
   }
   beginMatch(socket,data,state){
     this.recovered();this.visibilityResync=false;this.active=true;this.commandReady=false;

@@ -201,7 +201,7 @@ export function spawnEndlessWave(sim){
     sim.players[0].resources.wood+=supplyBounty;
     sim.players[0].resources.gold+=goldBounty;
     sim.players[0].resources.stone+=stoneBounty;
-    sim.emit('endless-bounty',{owner:0,wave,gold:goldBounty,stone:stoneBounty,boss:isBossWave});
+    sim.emit('endless-bounty',{owner:0,wave,food:supplyBounty,wood:supplyBounty,gold:goldBounty,stone:stoneBounty,boss:isBossWave});
   }
 
   sim.emit('wave',{wave,count,boss:isBossWave,bossName});

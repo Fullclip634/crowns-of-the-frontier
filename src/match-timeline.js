@@ -32,10 +32,11 @@ export class MatchTimeline {
     for(const u of units){
       if(u.hp>0&&u.owner>=0&&u.owner<armyByOwner.length&&!u.embarked&&u.type!=='villager'&&u.type!=='fishingboat'&&u.type!=='cart')armyByOwner[u.owner]++;
     }
+    const allHaveBattleStats=sim.players.every(p=>p?.battleStats&&typeof p.battleStats.gathered==='number');
     for(let i=0;i<sim.players.length;i++){
       const p=sim.players[i],res=p?.resources||{};
       scores.push(p?.defeated?0:kingdomScore(sim,i));
-      const gathered=p?.battleStats?.gathered??(i===0?(sim.stats?.gathered||0):0);
+      const gathered=allHaveBattleStats?(p.battleStats.gathered||0):0;
       econ.push(Math.round((res.food||0)+(res.wood||0)+(res.gold||0)+(res.stone||0)+gathered));
       army.push(armyByOwner[i]||0);
     }

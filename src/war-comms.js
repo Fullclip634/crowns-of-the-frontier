@@ -44,120 +44,120 @@ export function selectCommsCue(item={}){
 
 const ENEMY_LINES={
   opening:[
-    'Your banners dare cross into our territory? We will tear down every tower you raise!',
-    'Hide behind your stone while you can—my warbands are already sharpening their blades!',
-    'Another rival claiming the frontier? Your fortress will be embers before sundown!',
+    'Your banners have crossed into our territory. Expect no mercy on this frontier.',
+    'Fortify while you can. My troops are already mustering.',
+    'Another rival claiming this valley. We will see whose walls still stand by dusk.',
   ],
   attackingPlayer:[
-    'Press the breach! Their walls are cracking—push straight through the gate!',
-    'Look at your towers burning! Send more troops, or watch your citadel fall!',
-    'Bring forward the siege engines! Let none of their defenders catch their breath!',
+    'Press the attack. Push straight through their defenses.',
+    'Their line is bending. Send forward the reserves.',
+    'Keep up the pressure. Give their defenders no time to regroup.',
   ],
   losingStructure:[
-    'You dare torch my outpost?! Every stone you break will cost you ten soldiers!',
-    'Curse your siege train! Reinforce the line—push those invaders back!',
-    'A minor setback! My main fortress still stands, and vengeance is marching!',
+    'You will pay dearly for every building you burn.',
+    'Reinforce the line and drive those raiders back.',
+    'A minor setback. My stronghold still stands.',
   ],
   defeated:[
-    'No... my banners are falling! Remember this day—the frontier will never bow easily!',
-    'My citadel lies in ruins... you fought like a true conqueror!',
+    'My banners are falling. You have won the field today.',
+    'My stronghold lies in ruins. Well fought, Commander.',
   ],
   tauntBringIt:[
-    'Arrogant fool! You asked for war—I am sending my entire warband straight at your gates!',
-    'Bold words from a boxed-in commander! Sound the horns—crush them now!',
-    'You want my worst? Brace your walls—my siege engines are rolling!',
+    'You asked for a fight. My army is marching straight for your town.',
+    'Bold words. Sound the horns and move out.',
+    'Very well. Let us test your defenses.',
   ],
   tauntBurn:[
-    'Empty boasts! Our stone will outlast your whole kingdom!',
-    'Try crossing this battlefield first—my archers are waiting for your charge!',
-    'The only flames rising today will come from your own town center!',
+    'Empty boasts. Our stonework will outlast your campaign.',
+    'Cross the field first. My archers are waiting.',
+    'You will see your own roofs burn before ours.',
   ],
   tauntSurrenderStrong:[
-    'Ha! Surrender to you? Look at our armies—we outnumber you and we are just getting started!',
-    'Kneel? Never! It is your crown that will roll in the dirt!',
+    'Surrender? Look at the field. We outnumber you.',
+    'Never. It is your crown that will fall today.',
   ],
   tauntSurrenderWeak:[
-    'Never! Even if my last wall falls, we will fight you over every burning brick!',
-    'You think this war is over? I will drag your vanguard down with me!',
+    'Never. We will hold until the last wall falls.',
+    'This battle is not finished while a single soldier still stands.',
   ],
 };
 
 const ALLY_LINES={
   opening:[
-    'Our banners stand united, Commander! Use War-Comms anytime you need an assault, pass defense, or supplies.',
-    'Side by side we cannot be broken! Fortify your line and tell me when to strike!',
+    'Our banners stand together, Commander. Use War Comms whenever you need an attack, defensive hold, or supplies.',
+    'Side by side we hold the advantage. Build up your line and signal when to strike.',
   ],
   attack:[
-    'Understood, Commander! Sound the charge—my army marches straight for the target!',
-    'For the alliance! Rally every soldier—we strike together now!',
-    'Moving out in force! Meet me at the enemy walls!',
+    'Understood, Commander. My army is marching on the enemy.',
+    'For the alliance. Moving out in force to strike together.',
+    'Advancing now. Meet my regiments at their front line.',
   ],
   defend:[
-    'Shields to the chokepoint! My regiments are moving to lock down the narrow pass!',
-    'Holding the pass beside you, Commander! Nothing breaks through our line!',
+    'Moving to hold the position, Commander. My regiments are on the way.',
+    'Forming a defensive line beside you. Nothing breaks through.',
   ],
   help:[
-    'Hold fast! I am pulling every spare blade straight to your gates right now!',
-    'Hang on, Commander! My relief column is racing to your fortress!',
+    'Hold on, Commander. I am sending relief troops straight to your base.',
+    'Understood. Pulling spare forces to defend your settlement now.',
   ],
   suppliesSent:[
-    'Supply wagons dispatched! Put that gold, stone, and timber straight into the war effort!',
-    'Shared strength wins wars! Fresh supplies have arrived in your treasury!',
+    'Fresh supplies have been transferred to your storehouse. Put them to good use.',
+    'Sending what surplus I can spare. Keep your economy moving.',
   ],
   suppliesLow:[
-    'My storehouses are stretched thin right now, Commander—give me a moment to gather more!',
+    'My storehouses are stretched thin right now, Commander. Give me a moment to gather more.',
   ],
   allyUnderFire:[
-    'Commander! Enemy warbands are hammering my gates—can you spare troops on my flank?',
+    'Commander, enemy forces are attacking my base. Can you spare troops on my flank?',
   ],
   reinforcing:[
-    'Reinforcements on the march! My soldiers are moving up to back your front line!',
+    'Reinforcements are on the march to back up your front line.',
   ],
 };
 
 const FACTION_ENEMY_FLAVOR={
   alder:{
-    opening:'By royal decree, this border belongs to the Crown—yield your keep before our knights ride!',
-    tauntBringIt:'Sound the vanguard trumpets! Our royal lancers will shatter your gates!',
+    opening:'By royal decree, this border belongs to the Crown. Yield before our knights ride.',
+    tauntBringIt:'Sound the trumpets. Royal knights are riding straight for your camp.',
   },
   sun:{
-    opening:'Beneath the Golden Dawn, our marksmen already hold the ridge. Turn back while you still breathe!',
-    tauntBringIt:'You summon the desert storm! Let our golden volleys blot out your sky!',
+    opening:'Under the Golden Dawn, this frontier is ours. Turn back while you still can.',
+    tauntBringIt:'You asked for a battle. Our archers will test every step you take.',
   },
   raven:{
-    opening:'Fresh prey on the frontier! Our outriders will strip your storehouses before nightfall!',
-    tauntBringIt:'Blood and plunder! Unleash every warband straight through their palisades!',
+    opening:'Fresh ground on the frontier. Our riders will raid your storehouses before nightfall.',
+    tauntBringIt:'Mount up. Every warband rides straight for their camp.',
   },
   iron:{
-    opening:'Rune-forged iron breaks every wall in time. Bring your finest stone—our rams are hungry!',
-    tauntBringIt:'Roll forward the Ironbreakers and battering rams! Hammer their citadel to gravel!',
+    opening:'Ironhold engineering breaks every wall in time. Build all the stone you like.',
+    tauntBringIt:'Forward the vanguard. Bring down their fortifications.',
   },
   jade:{
-    opening:'The Dragon Banner rises over these lands. Defy the Jade Empire and face imperial gunpowder!',
-    tauntBringIt:'Light the fire-lances and repeating crossbows! Sweep the insolent rebel from the field!',
+    opening:'The Dragon Banner rises over these valleys. Defy the Jade Empire at your peril.',
+    tauntBringIt:'Advance in formation. Sweep the rival army from the field.',
   },
 };
 
 const FACTION_ALLY_FLAVOR={
   alder:{
-    attack:'For the Crown and our alliance! Royal shields and lancers are advancing on your mark!',
-    defend:'Shield wall locked across the pass, Commander—Alder steel will not yield!',
+    attack:'For the Crown and our alliance. Royal infantry and knights are advancing on your mark.',
+    defend:'Shield wall forming on your mark, Commander. Alder steel will hold.',
   },
   sun:{
-    attack:'Our Sunward marksmen march beside you! We will rain golden fire on their stronghold!',
-    defend:'Sunward archers hold the high ground and crossing—none shall pass!',
+    attack:'Sunward troops march beside you. Moving in to strike their stronghold.',
+    defend:'Sunward archers are taking position to hold the ground.',
   },
   raven:{
-    attack:'Saddles ready! My Raven riders are tearing straight into their flank!',
-    defend:'Our warband guards the narrow trail—let them bleed on our axes!',
+    attack:'Saddles ready. My Raven riders are sweeping straight for their flank.',
+    defend:'Our riders are moving to guard the approach.',
   },
   iron:{
-    attack:'Hammers high! Ironhold siege engines and Ironbreakers roll straight for their gates!',
-    defend:'Anchored like bedrock! Ironhold stone and steel seal this pass!',
+    attack:'Hammers high. Ironhold troops are marching straight for their gates.',
+    defend:'Anchored like bedrock. Ironhold troops will hold this line.',
   },
   jade:{
-    attack:'Under the Dragon Standard! Imperial crossbows and fire-lancers strike on your signal!',
-    defend:'Jade banners hold the chokepoint—our volleys will break every charge!',
+    attack:'Under the Dragon Standard. Jade regiments advance on your signal.',
+    defend:'Jade banners are moving to hold the line. Our volleys will break their charge.',
   },
 };
 
@@ -192,10 +192,10 @@ export function warCommsMarkup(){
     <div id="war-comms-ally-section" class="war-comms-section">
       <span class="war-comms-label">ALLY ORDERS</span>
       <div class="war-comms-grid">
-        <button type="button" data-comms-ally="attack" title="Order allied armies to march and attack the enemy (Alt+1)">${uiVectorIcon('swords')}<span>Attack!</span></button>
-        <button type="button" data-comms-ally="defend" title="Order allies to hold the narrow pass or bridgehead (Alt+2)">${uiVectorIcon('shield')}<span>Hold Pass</span></button>
-        <button type="button" data-comms-ally="help" title="Call emergency allied relief to your base (Alt+3)">${uiVectorIcon('flag-triangle-right')}<span>Help Me!</span></button>
-        <button type="button" data-comms-ally="supplies" title="Request war supplies from your ally (Alt+4)">${uiVectorIcon('gift')}<span>Supplies</span></button>
+        <button type="button" data-comms-ally="attack" title="Order allied armies to march and attack the enemy (Alt+1)">${uiVectorIcon('swords')}<span>Attack</span></button>
+        <button type="button" data-comms-ally="defend" title="Order allies to hold the crossing or your current camera area (Alt+2)">${uiVectorIcon('shield')}<span>Hold Line</span></button>
+        <button type="button" data-comms-ally="help" title="Call emergency allied relief to your base (Alt+3)">${uiVectorIcon('flag-triangle-right')}<span>Defend Me</span></button>
+        <button type="button" data-comms-ally="supplies" title="Request spare resources from your ally (Alt+4)">${uiVectorIcon('gift')}<span>Supplies</span></button>
       </div>
     </div>
     <div class="war-comms-section">
@@ -587,43 +587,44 @@ export class WarCommsController{
     const t=sim.time||0;
     if(event.type==='hero-skill'&&event.owner===0&&this._ready('hero-skill-voice',t,18)){
       const cries={
-        rally:'Sound the royal horn! Hold the line and strike as one!',
-        shieldwall:'Raise your shields! Nothing breaks the Aegis Bastion!',
-        solarblessing:'May the golden dawn mend our wounds and speed our blades!',
-        arrowstorm:'Sunfire volley! Darken the sky above them!',
-        bloodlust:'Blood and thunder! Ride them down, warband!',
-        whirlwind:'Clear the path—feel the storm of axes!',
-        earthshaker:'By hammer and rune—shatter their stones to dust!',
-        anvilfortify:'Stand like iron! Repair the engines and hold fast!',
-        dragonbanner:'Raise the Dragon Banner! Unleash imperial thunder!',
-        fireworkbarrage:'Light the black powder! Rain imperial fire upon them!',
+        rally:'Sound the royal horn. Hold the line and strike as one.',
+        shieldwall:'Raise your shields. Hold the Aegis Bastion.',
+        solarblessing:'May the golden dawn mend our wounds and speed our blades.',
+        arrowstorm:'Sunfire volley. Loose arrows on the enemy.',
+        bloodlust:'Ride them down, warband. Break their line.',
+        whirlwind:'Clear the ground. Swing wide with the axes.',
+        earthshaker:'By hammer and anvil. Bring down their front line.',
+        anvilfortify:'Stand like iron. Hold the line and repair the defenses.',
+        dragonbanner:'Raise the Dragon Banner. Strike faster and hold formation.',
+        fireworkbarrage:'Light the gunpowder rockets. Fire on their line.',
       };
-      const line=cries[event.skillId]||`${event.skillName}! Forward!`;
+      const line=cries[event.skillId]||`${event.skillName}. Forward.`;
       this.speak({speaker:event.heroTitle||'Hero General',role:'player',faction:sim.players?.[0]?.faction||'alder',color:sim.players?.[0]?.color,text:line,priority:2,horn:'royal'});
       return;
     }
     if(event.type==='wonder-started'){
       const pl=sim.players?.[event.owner];
       if(event.owner===0){
-        this.speak({speaker:pl?.name||'Royal Architect',role:'player',faction:pl?.faction||'alder',color:pl?.color,text:`Our builders have laid the foundations of the ${event.wonderName}! Defend it until completion!`,priority:1,urgent:true,horn:'ally'});
+        this.speak({speaker:pl?.name||'Royal Architect',role:'player',faction:pl?.faction||'alder',color:pl?.color,text:`Our builders have laid the foundations of the ${event.wonderName}. Defend it until completion.`,priority:1,urgent:true,horn:'ally'});
       }else if(sim.hostile(0,event.owner)){
-        this.speak({speaker:pl?.name||'Rival Warlord',role:'enemy',faction:pl?.faction||'raven',color:pl?.color,text:`Behold! We are raising the ${event.wonderName}! Try to stop us before its power awakens!`,priority:1,urgent:true,horn:'enemy'});
+        this.speak({speaker:pl?.name||'Rival Commander',role:'enemy',faction:pl?.faction||'raven',color:pl?.color,text:`We are raising the ${event.wonderName}. Stop us before it stands complete.`,priority:1,urgent:true,horn:'enemy'});
       }
       return;
     }
     if(event.type==='wonder-completed'){
       const pl=sim.players?.[event.owner];
       if(event.owner===0){
-        this.speak({speaker:pl?.name||'Royal Herald',role:'herald',faction:pl?.faction||'alder',color:pl?.color,text:`The ${event.wonderName} stands complete! Its eternal blessing now empowers our entire kingdom!`,cue:'comms-objective',priority:0,urgent:true,horn:false});
+        this.speak({speaker:pl?.name||'Royal Herald',role:'herald',faction:pl?.faction||'alder',color:pl?.color,text:`The ${event.wonderName} stands complete. Its bonus now strengthens our kingdom.`,cue:'comms-objective',priority:0,urgent:true,horn:false});
       }else if(sim.hostile(0,event.owner)){
-        this.speak({speaker:pl?.name||'Rival Warlord',role:'enemy',faction:pl?.faction||'raven',color:pl?.color,text:`The ${event.wonderName} is complete! Feel the wrath of our golden age!`,cue:'comms-enemy',priority:0,urgent:true,horn:'enemy'});
+        this.speak({speaker:pl?.name||'Rival Commander',role:'enemy',faction:pl?.faction||'raven',color:pl?.color,text:`The ${event.wonderName} stands complete. Our golden age has begun.`,cue:'comms-enemy',priority:0,urgent:true,horn:'enemy'});
       }
       return;
     }
     if(event.type==='campaign-event'&&event.text){
       const speaker=event.speaker||'Frontier Command';
       const role=event.role||(event.enemy?'enemy':'ally');
-      const matched=sim.players?.find(p=>p.name&&speaker.toLowerCase().includes(p.name.split(' ')[0].toLowerCase()));
+      const spLow=speaker.toLowerCase();
+      const matched=sim.players?.find(p=>{const cleaned=(p.name||'').replace(/\s*\([^)]*\)\s*/g,'').trim().toLowerCase();return cleaned&&(spLow===cleaned||spLow.includes(cleaned)||cleaned.includes(spLow));});
       this.speak({speaker,role,faction:matched?.faction||'alder',color:matched?.color,text:event.text,priority:2,horn:role==='enemy'?'enemy':'ally',showBanner:false});
       return;
     }
@@ -741,7 +742,7 @@ export class WarCommsController{
         sim.command(slice.map(u=>u.id),{type:'attackmove',x:target.x,z:target.z});
       }
     }
-    this.onPing(target.x,target.z,kind==='attack'?'danger':'info',kind==='attack'?'Allied assault target':kind==='defend'?'Hold the pass':'Allied relief point');
+    this.onPing(target.x,target.z,kind==='attack'?'danger':'info',kind==='attack'?'Allied assault target':kind==='defend'?'Hold position':'Allied relief point');
     const lines=ALLY_LINES[kind]||ALLY_LINES.attack;
     const cue=kind==='attack'?'comms-ally-attack':kind==='defend'?'comms-ally-hold':kind==='help'?'comms-ally-help':'comms-ally';
     this.speak({speaker:lead.player.name||'Allied Commander',role:'ally',faction:lead.player.faction,color:lead.player.color,text:pickFactionLine(lines,FACTION_ALLY_FLAVOR,lead.player.faction,kind,sim.time||0),cue,priority:2,urgent:true,horn:'ally'});

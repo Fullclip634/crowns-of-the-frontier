@@ -16,8 +16,8 @@ export const DECAL_COLORS=Object.freeze({
 
 export const MINIMAP_FILTERS=Object.freeze([
   {id:'all',label:'All',title:'Standard minimap (terrain, resources, buildings, units)'},
-  {id:'combat',label:'War',title:'Combat view (emphasize armies, fortifications & alerts)'},
-  {id:'economy',label:'Eco',title:'Economy view (emphasize resources, villagers & trade)'},
+  {id:'combat',label:'War',title:'Combat view (highlights armies and fortifications; hides resources)'},
+  {id:'economy',label:'Eco',title:'Economy view (highlights resources, shrines, relics, villagers, and trade)'},
 ]);
 
 const RALLY_BUILDINGS=new Set(Object.values(UNITS).flatMap(u=>u.at||[]));

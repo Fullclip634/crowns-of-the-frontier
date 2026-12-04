@@ -40,7 +40,7 @@ export function createNearby({net,showModal,closeModal,toast,getModal,onRoomEnde
     host=room;
     net.useTransport(hostTransport(room));
     invite={status:'idle'};
-    showModal(`<div class="eyebrow">NEARBY · OFFLINE</div><h2>Starting nearby room…</h2><p class="modal-intro">This device is becoming the host. No internet connection is needed.</p><div class="nearby-wait">${spinner}<span>Preparing the battlefield</span></div><button class="secondary" data-action="lan-leave">Cancel</button>`,'lan');
+    showModal(`<div class="eyebrow">NEARBY · LOCAL WI-FI</div><h2>Starting nearby room…</h2><p class="modal-intro">This device is becoming the host. No internet connection is needed.</p><div class="nearby-wait">${spinner}<span>Preparing the battlefield</span></div><button class="secondary" data-action="lan-leave">Cancel</button>`,'lan');
     net.connect(createMessage);
     acquireWake();
   }
@@ -53,23 +53,23 @@ export function createNearby({net,showModal,closeModal,toast,getModal,onRoomEnde
   }
   function inviteMarkup(inMatch){
     const room=lastRoom,free=inMatch?1:openSlots(room);
-    const head=`<header class="nearby-head"><span class="nearby-badge">${NEARBY_ICONS.wifi} NEARBY · OFFLINE</span><h3>${inMatch?'Reconnect a nearby commander':'Invite nearby commanders'}</h3></header>`;
-    if(invite.status==='preparing')return `${head}<div class="nearby-wait">${spinner}<span>Creating a secure invite…</span></div>`;
+    const head=`<header class="nearby-head"><span class="nearby-badge">${NEARBY_ICONS.wifi} NEARBY · LOCAL WI-FI</span><h3>${inMatch?'Reconnect a nearby commander':'Invite nearby commanders'}</h3></header>`;
+    if(invite.status==='preparing')return `${head}<div class="nearby-wait">${spinner}<span>Creating room invite…</span></div>`;
     if(invite.status==='connecting')return `${head}<div class="nearby-wait">${spinner}<span>Linking with your friend's device…</span></div>`;
     if(invite.status==='ready'){
-      return `${head}<ol class="nearby-steps"><li><b>1</b><span>On your friend's device: <em>Play with friends → Nearby → Join a nearby room</em>, then scan this code.</span></li><li><b>2</b><span>Scan the reply code that appears on their screen.</span></li></ol>
+      return `${head}<ol class="nearby-steps"><li><b>1</b><span>On your friend's device: <em>Multiplayer → Nearby → Join a nearby room</em>, then scan this code.</span></li><li><b>2</b><span>Scan the reply code that appears on their screen.</span></li></ol>
 <div class="qr-frame" data-qr="invite">${invite.svg}</div>
 <div class="nearby-row"><button class="secondary" data-action="nearby-copy" data-copy="invite">${NEARBY_ICONS.copy} Copy code</button>${navigator.share?`<button class="secondary" data-action="nearby-share" data-copy="invite">${NEARBY_ICONS.share} Share</button>`:''}</div>
 ${invite.error?`<p class="nearby-error" role="alert">${esc(invite.error)}</p>`:''}
 <div class="nearby-camera" ${invite.scanning?'':'hidden'}><video class="nearby-video" autoplay playsinline muted></video><span class="scan-reticle" aria-hidden="true"></span><div class="camera-status" aria-live="polite">${spinner}<span>Starting camera…</span></div></div>
 ${invite.scanning?'<p class="camera-hint">Point the camera at your friend\'s reply code.</p>':''}
 ${cameraAvailable()?`<button class="primary full" data-action="nearby-scan-reply">${NEARBY_ICONS.camera} ${invite.scanning?'Stop camera':'Scan your friend\'s reply'}</button>`:''}
-<details class="nearby-paste" ${cameraAvailable()?'':'open'}><summary>${cameraAvailable()?'No camera? Paste the reply code':'Paste your friend\'s reply code'}</summary><textarea id="nearby-reply" rows="3" spellcheck="false" autocomplete="off" placeholder="CF1z.…" aria-label="Reply code"></textarea><button class="secondary full" data-action="nearby-accept-paste">Connect</button></details>
+<details class="nearby-paste" ${cameraAvailable()?'':'open'}><summary>${cameraAvailable()?'No camera? Paste the reply code':'Paste your friend\'s reply code'}</summary><textarea id="nearby-reply" rows="3" spellcheck="false" autocomplete="off" placeholder="Paste reply code…" aria-label="Reply code"></textarea><button class="secondary full" data-action="nearby-accept-paste">Connect</button></details>
 <button class="text-button" data-action="nearby-invite-cancel">Cancel this invite</button>`;
     }
     const error=invite.status==='error'?`<p class="nearby-error" role="alert">${esc(invite.error)}</p>`:'';
     if(!free)return `${head}${error}<p class="nearby-note">Every Human slot is filled. Start the battle when everyone is ready.</p>`;
-    return `${head}<p class="nearby-note">Friends join without internet. Everyone must be on the same Wi-Fi, or on this phone's hotspot. Keep this screen on while you host.</p>${error}<button class="primary full" data-action="nearby-invite">${NEARBY_ICONS.qr} ${invite.status==='error'?'Create a new invite':inMatch?'Show reconnect invite':'Show invite code'}</button>`;
+    return `${head}<p class="nearby-note">Friends join without internet. Everyone must be on the same Wi-Fi or a local hotspot. Keep this screen on while you host.</p>${error}<button class="primary full" data-action="nearby-invite">${NEARBY_ICONS.qr} ${invite.status==='error'?'Create a new invite':inMatch?'Show reconnect invite':'Show invite code'}</button>`;
   }
   function renderInvite(){
     const slot=root()?.querySelector('.nearby-invite');if(!slot)return;
@@ -140,11 +140,11 @@ ${cameraAvailable()?`<button class="primary full" data-action="nearby-scan-reply
 
   // --- Guest -------------------------------------------------------------
   function joinMarkup(){
-    const head=`<div class="eyebrow">NEARBY · OFFLINE</div><h2>${join.rejoin?'Rejoin the nearby battle':'Join a nearby battle'}</h2>`;
+    const head=`<div class="eyebrow">NEARBY · LOCAL WI-FI</div><h2>${join.rejoin?'Rejoin the nearby battle':'Join a nearby battle'}</h2>`;
     const error=join.error?`<p class="nearby-error" role="alert">${esc(join.error)}</p>`:'';
     if(join.status==='answering')return `${head}<div class="nearby-panel"><div class="nearby-wait">${spinner}<span>Preparing your reply…</span></div></div><button class="text-button" data-action="nearby-join-cancel">Cancel</button>`;
     if(join.status==='reply')return `${head}<p class="modal-intro">Show this reply to the host. They scan it to let you in.</p><div class="nearby-panel"><ol class="nearby-steps"><li class="done"><b>✓</b><span>Invite scanned</span></li><li><b>2</b><span>Host scans this reply code</span></li></ol><div class="qr-frame">${join.svg}</div><div class="nearby-row"><button class="secondary" data-action="nearby-copy" data-copy="reply">${NEARBY_ICONS.copy} Copy reply</button>${navigator.share?`<button class="secondary" data-action="nearby-share" data-copy="reply">${NEARBY_ICONS.share} Share</button>`:''}</div><div class="nearby-wait">${spinner}<span>Waiting for the host to scan…</span></div></div>${error}<button class="text-button" data-action="nearby-join-cancel">Cancel</button>`;
-    return `${head}<p class="modal-intro">Join the host's Wi-Fi or phone hotspot first. Then scan the invite on the host's screen. No internet is needed.</p><div class="nearby-panel">${cameraAvailable()?`<div class="nearby-camera" ${join.scanning?'':'hidden'}><video class="nearby-video" autoplay playsinline muted></video><span class="scan-reticle" aria-hidden="true"></span><div class="camera-status" aria-live="polite">${spinner}<span>Starting camera…</span></div></div>${join.scanning?'<p class="camera-hint">Point the camera at the host\'s invite code.</p>':''}<button class="primary full" data-action="nearby-join-scan">${NEARBY_ICONS.camera} ${join.scanning?'Stop camera':'Scan the host\'s invite'}</button>`:''}<details class="nearby-paste" ${cameraAvailable()?'':'open'}><summary>${cameraAvailable()?'No camera? Paste the invite code':'Paste the host\'s invite code'}</summary><textarea id="nearby-invite-text" rows="3" spellcheck="false" autocomplete="off" placeholder="CF1z.…" aria-label="Invite code"></textarea><button class="secondary full" data-action="nearby-join-paste">Continue</button></details></div>${error}<button class="text-button" data-action="nearby-join-cancel">Cancel</button>`;
+    return `${head}<p class="modal-intro">Join the host's Wi-Fi or hotspot first. Then scan the invite on the host's screen. No internet is needed.</p><div class="nearby-panel">${cameraAvailable()?`<div class="nearby-camera" ${join.scanning?'':'hidden'}><video class="nearby-video" autoplay playsinline muted></video><span class="scan-reticle" aria-hidden="true"></span><div class="camera-status" aria-live="polite">${spinner}<span>Starting camera…</span></div></div>${join.scanning?'<p class="camera-hint">Point the camera at the host\'s invite code.</p>':''}<button class="primary full" data-action="nearby-join-scan">${NEARBY_ICONS.camera} ${join.scanning?'Stop camera':'Scan the host\'s invite'}</button>`:''}<details class="nearby-paste" ${cameraAvailable()?'':'open'}><summary>${cameraAvailable()?'No camera? Paste the invite code':'Paste the host\'s invite code'}</summary><textarea id="nearby-invite-text" rows="3" spellcheck="false" autocomplete="off" placeholder="Paste invite code…" aria-label="Invite code"></textarea><button class="secondary full" data-action="nearby-join-paste">Continue</button></details></div>${error}<button class="text-button" data-action="nearby-join-cancel">Cancel</button>`;
   }
   function renderJoin(){if(getModal()!=='nearby-join'){showModal(joinMarkup(),'nearby-join');}else{const dialog=root()?.querySelector('.modal');if(!dialog)return;const close=dialog.querySelector('.modal-close');dialog.innerHTML='';if(close)dialog.append(close);dialog.insertAdjacentHTML('beforeend',joinMarkup());const heading=dialog.querySelector('h2');if(heading){heading.id='dialog-heading';dialog.setAttribute('aria-labelledby',heading.id);}}}
   function showJoin(profile,{rejoin=false}={}){
@@ -184,7 +184,7 @@ ${cameraAvailable()?`<button class="primary full" data-action="nearby-scan-reply
       join=null;
       net.useTransport(guestTransport(channel,pending.pc));
       const resume=net.session&&net.session.code===pending.room;
-      showModal(`<div class="eyebrow">NEARBY · OFFLINE</div><h2>${resume?'Rejoining the match…':'Joining nearby room…'}</h2><div class="nearby-wait">${spinner}<span>Connected. Syncing with the host…</span></div><button class="secondary" data-action="lan-leave">Cancel</button>`,'lan');
+      showModal(`<div class="eyebrow">NEARBY · LOCAL WI-FI</div><h2>${resume?'Rejoining the match…':'Joining nearby room…'}</h2><div class="nearby-wait">${spinner}<span>Connected. Syncing with the host…</span></div><button class="secondary" data-action="lan-leave">Cancel</button>`,'lan');
       const {name,faction,slot}=current.profile;
       net.connect(resume?{type:'resume',...net.session}:{type:'join',name,faction,code:pending.room,slot});
       acquireWake();

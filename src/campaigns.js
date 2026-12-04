@@ -64,13 +64,13 @@ export const CAMPAIGN_SCRIPTS={
   campaign1:{speaker:'Marshal Elian',intro:'Our people need a foothold before they need a war. Stock the settlement, raise another roof, and prepare a company to defend it.',
     stages:[
       {title:'A settlement supplied',text:'Gather 250 resources and complete a third house.',done:s=>s.stats.gathered>=250&&completed(s,'house').length>=3,dialogue:'The storehouses are filling. A settlement survives through many hands; keep your workers safe.'},
-      {title:'A company assembled',text:'Field six land military units. Scouts and caravans do not count.',done:s=>army(s).length>=6,dialogue:'Your company is ready. Spears stop riders; a mixed army will survive longer than a single line of troops.'},
+      {title:'A company assembled',text:'Field six land military units. Scouts do not count.',done:s=>army(s).length>=6,dialogue:'Your company is ready. Spears stop riders; a mixed army will survive longer than a single line of troops.'},
       {title:'Clear the raider settlement',text:'Destroy the rival town center while protecting your own.',marker:{x:106,z:-90},done:conquered,dialogue:'The first frontier settlement stands. This land now has a future.'},
     ],optional:{text:'Finish with at least eight villagers alive.',done:s=>s.count(0,'unit','villager')>=8},
     events:[
       {at:45,id:'c1-foragers',text:'Foragers from the eastern woods ask to join the settlement.',reinforce:{type:'villager',count:2}},
       {at:100,id:'c1-militia',text:'Farmhands arrive from the outlying steadings with spears and shields.',reinforce:{type:'spearman',count:3}},
-      {at:150,id:'c1-raid',minDifficulty:'hard',text:'Raiders are massing beyond the ridge. They have seen your walls go up.',reinforce:{owner:1,type:'spearman',count:2}},
+      {at:150,id:'c1-raid',minDifficulty:'hard',text:'Raiders are massing beyond the ridge. They have spotted your settlement.',reinforce:{owner:1,type:'spearman',count:2}},
     ]},
   campaign2:{speaker:'Quartermaster Sera',intro:'The eastern garrison has cut the supply road. Take the caravan across the central bridge and establish a safe bridgehead. Its loss ends the mission.',cart:{name:'Bridge caravan',x:-74,z:48},
     stages:[
@@ -105,212 +105,212 @@ export const CAMPAIGN_SCRIPTS={
     ]},
   campaign5:{speaker:'Marshal Elian',intro:'The enemy capital stands behind gates and stone. Bring siege engines, protect their crews, and open a route for the army.',
     stages:[
-      {title:'Assemble the siege train',text:'Field two siege engines. Rams, catapults, and trebuchets count.',done:s=>army(s).filter(e=>['ram','catapult','trebuchet'].includes(e.type)).length>=2,dialogue:'The siege train is ready. Keep infantry beside it, and use healers to preserve the escort.'},
+      {title:'Assemble the siege train',text:'Field two siege engines. Rams, mangonels, and trebuchets count.',done:s=>army(s).filter(e=>['ram','catapult','trebuchet'].includes(e.type)).length>=2,dialogue:'The siege train is ready. Keep infantry beside it, and use healers to preserve the escort.'},
       {title:'Breach the defenses',text:'Destroy the enemy gatehouse or a section of its starting wall.',marker:{x:102,z:-61},done:(s,q)=>q.defenses.some(id=>!s.get(id)),dialogue:'There is a breach in the line. Reinforce it before sending the siege engines toward the capital.'},
-      {title:'End the frontier war',text:'Destroy the rival town center and defend your own settlement.',marker:{x:106,z:-90},done:conquered,dialogue:'The capital has fallen. The frontier war is over, but the work of rebuilding begins.'},
+      {title:'End the northern campaign',text:'Destroy the rival town center and defend your own settlement.',marker:{x:106,z:-90},done:conquered,dialogue:'The capital has fallen. The northern war is won, though the work of rebuilding begins.'},
     ],optional:{text:'Finish with at least one siege engine surviving.',done:s=>army(s).some(e=>['ram','catapult','trebuchet'].includes(e.type))},
     events:[
-      {at:70,id:'c5-crews',text:'Siege crews and their escorts arrive from the capital workshops.',reinforce:{type:'spearman',count:3}},
-      {at:140,id:'c5-labour',text:'A labour company arrives to repair engines between assaults.',reinforce:{type:'villager',count:2}},
+      {at:70,id:'c5-crews',text:'Spearmen escorts arrive from the capital workshops.',reinforce:{type:'spearman',count:3}},
+      {at:140,id:'c5-labour',text:'A labor company arrives to repair engines between assaults.',reinforce:{type:'villager',count:2}},
       {at:120,id:'c5-sally',minDifficulty:'hard',text:'The garrison sallies out to break the siege train.',reinforce:{owner:1,type:'knight',count:2}},
       {at:160,id:'c5-engine-intact',when:s=>army(s).some(e=>['ram','catapult','trebuchet'].includes(e.type)),text:'Your surviving engine crew trains a second company of guards.',reinforce:{type:'spearman',count:2}},
       {at:160,id:'c5-engine-lost',when:s=>!army(s).some(e=>['ram','catapult','trebuchet'].includes(e.type)),minDifficulty:'hard',text:'With the siege train broken, the garrison counterattacks in force.',reinforce:{owner:1,type:'knight',count:2}},
     ]},
-  campaign6:{speaker:'Admiral Iven',intro:'The final frontier lies beyond the water. Secure a fishing economy, prepare the fleet, then choose a landing force or long-range naval siege.',
+  campaign6:{speaker:'Admiral Iven',intro:'The frontier war reaches the water. Secure a fishing economy, prepare the fleet, then choose a landing force or long-range naval siege.',
     stages:[
       {title:'Secure the fishing grounds',text:'Bring home 150 food with fishing boats.',done:(s,q)=>q.fish>=150,dialogue:'The fishing crews are supplying the fleet. Protect them; ships cannot replace a working economy.'},
       {title:'Choose the invasion',text:'Land four military units on the eastern coast, or field an Imperial siege galleon.',marker:{x:24,z:-56},done:s=>army(s).filter(e=>e.x>17).length>=4||s.count(0,'unit','warship')>0,dialogue:'The invasion is underway. Establish a harbor on the far shore or use the fleet to support your land troops.'},
       {title:'Beyond the horizon',text:'Destroy the rival coastal town center. Land troops and naval artillery can both achieve victory.',marker:{x:102,z:-84},done:conquered,dialogue:'The coast is secure. From a frontier village, your kingdom has reached the horizon.'},
     ],optional:{text:'Complete a harbor on the eastern shore.',done:s=>completed(s,'dock').some(e=>e.x>17)},
     events:[
-      {at:60,id:'c6-crews',text:'Fishing crews from the outer banks join the harbour.',reinforce:{type:'villager',count:2}},
-      {at:150,id:'c6-marines',text:'Marines disembark to reinforce the beachhead.',reinforce:{type:'spearman',count:3}},
+      {at:60,id:'c6-crews',text:'Coastal workers from the outer banks join your settlement.',reinforce:{type:'villager',count:2}},
+      {at:150,id:'c6-marines',text:'Spearmen muster at your town center to reinforce the crossing.',reinforce:{type:'spearman',count:3}},
     ]},
-  campaign7:{speaker:'Warden Ilya',intro:'The ember road is the only crossing through the cinder reach. Hold the ash pass, break the camp that feeds the raiders, and take the keep above the fields.',
+  campaign7:{speaker:'Warden Ilya',intro:'The ember road is the only crossing through the cinder reach. Hold the ash pass, break the camp that feeds the raiders, and raze their settlement above the fields.',
     stages:[
-      {title:'Hold the ash pass',text:'Complete a watchtower near the marked pass, or move five land military units onto it.',marker:{x:0,z:0},done:s=>completed(s,'tower').some(e=>Math.hypot(e.x,e.z)<24)||army(s).filter(e=>Math.hypot(e.x,e.z)<16).length>=5,dialogue:'The pass is held. The cinder camp can no longer supply the raiders by night.'},
-      {title:'Break the cinder camp',text:'Destroy the rival barracks in the ash fields.',marker:{x:94,z:-80},done:s=>!s.count(1,'building','barracks'),dialogue:'The camp is broken. The ember keep stands alone above the road.'},
-      {title:'Take the ember keep',text:'Destroy the rival town center and keep your own settlement.',marker:{x:106,z:-90},done:conquered,dialogue:'The ember road is open, and the mountain frontier is yours.'},
+      {title:'Hold the ash pass',text:'Complete a watchtower near the marked pass, or move five land military units onto it.',marker:{x:0,z:0},done:s=>completed(s,'tower').some(e=>Math.hypot(e.x,e.z)<24)||army(s).filter(e=>Math.hypot(e.x,e.z)<16).length>=5,dialogue:'The pass is held. The cinder camp can no longer supply raiders freely.'},
+      {title:'Break the cinder camp',text:'Destroy the rival barracks in the ash fields.',marker:{x:94,z:-80},done:s=>!s.count(1,'building','barracks'),dialogue:'The barracks is gone. The enemy capital stands exposed above the road.'},
+      {title:'Raze the ember settlement',text:'Destroy the rival town center and keep your own settlement standing.',marker:{x:106,z:-90},done:conquered,dialogue:'The ember road is open, and the mountain frontier is yours.'},
     ],optional:{text:'Finish with at least eight villagers alive.',done:s=>s.count(0,'unit','villager')>=8},
     events:[
       {at:50,id:'c7-guides',text:'Ash-field guides join you; they know which ground is safe.',reinforce:{type:'villager',count:2}},
       {at:120,id:'c7-wardens',text:'Pass wardens arrive with spears and shields.',reinforce:{type:'spearman',count:3}},
       {at:170,id:'c7-raid',minDifficulty:'hard',text:'Cinder raiders descend the pass to test your line.',reinforce:{owner:1,type:'swordsman',count:2}},
     ]},
-  campaign8:{speaker:'Forester Brann',intro:'The deepwood has swallowed the border road. Raise a timber camp, break the ambush waiting under the canopy, and swear the woodfort to your banner.',
+  campaign8:{speaker:'Forester Brann',intro:'The deepwood has swallowed the border road. Raise a lumber camp, break the rival barracks, and raze the woodfort.',
     stages:[
-      {title:'Raise a timber camp',text:'Complete a lumber camp and field four land military units.',marker:{x:-82,z:96},done:s=>completed(s,'camp').length>0&&army(s).length>=4,dialogue:'The camp is cutting and your escort is ready. The deepwood will not give up its road without a fight.'},
-      {title:'Break the ambush',text:'Destroy the rival barracks hidden in the deepwood.',marker:{x:94,z:-80},done:s=>!s.count(1,'building','barracks'),dialogue:'The ambush is broken. The woodfort stands exposed beyond the tree line.'},
-      {title:'Swear the oath',text:'Destroy the rival town center and keep your own settlement.',marker:{x:106,z:-90},done:conquered,dialogue:'The woodfort swears to your banner. The border road is open again.'},
+      {title:'Raise a lumber camp',text:'Complete a lumber camp and maintain at least four land military units.',marker:{x:-82,z:96},done:s=>completed(s,'camp').length>0&&army(s).length>=4,dialogue:'The camp is cutting and your escort is ready. The deepwood will not give up its road without a fight.'},
+      {title:'Break the garrison',text:'Destroy the rival barracks inside the deepwood settlement.',marker:{x:94,z:-80},done:s=>!s.count(1,'building','barracks'),dialogue:'The barracks is down. Their town center stands exposed beyond the tree line.'},
+      {title:'Clear the woodfort',text:'Destroy the rival town center and keep your own settlement standing.',marker:{x:106,z:-90},done:conquered,dialogue:'The woodfort has fallen. The border road is open again.'},
     ],optional:{text:'Finish with at least ten villagers alive.',done:s=>s.count(0,'unit','villager')>=10},
     events:[
-      {at:60,id:'c8-woodcutters',text:'Woodcutters from the old camps join your timber crews.',reinforce:{type:'villager',count:2}},
-      {at:130,id:'c8-archers',text:'Foresters arrive with hunting bows and a knowledge of the trails.',reinforce:{type:'archer',count:2}},
+      {at:60,id:'c8-woodcutters',text:'Woodcutters from the old camps join your logging crews.',reinforce:{type:'villager',count:2}},
+      {at:130,id:'c8-archers',text:'Foresters arrive with hunting bows and knowledge of the trails.',reinforce:{type:'archer',count:2}},
       {at:180,id:'c8-ambush',minDifficulty:'hard',text:'An ambush party slips through the deepwood toward your camp.',reinforce:{owner:1,type:'spearman',count:3}},
     ]},
-  campaign9:{speaker:'Captain Sela',intro:'Frostmarch is cut off and the siege has settled in for the night. Hold the palisade until the relief column can march, then take the war to the camp that feeds their engines.',
+  campaign9:{speaker:'Captain Sela',intro:'Frostmarch is cut off and under siege. Hold your stone walls until the relief column can march, then destroy the barracks feeding their assaults.',
     stages:[
-      {title:'Hold the line',text:'Keep your town center standing for two and a half minutes while the siege waves break against it.',seconds:150,done:(s,q)=>q.elapsed>=150,dialogue:'Dawn is breaking and the palisade still stands. The siege camp is exposed and short of men.'},
-      {title:'Break the siege camp',text:'Destroy the rival barracks that supplies the siege waves.',marker:{x:94,z:-80},done:s=>!s.count(1,'building','barracks'),dialogue:'The camp is burning. Their engines have no crews left to replace.'},
-      {title:'End the siege',text:'Destroy the rival town center and keep your own settlement.',marker:{x:106,z:-90},done:conquered,dialogue:'Frostmarch holds, and the road south is open again.'},
+      {title:'Hold the line',text:'Keep your town center standing for two and a half minutes while the siege waves break against it.',seconds:150,done:(s,q)=>q.elapsed>=150,dialogue:'The walls still stand, and the besiegers are spent. Strike back before they regroup.'},
+      {title:'Break the siege camp',text:'Destroy the rival barracks supplying the assaults.',marker:{x:94,z:-80},done:s=>!s.count(1,'building','barracks'),dialogue:'Their barracks is burning. They have no garrison left to replace their losses.'},
+      {title:'End the siege',text:'Destroy the rival town center and keep your own settlement standing.',marker:{x:106,z:-90},done:conquered,dialogue:'Frostmarch holds, and the road south is open again.'},
     ],optional:{text:'Hold with a completed watchtower and eight villagers alive.',done:s=>completed(s,'tower').length>0&&s.count(0,'unit','villager')>=8},
     events:[
-      {at:30,id:'c9-militia',text:'The town militia falls in along the palisade.',reinforce:{type:'spearman',count:2}},
-      {at:55,id:'c9-wave-one',text:'The first siege wave advances out of the dark.',reinforce:{owner:1,type:'spearman',count:3}},
-      {at:95,id:'c9-wave-two',text:'Armoured men-at-arms join the second wave.',reinforce:{owner:1,type:'swordsman',count:2}},
-      {at:120,id:'c9-relief',text:'Relief archers reach the gatehouse and take the wall.',reinforce:{type:'archer',count:3}},
-      {at:135,id:'c9-wave-three',text:'A third wave rolls toward the gate.',reinforce:{owner:1,type:'swordsman',count:3}},
-      {at:165,id:'c9-cavalry',minDifficulty:'hard',text:'Enemy horse circles behind the palisade to cut down workers.',reinforce:{owner:1,type:'knight',count:2}},
+      {at:30,id:'c9-militia',text:'The town militia falls in behind the walls.',reinforce:{type:'spearman',count:2}},
+      {at:55,id:'c9-wave-one',text:'The first siege wave advances across the snow.',reinforce:{owner:1,type:'spearman',count:3}},
+      {at:95,id:'c9-wave-two',text:'Armored men-at-arms join the second wave.',reinforce:{owner:1,type:'swordsman',count:2}},
+      {at:120,id:'c9-relief',text:'Relief archers reach the gatehouse to bolster your defense.',reinforce:{type:'archer',count:3}},
+      {at:135,id:'c9-wave-three',text:'A third wave pushes toward the gate.',reinforce:{owner:1,type:'swordsman',count:3}},
+      {at:165,id:'c9-cavalry',minDifficulty:'hard',text:'Enemy riders circle the flanks to strike your villagers.',reinforce:{owner:1,type:'knight',count:2}},
     ]},
-  campaign10:{speaker:'Queen Maren',intro:'The rival claim has been pressed to the last ridge above the shattered crown. Take the high ground, raise the Imperial banner, and end the war on your own terms.',
+  campaign10:{speaker:'Queen Maren',intro:'The rival claim has been pressed to the last ridge above the shattered crown. Take the high ground, raise the Imperial banner, and end the northern war.',
     stages:[
-      {title:'Claim the high ground',text:'Complete a castle or watchtower on the marked ridge, or hold the summit with eight land military units.',marker:{x:0,z:0},done:holdsSummit,dialogue:'The ridge is yours. From here the whole valley is in sight, and so is their keep.'},
+      {title:'Claim the high ground',text:'Complete a castle or watchtower on the marked ridge, or hold the summit with eight land military units.',marker:{x:0,z:0},done:holdsSummit,dialogue:'The ridge is yours. From here the whole valley is in sight, along with their castle.'},
       {title:'Raise the Imperial banner',text:'Reach the Imperial Age.',done:s=>s.players[0].age>=3,dialogue:'The Imperial banner flies. Your rivals have lost the last advantage they held.'},
-      {title:'Break the last claim',text:'Destroy the rival keep and town center.',marker:{x:106,z:-90},done:s=>conquered(s)&&(legacyCampaignReplay(s)||!s.count(1,'building','keep')),dialogue:'The last claim is broken. The frontier is one kingdom at last.'},
+      {title:'Break the last claim',text:'Destroy the rival castle and town center.',marker:{x:106,z:-90},done:s=>conquered(s)&&(legacyCampaignReplay(s)||!s.count(1,'building','keep')),dialogue:'The last claim is broken. The highland frontier answers to one banner.'},
     ],optional:{text:'Finish with the ridge still held and twelve villagers alive.',done:s=>(legacyCampaignReplay(s)?completed(s,'keep').length>0||completed(s,'tower').length>0:holdsSummit(s))&&s.count(0,'unit','villager')>=12},
     events:[
       {at:70,id:'c10-veterans',text:'Veterans of the border war answer the summons.',reinforce:{type:'swordsman',count:3}},
-      {at:110,id:'c10-siege',text:'A siege train arrives from the southern workshops.',reinforce:{type:'ram',count:1}},
+      {at:110,id:'c10-siege',text:'A battering ram arrives from the southern workshops.',reinforce:{type:'ram',count:1}},
       {at:160,id:'c10-counter',text:'The rival claim throws its household guard at the ridge.',reinforce:{owner:1,type:'knight',count:3}},
       {at:210,id:'c10-guard',minDifficulty:'hard',text:'Their last guard marches under the crown banner.',reinforce:{owner:1,type:'sentinel',count:2}},
     ]},
-  campaign11:{speaker:'Lord Commander Aldric',intro:'Three warlord armies have closed the Iron Ring around our stone citadel. Hold all three gates until the Western Allied Relief Kingdom smashes through the pass and establishes a forward camp!',
+  campaign11:{speaker:'Lord Commander Aldric',intro:'Lord Korr and General Syra have closed the Iron Ring around our stone citadel. Hold our four gates for 105 seconds until Western Relief breaks through the pass and establishes a forward camp.',
     stages:[
-      {title:'Hold the Iron Ring',text:'Defend your central walled citadel until Western Allied Relief breaks through the western cliffs.',seconds:105,marker:{x:0,z:0},done:(s,q)=>q.elapsed>=105,onDone:s=>{triggerWesternReliefArrival(s);},dialogue:'Horns from the western cliffs! Our Allied Relief Kingdom has broken through and raised a forward war-camp—strike out together!'},
-      {title:'Break the Northern Siege Camp',text:'Coordinate with your Western Ally to destroy Lord Korr’s northern town center.',marker:{x:-14,z:-148},done:s=>!s.count(1,'building','towncenter'),dialogue:'Lord Korr’s siege camp is in ashes! Turn east and shatter General Syra’s raiders.'},
-      {title:'Shatter the Encirclement',text:'Destroy every remaining hostile town center across the valley.',marker:{x:148,z:8},done:allHostileCapitalsFallen,dialogue:'The Iron Ring is broken forever! The central citadel stands unbroken and the valley belongs to our alliance.'},
-    ],optional:{text:'Keep your original central Castle Keep standing throughout the siege.',done:(s,q)=>q.originalKeep?!!s.get(q.originalKeep):completed(s,'keep').length>0},
+      {title:'Hold the Iron Ring',text:'Defend your central walled citadel for 105 seconds until Western Relief breaks through the western cliffs.',seconds:105,marker:{x:0,z:0},done:(s,q)=>q.elapsed>=105,onDone:s=>{triggerWesternReliefArrival(s);},dialogue:'Horns sound from the western cliffs. Western Relief has broken through and raised a forward camp. Strike out together.'},
+      {title:'Break the northern siege camp',text:'Coordinate with your Western Ally to destroy Lord Korr’s northern town center.',marker:{x:-14,z:-148},done:s=>!s.count(1,'building','towncenter'),dialogue:'Lord Korr’s siege camp has fallen. Turn east and drive out General Syra’s forces.'},
+      {title:'Break the encirclement',text:'Destroy every remaining hostile town center across the valley.',marker:{x:148,z:8},done:allHostileCapitalsFallen,dialogue:'The Iron Ring is broken. The central citadel stands firm and the basin belongs to our alliance.'},
+    ],optional:{text:'Keep your original central Castle standing throughout the siege.',done:(s,q)=>q.originalKeep?!!s.get(q.originalKeep):completed(s,'keep').length>0},
     events:[
-      {at:32,id:'c11-north-probe',text:'Lord Korr’s northern siege vanguard probes the North Gate!',reinforce:{owner:1,type:'swordsman',count:3}},
-      {at:64,id:'c11-east-riders',text:'General Syra’s cavalry sweeps toward the East Gate!',reinforce:{owner:2,type:'knight',count:2}},
-      {at:88,id:'c11-south-pressure',minDifficulty:'hard',text:'Raiders from the southern outpost press the South Gate!',reinforce:{owner:1,type:'spearman',count:4}},
-      {at:145,id:'c11-ally-knights',text:'The Western Allied forward camp sends fresh lancers to join your counter-offensive!',reinforce:{owner:3,type:'knight',count:3}},
+      {at:32,id:'c11-north-probe',text:'Lord Korr’s northern vanguard probes the North Gate.',reinforce:{owner:1,type:'swordsman',count:3}},
+      {at:64,id:'c11-east-riders',text:'General Syra’s cavalry sweeps toward the East Gate.',reinforce:{owner:2,type:'knight',count:2}},
+      {at:88,id:'c11-south-pressure',minDifficulty:'hard',text:'Raiders from Lord Korr’s southern outpost press the South Gate.',reinforce:{owner:1,type:'spearman',count:4}},
+      {at:145,id:'c11-ally-knights',text:'The Western Relief camp sends fresh knights to join your counter-offensive.',reinforce:{owner:3,type:'knight',count:3}},
     ]},
-  campaign12:{speaker:'Marshal Vayne',intro:'Towering stone cliffs divide the Sundered Pass into three narrow valleys. Save your stone—wall only the cliff gaps, hold alongside our Allied Northern Garrison, and break the central pass fortress!',
+  campaign12:{speaker:'Marshal Vayne',intro:'Granite cliffs divide the Sundered Pass into three narrow valleys. Save your stone by walling the cliff gaps, hold beside your Northern Ally, and break the central pass fortress.',
     stages:[
-      {title:'Lock Down the Cliff Passes',text:'Add a Watchtower or four completed wall or gate sections near a pass, or muster twelve land military units.',marker:passPositions[0],done:(s,q)=>{
+      {title:'Fortify the cliff passes',text:'Add a watchtower or four completed wall or gate sections near a pass, or muster twelve land military units.',marker:passPositions[0],done:(s,q)=>{
         if(army(s).length>=12)return true;
         const towers=completed(s,'tower'),walls=[...completed(s,'wall'),...completed(s,'gate')];
         if(legacyCampaignReplay(s))return towers.length>=2||walls.length>=4;
         const newDefense=e=>!q.originalPassDefenses?.includes(e.id);
         return towers.some(e=>newDefense(e)&&nearSunderedPass(e))||passPositions.some(pass=>walls.filter(e=>newDefense(e)&&Math.hypot(e.x-pass.x,e.z-pass.z)<32).length>=4);
-      },dialogue:'The mountain chokepoints are sealed! Now prepare your siege engines and storm the central fortress gate.'},
-      {title:'Shatter the Central Fortress',text:'Destroy Iron-Marshal Garen’s central mountain fortress town center to collapse the pass defense.',marker:{x:36,z:-6},done:s=>!s.count(1,'building','towncenter'),onDone:s=>{s.players[0].resources.gold+=300;s.players[0].resources.stone+=200;spawnReinforcements(s,{owner:3,type:'knight',count:4});},dialogue:'The central fortress has fallen! War chests seized (+300 Gold, +200 Stone) and our Northern Ally sends Knights through the breach!'},
-      {title:'Conquer the Eastern Empire',text:'March through the Sundered Pass and destroy the Eastern Imperial capital.',marker:{x:138,z:-66},done:allHostileCapitalsFallen,dialogue:'The Sundered Pass is open from summit to valley. The Eastern Empire bows before your banners.'},
-    ],optional:{text:'Win while your Northern Allied Garrison still controls its fortress.',done:s=>s.count(3,'building','towncenter')>0},
+      },dialogue:'The mountain passes are secured. Prepare siege engines and assault the central fortress.'},
+      {title:'Break the central fortress',text:'Destroy Iron-Marshal Garen’s central fortress town center to open the pass.',marker:{x:36,z:-6},done:s=>!s.count(1,'building','towncenter'),onDone:s=>{s.players[0].resources.gold+=300;s.players[0].resources.stone+=200;spawnReinforcements(s,{owner:3,type:'knight',count:4});},dialogue:'The central fortress has fallen. War chests seized (+300 Gold, +200 Stone), and our Northern Ally sends knights through the gap.'},
+      {title:'Conquer the Eastern Empire',text:'March through the Sundered Pass and destroy the Eastern Empire capital.',marker:{x:138,z:-66},done:allHostileCapitalsFallen,dialogue:'The Sundered Pass is open from summit to valley. The eastern frontier is secured.'},
+    ],optional:{text:'Win while your Northern Ally still controls its town center.',done:s=>s.count(3,'building','towncenter')>0},
     events:[
-      {at:50,id:'c12-ally-rally',text:'Our Northern Allied Garrison sends archers to reinforce the upper cliff pass.',reinforce:{owner:3,type:'archer',count:3}},
-      {at:95,id:'c12-pass-sortie',text:'Enemy knights sally out through the central mountain pass!',reinforce:{owner:1,type:'knight',count:2}},
-      {at:155,id:'c12-empire-siege',minDifficulty:'hard',text:'The Eastern Empire rolls a battering ram toward the passes!',reinforce:{owner:2,type:'ram',count:1}},
+      {at:50,id:'c12-ally-rally',text:'Your Northern Ally sends archers to reinforce the upper pass.',reinforce:{owner:3,type:'archer',count:3}},
+      {at:95,id:'c12-pass-sortie',text:'Enemy knights sally through the central mountain pass.',reinforce:{owner:1,type:'knight',count:2}},
+      {at:155,id:'c12-empire-siege',minDifficulty:'hard',text:'The Eastern Empire rolls a battering ram toward the passes.',reinforce:{owner:2,type:'ram',count:1}},
     ]},
-  campaign13:{speaker:'Lady Isolde',intro:'We have no town, no walls, and no supplies—only our Sovereign and this elite Royal Vanguard. Cut through the Blackwood ambush, crush the raiders outside Oakhold, and liberate the walled town to our banner!',
+  campaign13:{speaker:'Lady Isolde',intro:'We have no town and no supplies, only our Sovereign and our royal guard. Fight through the Blackwood ambush, clear the raiders outside Oakhold, and liberate the walled village.',
     stages:[
-      {title:'Liberate the Village of Oakhold',text:'Fight through the forest trail and destroy the Raider Barracks and Watchtower besieging Oakhold.',marker:{x:24,z:48},done:s=>!s.count(1,'building','barracks')&&!s.count(1,'building','tower'),onDone:s=>{triggerOakholdLiberation(s);},dialogue:'Oakhold’s gates swing wide! The entire walled town and its ten villagers swear fealty to your crown—expand your kingdom and march north!'},
-      {title:'Rebuild & Muster in Oakhold',text:'Grow Oakhold to 14 villagers and complete a Blacksmith, Stable, or Archery Range to challenge Warlord Malrik.',marker:{x:-34,z:24},done:s=>s.count(0,'unit','villager')>=14&&(completed(s,'blacksmith').length>0||completed(s,'stable').length>0||completed(s,'range').length>0),dialogue:'Oakhold’s forges burn bright again! Push through the dense northern Blackwood trails toward Warlord Malrik’s citadel.'},
-      {title:'Topple Warlord Malrik',text:'Breach the northern Blackwood citadel and destroy Warlord Malrik’s town center.',marker:{x:108,z:-98},done:s=>!s.count(2,'building','towncenter'),dialogue:'Warlord Malrik is cast down! From a lone banner in the woods, you have reclaimed the entire Deepwood realm.'},
-    ],optional:{text:'Keep your Sovereign alive through the entire campaign.',done:s=>s.count(0,'unit','king')>0},
+      {title:'Liberate Oakhold',text:'Fight through the forest trail and destroy the Raider Barracks and Watchtower besieging Oakhold.',marker:{x:24,z:48},done:s=>!s.count(1,'building','barracks')&&!s.count(1,'building','tower'),onDone:s=>{triggerOakholdLiberation(s);},dialogue:'Oakhold’s gates open. The walled village and its ten villagers rally to your banner. Build up your town and march north.'},
+      {title:'Rebuild in Oakhold',text:'Grow Oakhold to 14 villagers and complete a Blacksmith, Stable, or Archery range.',marker:{x:-34,z:24},done:s=>s.count(0,'unit','villager')>=14&&(completed(s,'blacksmith').length>0||completed(s,'stable').length>0||completed(s,'range').length>0),dialogue:'Oakhold’s workshops are active again. Push north through the Blackwood trails toward Warlord Malrik’s citadel.'},
+      {title:'Topple Warlord Malrik',text:'Breach the northern Blackwood citadel and destroy Warlord Malrik’s town center.',marker:{x:108,z:-98},done:s=>!s.count(2,'building','towncenter'),dialogue:'Warlord Malrik has fallen. From a lone guard in the woods, you have reclaimed the Deepwood.'},
+    ],optional:{text:'Keep your Sovereign alive through the entire mission.',done:s=>s.count(0,'unit','king')>0},
     events:[
-      {at:65,id:'c13-wood-scouts',afterStage:1,when:s=>s.campaignState?.stage>=1,text:'Oakhold rangers emerge from the deepwood trails to join your army.',reinforce:{owner:0,type:'archer',count:3}},
-      {at:135,id:'c13-malrik-raid',minDifficulty:'hard',text:'Warlord Malrik dispatches raiders down the forest corridor toward Oakhold!',reinforce:{owner:2,type:'knight',count:3}},
+      {at:65,id:'c13-wood-scouts',afterStage:1,when:s=>s.campaignState?.stage>=1,text:'Oakhold rangers emerge from the forest trails to join your army.',reinforce:{owner:0,type:'archer',count:3}},
+      {at:135,id:'c13-malrik-raid',minDifficulty:'hard',text:'Warlord Malrik dispatches knights down the forest road toward Oakhold.',reinforce:{owner:2,type:'knight',count:3}},
     ]},
-  campaign14:{speaker:'Queen Maren',intro:'Here ends the War of Three Crowns. My Imperial fortress holds the northern crossing beside your citadel. Coordinate across the Twin Rivers, break the rival coalition, and claim the realm forever!',
+  campaign14:{speaker:'Queen Maren',intro:'The War of Three Crowns reaches Twin rivers. My northern fortress stands beside your citadel. Advance to the Imperial Age, coordinate across the bridges, and break the rival coalition.',
     stages:[
-      {title:'Break the First Rival Citadel',text:'Cross the rivers and destroy either the Sunward Usurper or Raven Warlord town center.',marker:{x:132,z:92},done:s=>!s.count(1,'building','towncenter')||!s.count(2,'building','towncenter'),onDone:s=>{const survivor=s.count(1,'building','towncenter')?1:2;spawnReinforcements(s,{owner:survivor,type:'knight',count:4});spawnReinforcements(s,{owner:0,type:'knight',count:3});spawnReinforcements(s,{owner:0,type:'trebuchet',count:1});},dialogue:'One rival citadel has fallen! The surviving warlord launches a desperate counter-offensive—my Royal Knights and a Trebuchet ride to your banner!'},
-      {title:'Imperial Supremacy',text:'Advance to the Imperial Age or tear down the surviving rival’s Castle Keep.',marker:{x:132,z:-96},done:s=>s.players[0].age>=3||[1,2].every(owner=>!s.count(owner,'building','keep')||!legacyCampaignReplay(s)&&!s.count(owner,'building','towncenter')),dialogue:'The balance of power shifts over Twin Rivers. Press the final assault on the last enemy capital.'},
-      {title:'Unite the Three Crowns',text:'Destroy both rival Imperial town centers to end the coalition war.',marker:{x:132,z:-96},done:allHostileCapitalsFallen,dialogue:'Both rival capitals have fallen! From Iron Ridge to Twin Rivers, the entire Frontier unites beneath one Crown!'},
+      {title:'Break the first rival citadel',text:'Cross the rivers and destroy either the Sunward Usurper or Raven Warlord town center.',marker:{x:132,z:92},done:s=>!s.count(1,'building','towncenter')||!s.count(2,'building','towncenter'),onDone:s=>{const survivor=s.count(1,'building','towncenter')?1:2;spawnReinforcements(s,{owner:survivor,type:'knight',count:4});spawnReinforcements(s,{owner:0,type:'knight',count:3});spawnReinforcements(s,{owner:0,type:'trebuchet',count:1});},dialogue:'One rival citadel has fallen. The surviving warlord launches a counterattack, while my knights and a trebuchet ride to your banner.'},
+      {title:'Imperial supremacy',text:'Advance to the Imperial Age or destroy the surviving rival’s Castle.',marker:{x:132,z:-96},done:s=>s.players[0].age>=3||[1,2].every(owner=>!s.count(owner,'building','keep')||!legacyCampaignReplay(s)&&!s.count(owner,'building','towncenter')),dialogue:'The balance shifts across Twin rivers. Press the final assault on the last enemy capital.'},
+      {title:'Unite the three crowns',text:'Destroy both rival town centers to end the coalition war.',marker:{x:132,z:-96},done:allHostileCapitalsFallen,dialogue:'Both rival capitals have fallen. Twin rivers and the central frontier stand united.'},
     ],optional:{text:'Finish with Queen Maren’s allied capital still standing.',done:s=>s.count(3,'building','towncenter')>0},
     events:[
-      {at:75,id:'c14-maren-support',text:'Queen Maren dispatches royal men-at-arms across the southern flank.',reinforce:{owner:3,type:'swordsman',count:4}},
-      {at:130,id:'c14-usurper-wave',text:'The rival coalition launches a joint assault over the Twin Rivers bridges!',reinforce:{owner:2,type:'knight',count:3}},
-      {at:190,id:'c14-imperial-siege',minDifficulty:'hard',text:'Rival siege engines roll toward the central river crossings!',reinforce:{owner:1,type:'ram',count:2}},
+      {at:75,id:'c14-maren-support',text:'Queen Maren dispatches royal men-at-arms from her northern fortress.',reinforce:{owner:3,type:'swordsman',count:4}},
+      {at:130,id:'c14-usurper-wave',text:'The rival coalition launches an assault across the Twin rivers bridges.',reinforce:{owner:2,type:'knight',count:3}},
+      {at:190,id:'c14-imperial-siege',minDifficulty:'hard',text:'Rival battering rams roll toward the central river crossings.',reinforce:{owner:1,type:'ram',count:2}},
     ]},
-  campaign15:{speaker:'Marshal Rowan',intro:'Four rival warlords have surrounded Ironfall Sanctuary, Commander! Thank the heavens our two walled citadels stand united behind this narrow waterfall pass. Hold the bridgehead with me, gather the valley’s gold and stone, and when their siege breaks—sound the horn and wipe every enemy base off the map!',
+  campaign15:{speaker:'Marshal Rowan',intro:'Four hostile warlords have encircled Ironfall Sanctuary, Commander. Our two walled citadels stand united behind this narrow waterfall pass. Hold the bridgehead with me, build up our siege force, and clear every enemy base outside.',
     stages:[
-      {title:'Hold the Narrow Pass',text:'Defend the Ironfall bridgehead for two minutes (or completely wipe out Warlord Vex’s forward stockade early).',seconds:120,marker:{x:-14,z:0},done:(s,q)=>q.elapsed>=120||baseWiped(s,1),dialogue:'Their first wave shattered against the pass! Marshal Rowan’s knights are saddled—use your War-Comms orders to strike out together!'},
-      {title:'Burn the Forward War-Camps',text:'Break out through the narrow pass with Marshal Rowan and wipe out every structure in Warlord Vex’s Raider Stockade and Siege-Master Krag’s Siege Foundry.',marker:{x:44,z:64},targetOwners:[1,2],done:s=>baseWiped(s,1)&&baseWiped(s,2),onDone:s=>{s.players[0].resources.gold+=450;s.players[0].resources.stone+=350;spawnReinforcements(s,{owner:5,type:'knight',count:4});},dialogue:'Both outer war-camps are razed to ashes! Seized siege chests (+450 Gold, +350 Stone)—now wipe out Emir Soliman’s and High Overlord Draven’s fortresses!'},
-      {title:'Wipe Out the Four-Crown Coalition',text:'Completely wipe out every base structure of all four enemy warlords across Ironfall Pass (not just Town Centers).',marker:{x:136,z:88},done:allHostileBasesWiped,dialogue:'Not a single rival tower or stronghold remains standing! Two united banners wiped out an empire at the Gates of Ironfall!'},
+      {title:'Hold the narrow pass',text:'Defend the Ironfall pass for two minutes, or destroy Warlord Vex’s forward stockade early.',seconds:120,marker:{x:-14,z:0},done:(s,q)=>q.elapsed>=120||baseWiped(s,1),dialogue:'Their first wave broke against the pass. My knights are ready; use War Comms orders when you want to push out together.'},
+      {title:'Clear the forward war-camps',text:'Break out through the pass with Marshal Rowan and destroy every main building in Warlord Vex’s and Siege-Master Krag’s forward camps.',marker:{x:44,z:64},targetOwners:[1,2],done:s=>baseWiped(s,1)&&baseWiped(s,2),onDone:s=>{s.players[0].resources.gold+=450;s.players[0].resources.stone+=350;spawnReinforcements(s,{owner:5,type:'knight',count:4});},dialogue:'Both outer war-camps are cleared. Seized war chests yield +450 Gold and +350 Stone. Now march on Emir Soliman and Overlord Draven.'},
+      {title:'Defeat the four-crown coalition',text:'Destroy every main base building of all four rival warlords across Ironfall pass (excluding walls, gates, and farms).',marker:{x:136,z:88},done:allHostileBasesWiped,dialogue:'Not a rival stronghold remains standing. Two united banners have broken the siege of Ironfall.'},
     ],optional:{text:'Finish with Marshal Rowan’s allied citadel still standing.',done:s=>s.count(5,'building','towncenter')>0},
     events:[
-      {at:22,id:'c15-draven-taunt',speaker:'Overlord Draven',role:'enemy',text:'Two cramped kingdoms hiding behind one bridge? My four armies will grind your walls to gravel!'},
-      {at:48,id:'c15-vex-raid',speaker:'Warlord Vex',role:'enemy',text:'Forward riders! Test their narrow gatehouse and burn their watchtowers!',reinforce:{owner:1,type:'outrider',count:4}},
-      {at:85,id:'c15-krag-siege',speaker:'Siege-Master Krag',role:'enemy',text:'Bring up the rams and Ironbreakers! Crack the bridgehead gate wide open!',reinforce:{owner:2,type:'ram',count:2}},
-      {at:108,id:'c15-rowan-aid',speaker:'Marshal Rowan',role:'ally',text:'Hold fast beside me, Commander! Fresh royal lancers are charging straight to the pass!',reinforce:{owner:5,type:'knight',count:4}},
-      {at:175,id:'c15-soliman-volley',speaker:'Emir Soliman',role:'enemy',text:'My Sunward marksmen will darken the sky above Ironfall!',reinforce:{owner:3,type:'marksman',count:4}},
-      {at:240,id:'c15-draven-push',minDifficulty:'hard',speaker:'Overlord Draven',role:'enemy',text:'Enough delays! Send the Imperial siege column across the bridge!',reinforce:{owner:4,type:'knight',count:4}},
+      {at:22,id:'c15-draven-taunt',speaker:'Overlord Draven',role:'enemy',text:'Two cramped kingdoms hiding behind one pass. Four armies will bury your walls.'},
+      {at:48,id:'c15-vex-raid',speaker:'Warlord Vex',role:'enemy',text:'Outriders forward. Test their bridgehead gate and burn their towers.',reinforce:{owner:1,type:'outrider',count:4}},
+      {at:85,id:'c15-krag-siege',speaker:'Siege-Master Krag',role:'enemy',text:'Bring up the battering rams. Break open the pass gate.',reinforce:{owner:2,type:'ram',count:2}},
+      {at:108,id:'c15-rowan-aid',speaker:'Marshal Rowan',role:'ally',text:'Hold the line, Commander. Fresh knights are riding to reinforce the pass.',reinforce:{owner:5,type:'knight',count:4}},
+      {at:175,id:'c15-soliman-volley',speaker:'Emir Soliman',role:'enemy',text:'Sunward marksmen, take the ridge and pin their defenders.',reinforce:{owner:3,type:'marksman',count:4}},
+      {at:240,id:'c15-draven-push',minDifficulty:'hard',speaker:'Overlord Draven',role:'enemy',text:'Enough delays. Send heavy knights across the pass.',reinforce:{owner:4,type:'knight',count:4}},
     ]},
-  campaign16:{speaker:'Lady Vaelen',intro:'The roaring waterfall splits this valley in two, Commander. Watch the central stone bridge, the timber trestle to the south, and the shallow ford up north! Coordinate with my Sunward garrison and wipe out both rival strongholds completely.',
+  campaign16:{speaker:'Lady Vaelen',intro:'The waterfall splits this canyon in two, Commander. Watch the central stone bridge, the southern bridge, and the shallow northern ford. Coordinate with my Sunward garrison to defeat both rival strongholds.',
     stages:[
-      {title:'Command the Gorge Crossings',text:'Hold the waterfall crossings for 90 seconds or destroy a starting enemy watchtower across the river.',seconds:90,marker:{x:0,z:0},done:(s,q)=>q.elapsed>=90||(q.originalWatchtowers?q.originalWatchtowers.some(id=>!s.get(id)):!s.count(1,'building','tower')),dialogue:'The crossings are contested in blood and fire! Push across the stone bridge or flank through the shallow northern ford.'},
-      {title:'Raze the First River Stronghold',text:'Completely wipe out every base structure of either Lord Korr’s Ironhold citadel or General Syra’s northern hold.',marker:{x:118,z:64},targetOwners:[1,2],done:s=>baseWiped(s,1)||baseWiped(s,2),onDone:s=>{spawnReinforcements(s,{owner:3,type:'marksman',count:4});},dialogue:'One river fortress is completely leveled! My Sunward marksmen march beside you to finish the valley!'},
-      {title:'Claim Waterfall Gorge',text:'Wipe out all remaining enemy base structures across the gorge.',marker:{x:118,z:-68},done:allHostileBasesWiped,dialogue:'Not an enemy stone stands across Waterfall Gorge! The fires on the bridge fade into total victory.'},
+      {title:'Command the gorge crossings',text:'Hold the canyon crossings for 90 seconds or destroy a starting enemy watchtower across the river.',seconds:90,marker:{x:0,z:0},done:(s,q)=>q.elapsed>=90||(q.originalWatchtowers?q.originalWatchtowers.some(id=>!s.get(id)):!s.count(1,'building','tower')),dialogue:'The crossings are contested. Push over the central stone bridge or flank through the shallow northern ford.'},
+      {title:'Raze the first river stronghold',text:'Destroy every main base building of either Lord Korr’s citadel or General Syra’s northern hold.',marker:{x:118,z:64},targetOwners:[1,2],done:s=>baseWiped(s,1)||baseWiped(s,2),onDone:s=>{spawnReinforcements(s,{owner:3,type:'marksman',count:4});},dialogue:'One river fortress is leveled. My Sunward marksmen march beside you to clear the valley.'},
+      {title:'Claim Waterfall gorge',text:'Destroy all remaining enemy base buildings across the gorge.',marker:{x:118,z:-68},done:allHostileBasesWiped,dialogue:'No hostile stronghold remains in Waterfall gorge. The river crossings are yours.'},
     ],optional:{text:'Finish with Lady Vaelen’s citadel standing.',done:s=>s.count(3,'building','towncenter')>0},
     events:[
-      {at:25,id:'c16-korr-taunt',speaker:'Lord Korr',role:'enemy',text:'Ironhold steel owns this gorge! Come across that bridge if you dare!'},
-      {at:65,id:'c16-syra-ford',speaker:'General Syra',role:'enemy',text:'Riders! Wade straight through the shallow northern ford and hit their flank!',reinforce:{owner:2,type:'knight',count:3}},
-      {at:125,id:'c16-vaelen-push',speaker:'Lady Vaelen',role:'ally',text:'I have archers ready at the stone crossing—call the target and we strike together!',reinforce:{owner:3,type:'marksman',count:4}},
+      {at:25,id:'c16-korr-taunt',speaker:'Lord Korr',role:'enemy',text:'Ironhold steel holds this gorge. Cross the bridge if you think you can take it.'},
+      {at:65,id:'c16-syra-ford',speaker:'General Syra',role:'enemy',text:'Riders, wade through the shallow northern ford and strike their flank.',reinforce:{owner:2,type:'knight',count:3}},
+      {at:125,id:'c16-vaelen-push',speaker:'Lady Vaelen',role:'ally',text:'Fresh marksmen are mustering at my citadel. Call the target when you are ready to push.',reinforce:{owner:3,type:'marksman',count:4}},
     ]},
-  campaign17:{speaker:'Jarl Torin',intro:'Winter bites hard on Frostfall Cliff, Commander. Three warlord camps wait beyond the frozen river and drifting ice floes. Hold the stone and timber bridges with me, burn every outer stockade, and wipe Jarl Skald’s entire fortress from the snow!',
+  campaign17:{speaker:'Jarl Torin',intro:'Winter bites hard on Frostfall cliff, Commander. Three enemy forces wait beyond the icy river. Watch both bridges and the shallow northern ford, clear the outer camps, and bring down Jarl Skald’s fortress.',
     stages:[
-      {title:'Weather the Winter Assault',text:'Hold the icy river bridges for 100 seconds or completely wipe out either forward enemy war-camp.',seconds:100,marker:{x:-6,z:0},done:(s,q)=>q.elapsed>=100||baseWiped(s,1)||baseWiped(s,2),dialogue:'The winter storm couldn’t crack our walls! Counter-attack across the ice bridges and burn their stockades!'},
-      {title:'Burn the Outer Siege Camps',text:'Wipe out every structure in both the Frost Raiders stockade and the Iron Siege Camp.',marker:{x:56,z:68},targetOwners:[1,2],done:s=>baseWiped(s,1)&&baseWiped(s,2),onDone:s=>{s.players[0].resources.wood+=400;s.players[0].resources.gold+=350;},dialogue:'Both siege stockades are ash in the snow! Now march east and raze every building of Jarl Skald’s fortress!'},
-      {title:'End the Frostfall Siege',text:'Wipe out every base structure of all three hostile winter warlords.',marker:{x:132,z:2},done:allHostileBasesWiped,dialogue:'Every enemy fort lies buried beneath the snow! Frostfall Cliff is free!'},
+      {title:'Weather the winter assault',text:'Hold the icy river crossings for 100 seconds or clear either forward enemy camp.',seconds:100,marker:{x:-6,z:0},done:(s,q)=>q.elapsed>=100||baseWiped(s,1)||baseWiped(s,2),dialogue:'Their opening assault failed to crack our walls. Counterattack across the river and clear the outer camps.'},
+      {title:'Clear the outer siege camps',text:'Destroy every main building in both the Frost Raiders camp and the Iron Siege Camp.',marker:{x:56,z:68},targetOwners:[1,2],done:s=>baseWiped(s,1)&&baseWiped(s,2),onDone:s=>{s.players[0].resources.wood+=400;s.players[0].resources.gold+=350;},dialogue:'Both outer camps are cleared. Now march east and raze Jarl Skald’s fortress.'},
+      {title:'End the Frostfall siege',text:'Destroy every main base building of all three rival winter armies.',marker:{x:132,z:2},done:allHostileBasesWiped,dialogue:'All three enemy holds have fallen. Frostfall cliff is secure.'},
     ],optional:{text:'Keep Jarl Torin’s allied fortress standing.',done:s=>s.count(4,'building','towncenter')>0},
     events:[
-      {at:24,id:'c17-skald-taunt',speaker:'Jarl Skald',role:'enemy',text:'Freeze behind your walls! My three winter warbands will bury you beneath the snow!'},
-      {at:68,id:'c17-iron-ram',speaker:'Iron Siege Camp',role:'enemy',text:'Roll the siege rams across the southern timber bridge!',reinforce:{owner:2,type:'ram',count:2}},
-      {at:120,id:'c17-torin-charge',speaker:'Jarl Torin',role:'ally',text:'My household guard is marching to reinforce the central bridge!',reinforce:{owner:4,type:'sentinel',count:4}},
+      {at:24,id:'c17-skald-taunt',speaker:'Jarl Skald',role:'enemy',text:'Huddle behind your walls. Winter and three armies will finish what the snow started.'},
+      {at:68,id:'c17-iron-ram',speaker:'Iron Siege-Captain',role:'enemy',text:'Roll the battering rams across the southern bridge.',reinforce:{owner:2,type:'ram',count:2}},
+      {at:120,id:'c17-torin-charge',speaker:'Jarl Torin',role:'ally',text:'My household guard is marching to reinforce the central crossing.',reinforce:{owner:4,type:'sentinel',count:4}},
     ]},
-  campaign18:{speaker:'Admiral Iven',intro:'Welcome to the Emerald Temple Lagoon! Towering banyans and ancient stone temples hide ruthless jungle warlords. Seize the sacred Emerald Temple Shrine with me, cross the coral delta bridges, and wipe out both rival jungle bases completely!',
+  campaign18:{speaker:'Admiral Iven',intro:'Ancient stone temples overlook the coral shallows and delta bridges of Temple lagoon. Seize the central Emerald Temple Shrine with me, cross the waterways, and clear both rival jungle strongholds.',
     stages:[
-      {title:'Secure a Foothold in the Lagoon',text:'Capture the central Emerald Temple Shrine or completely wipe out either rival jungle base to earn 400 Gold.',marker:{x:-6,z:-10},
+      {title:'Secure a foothold in the lagoon',text:'Capture the central Emerald Temple Shrine or destroy either rival jungle base to earn 400 Gold.',marker:{x:-6,z:-10},
         done:s=>templeShrineHeld(s)||baseWiped(s,1)||baseWiped(s,2),
         onDone:s=>{s.players[0].resources.gold+=400;},
         dialogue:s=>templeShrineHeld(s)
           ?'We hold the Emerald Temple Shrine and gain 400 Gold.'
           :'The rival base has fallen. We gain 400 Gold. The shrine remains outside our control.'},
-      {title:'Raze the First Jungle Stronghold',text:'Completely wipe out every base structure of either Warlord Kael’s or Warden Arak’s jungle stronghold.',marker:{x:114,z:66},targetOwners:[1,2],done:s=>baseWiped(s,1)||baseWiped(s,2),dialogue:'One jungle stronghold is completely wiped out! Finish every building of the remaining warlord!'},
-      {title:'Master of Temple Lagoon',text:'Wipe out all enemy base structures across Temple Lagoon.',marker:{x:114,z:-68},done:allHostileBasesWiped,dialogue:'Every rival temple fort has fallen! The Emerald Temple Lagoon flies our colors from waterfall to coral reef!'},
-    ],optional:{text:'Finish with Admiral Iven’s coastal citadel standing.',done:s=>s.count(3,'building','towncenter')>0},
+      {title:'Raze the first jungle stronghold',text:'Destroy every main base building of either Warlord Kael’s or Warden Arak’s jungle stronghold.',marker:{x:114,z:66},targetOwners:[1,2],done:s=>baseWiped(s,1)||baseWiped(s,2),dialogue:'One jungle stronghold has fallen. Finish the remaining warlord’s base.'},
+      {title:'Master of Temple lagoon',text:'Destroy all remaining enemy base buildings across Temple lagoon.',marker:{x:114,z:-68},done:allHostileBasesWiped,dialogue:'Both rival forts have fallen. Temple lagoon is secured from waterfall to reef.'},
+    ],optional:{text:'Finish with Admiral Iven’s citadel standing.',done:s=>s.count(3,'building','towncenter')>0},
     events:[
-      {at:26,id:'c18-arak-taunt',speaker:'Temple Warden Arak',role:'enemy',text:'The jungle swallows every trespasser! You will never claim these ancient temples!'},
-      {at:80,id:'c18-kael-flank',speaker:'Warlord Kael',role:'enemy',text:'Outriders! Sweep through the shallow coral ford and raid their workers!',reinforce:{owner:1,type:'outrider',count:4}},
-      {at:135,id:'c18-iven-aid',speaker:'Admiral Iven',role:'ally',text:'Fresh Sunward lancers landing to reinforce your temple push!',reinforce:{owner:3,type:'knight',count:3}},
+      {at:26,id:'c18-arak-taunt',speaker:'Temple Warden Arak',role:'enemy',text:'The jungle swallows trespassers. These temples will not fall to outsiders.'},
+      {at:80,id:'c18-kael-flank',speaker:'Warlord Kael',role:'enemy',text:'Outriders, sweep through the shallow coral ford and raid their villagers.',reinforce:{owner:1,type:'outrider',count:4}},
+      {at:135,id:'c18-iven-aid',speaker:'Admiral Iven',role:'ally',text:'Fresh Sunward knights are riding from my citadel to reinforce your push.',reinforce:{owner:3,type:'knight',count:3}},
     ]},
-  campaign20:{speaker:'Marshal Elian',intro:'Warden Corvin has fortified the eastern limestone ridge and sealed the grand valley crossing! Hold our sunlit terrace, gather timber and gold from the glades, and prepare your siege train—when the valley is secure, we storm his citadel!',
+  campaign20:{speaker:'Marshal Elian',intro:'Warden Corvin has fortified the eastern limestone ridge and sealed the valley crossings. Hold our western terrace, gather supplies from the glades, and prepare siege engines to storm his ridge castle.',
     stages:[
       {title:'Hold the western terrace',text:'Protect your town center for 2 minutes 15 seconds and gather 300 supplies while fending off Corvin’s crossing raids.',seconds:VALE_HOLD_SECONDS,
         done:(s,q)=>q.elapsed>=VALE_HOLD_SECONDS&&s.stats.gathered>=VALE_SUPPLIES,
-        dialogue:'Our terrace holds and the war-chests are stocked! Lead at least three soldiers across the turquoise Limestone Ford to seize the eastern bank.'},
+        dialogue:'Our terrace holds and the storehouses are stocked. Lead at least three soldiers across the Limestone Ford to seize the eastern bank.'},
       {title:'Seize the eastern bank',text:'Cross the Limestone Ford with at least three combat soldiers to claim the eastern bank staging ground. Scouts do not count.',marker:valeMuster(LIMESTONE_VALE),
         done:s=>{
           const {x,z}=valeMuster(s.options.map);
           return army(s).filter(e=>Math.hypot(e.x-x,e.z-z)<10&&e.x>8).length>=3;
         },
-        dialogue:'The eastern bank is ours—and fresh siege engines are rolling out of our town! Clear Corvin’s toll watchpost, climb the eastern cliff ramp, and shatter his ridge citadel!'},
-      {title:'Storm Corvin’s ridge citadel',text:'Breach Corvin’s ridge gate and destroy both Corvin’s stronghold (Castle) and Town Center.',targetOwners:[1],
+        dialogue:'The eastern bank is ours, and a mangonel is rolling out from our town. Clear Corvin’s toll watchpost, climb the eastern cliff ramp, and bring down his ridge castle.'},
+      {title:'Storm Corvin’s ridge castle',text:'Breach Corvin’s ridge gate and destroy both his castle and town center.',targetOwners:[1],
         done:s=>!s.count(1,'building','keep')&&!s.count(1,'building','towncenter'),
-        dialogue:'Corvin’s fortress lies in rubble and the sunlit banners fly over Limestone Vale! The frontier is free from river to summit!'},
+        dialogue:'Corvin’s stronghold lies in rubble and our banners fly over Limestone vale.'},
     ],
     optional:{text:'Finish with at least eight villagers alive.',done:s=>s.count(0,'unit','villager')>=8},
     events:[
-      {at:54,id:'c20-first-raid',speaker:'Warden Corvin',role:'enemy',text:'Spearmen, charge across the limestone ford! Test how well they guard that western hill!',reinforce:{owner:1,type:'spearman',count:5}},
-      {at:107,id:'c20-second-raid',speaker:'Warden Corvin',role:'enemy',text:'Archers, loose volleys up the slope! Keep them pinned off my crossing!',reinforce:{owner:1,type:'archer',count:4}},
-      {at:122,id:'c20-hard-ram',minDifficulty:'hard',speaker:'Warden Corvin',role:'enemy',text:'Roll the battering ram over the ford! Crack their hill defenses wide open!',reinforce:{owner:1,type:'ram',count:1}},
-      {at:135,id:'c20-siege-aid',afterStage:1,speaker:'Marshal Elian',role:'ally',text:'A Battering Ram and heavy escort have arrived at our western town! Advance them behind your frontline toward the ford.',reinforce:{type:'ram',count:1}},
-      {at:135,id:'c20-mangonel-aid',afterStage:2,speaker:'Marshal Elian',role:'ally',text:'Our Mangonel battery is ready! Use it to smash Corvin’s ridge defenders before pushing through the gate!',reinforce:{type:'catapult',count:1}},
-      {at:150,id:'c20-cavalry-aid',afterStage:2,speaker:'Marshal Elian',role:'ally',text:'Two fresh Knights ride out from the western terrace to flank Corvin’s toll watchpost and ridge garrison!',reinforce:{type:'knight',count:2}},
+      {at:54,id:'c20-first-raid',speaker:'Warden Corvin',role:'enemy',text:'Spearmen, cross the limestone ford and test their western terrace.',reinforce:{owner:1,type:'spearman',count:5}},
+      {at:107,id:'c20-second-raid',speaker:'Warden Corvin',role:'enemy',text:'Archers, fire up the slope and keep them off the crossing.',reinforce:{owner:1,type:'archer',count:4}},
+      {at:122,id:'c20-hard-ram',minDifficulty:'hard',speaker:'Warden Corvin',role:'enemy',text:'Roll the battering ram over the ford and break their gate.',reinforce:{owner:1,type:'ram',count:1}},
+      {at:135,id:'c20-siege-aid',afterStage:1,speaker:'Marshal Elian',role:'ally',text:'A battering ram has arrived at our western town. Advance it behind your frontline toward the ford.',reinforce:{type:'ram',count:1}},
+      {at:135,id:'c20-mangonel-aid',afterStage:2,speaker:'Marshal Elian',role:'ally',text:'A mangonel has arrived at our town. Use it to clear Corvin’s ridge defenders before pushing the gate.',reinforce:{type:'catapult',count:1}},
+      {at:150,id:'c20-cavalry-aid',afterStage:2,speaker:'Marshal Elian',role:'ally',text:'Two fresh knights ride out from the western terrace to flank Corvin’s toll watchpost.',reinforce:{type:'knight',count:2}},
     ]},
-  campaign19:{speaker:'Queen Maren',intro:'Every banner in the realm meets here at Deepwood Ravine! You hold the center alongside Dragon Marshal Lin of the Jade Empire and my Royal Guard. Three Imperial warlords stand beyond the central pass. Lead our coalition through the ravine and defeat them!',
+  campaign19:{speaker:'Queen Maren',intro:'Every banner in the frontier meets at Deepwood ravine. You hold the center alongside Dragon Marshal Lin of the Jade Empire and my northern fortress. Three Imperial armies stand beyond the cliff passes. Advance together and break their coalition.',
     stages:[
-      {title:'Wipe Out the First Enemy Empire',text:'Cross Deepwood Ravine with Queen Maren and Dragon Marshal Lin and wipe out every structure of any rival Imperial base.',marker:{x:124,z:0},targetOwners:[1,2,3],done:s=>[1,2,3].some(o=>baseWiped(s,o)),onDone:s=>{spawnReinforcements(s,{owner:4,type:'knight',count:4});spawnReinforcements(s,{owner:5,type:'trebuchet',count:1});},dialogue:'An entire enemy empire has been wiped out! Dragon Marshal Lin brings up fresh Trebuchets and my Royal Knights charge through the ravine!'},
-      {title:'Collapse the Coalition',text:'Completely wipe out at least two of the three rival Imperial bases.',marker:{x:118,z:-108},targetOwners:[1,2,3],done:s=>[1,2,3].filter(o=>baseWiped(s,o)).length>=2,dialogue:'Two rival empires lie in total ruins! Only one hostile stronghold remains—leave nothing standing!'},
-      {title:'The Grand Clash of Crowns',text:'Wipe out all remaining base structures of all three rival Imperial empires across Deepwood Ravine.',marker:{x:118,z:108},done:allHostileBasesWiped,dialogue:'Every rival empire has been completely wiped from the frontier! The Great Frontier War is won forever!'},
+      {title:'Break the first enemy empire',text:'Cross Deepwood ravine with Queen Maren and Dragon Marshal Lin and destroy every main building of any rival Imperial base.',marker:{x:124,z:0},targetOwners:[1,2,3],done:s=>[1,2,3].some(o=>baseWiped(s,o)),onDone:s=>{spawnReinforcements(s,{owner:4,type:'knight',count:4});spawnReinforcements(s,{owner:5,type:'trebuchet',count:1});},dialogue:'One enemy empire has fallen. Dragon Marshal Lin brings up a trebuchet and my knights advance through the ravine.'},
+      {title:'Collapse the coalition',text:'Destroy at least two of the three rival Imperial bases.',marker:{x:118,z:-108},targetOwners:[1,2,3],done:s=>[1,2,3].filter(o=>baseWiped(s,o)).length>=2,dialogue:'Two rival empires are broken. Press on to the last remaining stronghold.'},
+      {title:'The grand clash of crowns',text:'Destroy all remaining main base buildings of all three rival Imperial empires across Deepwood ravine.',marker:{x:118,z:108},done:allHostileBasesWiped,dialogue:'All three rival empires have fallen. Deepwood ravine and the great coalition war are won.'},
     ],optional:{text:'Finish with both Queen Maren’s and Dragon Marshal Lin’s capitals still standing.',done:s=>s.count(4,'building','towncenter')>0&&s.count(5,'building','towncenter')>0},
     events:[
-      {at:20,id:'c19-malrik-taunt',speaker:'Overlord Malrik',role:'enemy',text:'Three empires against your fragile alliance! Close the central pass and crush them all!'},
-      {at:65,id:'c19-borin-aid',speaker:'Dragon Marshal Lin',role:'ally',text:'Jade fire-lancers and gunpowder banners are ready, Commander! Point the way with War-Comms and we shatter their gates!',reinforce:{owner:5,type:'firelancer',count:4}},
-      {at:115,id:'c19-varek-charge',speaker:'Khan Varek',role:'enemy',text:'Raven cavalry, ride through the northern pass! Leave nothing standing!',reinforce:{owner:2,type:'knight',count:5}},
-      {at:165,id:'c19-zafar-siege',minDifficulty:'hard',speaker:'Sultan Zafar',role:'enemy',text:'Unleash the trebuchets! Break the central bastion!',reinforce:{owner:3,type:'trebuchet',count:2}},
+      {at:20,id:'c19-malrik-taunt',speaker:'Overlord Malrik',role:'enemy',text:'Three empires against your alliance. Close the central pass and break their line.'},
+      {at:65,id:'c19-borin-aid',speaker:'Dragon Marshal Lin',role:'ally',text:'Jade fire lancers are ready, Commander. Signal the target with War Comms and we strike together.',reinforce:{owner:5,type:'firelancer',count:4}},
+      {at:115,id:'c19-varek-charge',speaker:'Khan Varek',role:'enemy',text:'Raven cavalry, ride through the northern pass and hit their flank.',reinforce:{owner:2,type:'knight',count:5}},
+      {at:165,id:'c19-zafar-siege',minDifficulty:'hard',speaker:'Sultan Zafar',role:'enemy',text:'Bring forward the trebuchets. Break the central bastion.',reinforce:{owner:3,type:'trebuchet',count:2}},
     ]},
 };
 
@@ -476,7 +476,7 @@ export function installCampaigns(Simulation){
       q.sideQuestDone=true;
       sideQuest.reward(this,spawnReinforcements);
       q.history.push({time:this.time,speaker:script.speaker,text:`Side objective completed (${sideQuest.title}): ${sideQuest.rewardText}.`});
-      this.emit('campaign-sidequest',{id:sideQuest.id,title:sideQuest.title,rewardText:sideQuest.rewardText});
+      this.emit('campaign-sidequest',{id:sideQuest.id,speaker:script.speaker,title:sideQuest.title,rewardText:sideQuest.rewardText});
     }
     for(const event of script.events||[]){
       if(q.resolved.includes(event.id)||this.time<event.at)continue;
@@ -525,7 +525,7 @@ export function installCampaigns(Simulation){
             }
           }
           this.revision++;
-          this.emit('kingdom-defeated',{owner,name:pl.name,reason:'Base completely wiped out'});
+          this.emit('kingdom-defeated',{owner,name:pl.name,reason:'Base destroyed'});
           this.updateFog();
         }else if(structs.length<=4){
           for(const b of structs){
@@ -545,7 +545,7 @@ export function installCampaigns(Simulation){
     const stage=script.stages[q.stage];if(!stage?.done(this,q))return;
     const dialogue=typeof stage.dialogue==='function'?stage.dialogue(this,q):stage.dialogue;
     stage.onDone?.(this,q);
-    q.history.push({time:this.time,speaker:script.speaker,text:dialogue});q.stage++;q.stageAt=this.time;q.elapsed=0;this.emit('campaign-stage',{title:stage.title,text:dialogue,stage:q.stage,total:script.stages.length});
+    q.history.push({time:this.time,speaker:script.speaker,text:dialogue});q.stage++;q.stageAt=this.time;q.elapsed=0;this.emit('campaign-stage',{speaker:script.speaker,title:stage.title,text:dialogue,stage:q.stage,total:script.stages.length});
     if(q.stage>=script.stages.length){q.finished=true;q.optional=!!script.optional.done(this,q);end.call(this,true,dialogue);return;}
     this.campaignCheckpoint=captureCheckpoint(this,q);this.emit('campaign-checkpoint',{stage:q.stage});
   };

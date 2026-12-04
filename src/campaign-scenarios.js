@@ -66,7 +66,7 @@ const SCENARIO_HERO_TITLES={
   campaign16:{1:'Lord Korr',2:'General Syra',3:'Lady Vaelen'},
   campaign17:{2:'Iron Siege-Captain',3:'Jarl Skald',4:'Jarl Torin'},
   campaign18:{1:'Warlord Kael',2:'Temple Warden Arak',3:'Admiral Iven'},
-  campaign19:{1:'Overlord Malrik',2:'Khan Varek',3:'Sultan Zafar',4:'Queen Maren',5:'Forgemaster Borin'},
+  campaign19:{1:'Overlord Malrik',2:'Khan Varek',3:'Sultan Zafar',4:'Queen Maren',5:'Dragon Marshal Lin'},
 };
 
 function nameScenarioHero(sim,owner,hero){
@@ -721,7 +721,7 @@ function buildActFiveScenario(sim){
     sim.players=[
       {...sim.makePlayer(playerFaction),name:'Your Citadel',team:1,age:2,controller:'human',slotNumber:1,color:PLAYER_COLORS[0],start:c0,resources:{food:1800,wood:1800,gold:1250,stone:1350},defeated:false},
       makeScenarioPlayer(sim,{name:'Warlord Vex (Raiders)',faction:'raven',team:2,age:1,difficulty:diff,aiPersonality:'rusher',colorIndex:1,start:c1,resources:{food:900,wood:900,gold:550,stone:350}}),
-      makeScenarioPlayer(sim,{name:'Siege-Master Krag',faction:'iron',team:2,age:2,difficulty:diff,aiPersonality:'aggressive',colorIndex:2,start:c2,resources:{food:1100,wood:1100,gold:750,stone:650}}),
+      makeScenarioPlayer(sim,{name:'Siege-Master Krag',faction:'iron',team:2,age:2,difficulty:diff,aiPersonality:'rusher',colorIndex:2,start:c2,resources:{food:1100,wood:1100,gold:750,stone:650}}),
       makeScenarioPlayer(sim,{name:'Emir Soliman',faction:'sun',team:2,age:2,difficulty:diff,aiPersonality:'boomer',colorIndex:4,start:c3,resources:{food:1200,wood:1200,gold:850,stone:600}}),
       makeScenarioPlayer(sim,{name:'Overlord Draven',faction:'alder',team:2,age:2,difficulty:diff,aiPersonality:'balanced',colorIndex:6,start:c4,resources:{food:1400,wood:1400,gold:950,stone:850}}),
       makeScenarioPlayer(sim,{name:'Marshal Rowan (Ally)',faction:'alder',team:1,age:2,difficulty:diff,aiPersonality:'balanced',colorIndex:3,start:c5,resources:{food:1800,wood:1800,gold:1200,stone:1200}}),
@@ -768,7 +768,7 @@ function buildActFiveScenario(sim){
     const c0={x:-118,z:68},c3={x:-118,z:-64},c1={x:118,z:64},c2={x:118,z:-68};
     sim.players=[
       {...sim.makePlayer(playerFaction),name:'Your Vanguard',team:1,age:2,controller:'human',slotNumber:1,color:PLAYER_COLORS[0],start:c0,resources:{food:1300,wood:1300,gold:850,stone:900},defeated:false},
-      makeScenarioPlayer(sim,{name:'Lord Korr (Ironhold)',faction:'iron',team:2,age:2,difficulty:diff,aiPersonality:'aggressive',colorIndex:1,start:c1,resources:{food:1200,wood:1200,gold:800,stone:800}}),
+      makeScenarioPlayer(sim,{name:'Lord Korr (Ironhold)',faction:'iron',team:2,age:2,difficulty:diff,aiPersonality:'rusher',colorIndex:1,start:c1,resources:{food:1200,wood:1200,gold:800,stone:800}}),
       makeScenarioPlayer(sim,{name:'General Syra (Raven)',faction:'raven',team:2,age:2,difficulty:diff,aiPersonality:'rusher',colorIndex:2,start:c2,resources:{food:1200,wood:1200,gold:800,stone:650}}),
       makeScenarioPlayer(sim,{name:'Lady Vaelen (Ally)',faction:'sun',team:1,age:2,difficulty:diff,aiPersonality:'balanced',colorIndex:3,start:c3,resources:{food:1300,wood:1300,gold:850,stone:750}}),
     ];
@@ -787,7 +787,7 @@ function buildActFiveScenario(sim){
     sim.players=[
       {...sim.makePlayer(playerFaction),name:'Frostfall Bastion',team:1,age:2,controller:'human',slotNumber:1,color:PLAYER_COLORS[0],start:c0,resources:{food:1500,wood:1500,gold:1000,stone:1100},defeated:false},
       makeScenarioPlayer(sim,{name:'Frost Raiders',faction:'raven',team:2,age:1,difficulty:diff,aiPersonality:'rusher',colorIndex:1,start:c1,resources:{food:900,wood:900,gold:550,stone:350}}),
-      makeScenarioPlayer(sim,{name:'Iron Siege Camp',faction:'iron',team:2,age:2,difficulty:diff,aiPersonality:'aggressive',colorIndex:2,start:c2,resources:{food:1100,wood:1100,gold:750,stone:600}}),
+      makeScenarioPlayer(sim,{name:'Iron Siege Camp',faction:'iron',team:2,age:2,difficulty:diff,aiPersonality:'rusher',colorIndex:2,start:c2,resources:{food:1100,wood:1100,gold:750,stone:600}}),
       makeScenarioPlayer(sim,{name:'Jarl Skald (Overlord)',faction:'alder',team:2,age:2,difficulty:diff,aiPersonality:'balanced',colorIndex:4,start:c3,resources:{food:1300,wood:1300,gold:900,stone:750}}),
       makeScenarioPlayer(sim,{name:'Jarl Torin (Ally)',faction:'alder',team:1,age:2,difficulty:diff,aiPersonality:'turtle',colorIndex:3,start:c4,resources:{food:1500,wood:1500,gold:1000,stone:1050}}),
     ];
@@ -825,11 +825,11 @@ function buildActFiveScenario(sim){
     const c1={x:124,z:0},c2={x:118,z:-108},c3={x:118,z:108};
     sim.players=[
       {...sim.makePlayer(playerFaction),name:'High Crown Vanguard',team:1,age:3,controller:'human',slotNumber:1,color:PLAYER_COLORS[0],start:c0,resources:{food:2200,wood:2200,gold:1600,stone:1400},defeated:false},
-      makeScenarioPlayer(sim,{name:'Overlord Malrik',faction:'iron',team:2,age:3,difficulty:diff,aiPersonality:'aggressive',colorIndex:1,start:c1,resources:{food:2000,wood:2000,gold:1400,stone:1200}}),
+      makeScenarioPlayer(sim,{name:'Overlord Malrik',faction:'iron',team:2,age:3,difficulty:diff,aiPersonality:'rusher',colorIndex:1,start:c1,resources:{food:2000,wood:2000,gold:1400,stone:1200}}),
       makeScenarioPlayer(sim,{name:'Khan Varek',faction:'raven',team:2,age:3,difficulty:diff,aiPersonality:'rusher',colorIndex:2,start:c2,resources:{food:1800,wood:1800,gold:1300,stone:900}}),
       makeScenarioPlayer(sim,{name:'Sultan Zafar',faction:'sun',team:2,age:3,difficulty:diff,aiPersonality:'boomer',colorIndex:4,start:c3,resources:{food:1800,wood:1800,gold:1400,stone:1000}}),
       makeScenarioPlayer(sim,{name:'Queen Maren (Ally)',faction:'alder',team:1,age:3,difficulty:diff,aiPersonality:'balanced',colorIndex:3,start:c4,resources:{food:2000,wood:2000,gold:1400,stone:1200}}),
-      makeScenarioPlayer(sim,{name:'Dragon Marshal Lin (Ally)',faction:'jade',team:1,age:3,difficulty:diff,aiPersonality:'aggressive',colorIndex:5,start:c5,resources:{food:2000,wood:2000,gold:1400,stone:1300}}),
+      makeScenarioPlayer(sim,{name:'Dragon Marshal Lin (Ally)',faction:'jade',team:1,age:3,difficulty:diff,aiPersonality:'rusher',colorIndex:5,start:c5,resources:{food:2000,wood:2000,gold:1400,stone:1300}}),
     ];
     sim.spawnPositions=[c0,c1,c2,c3,c4,c5];
     // The cliffs break at the central road and the two woodland passes.

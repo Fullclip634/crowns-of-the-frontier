@@ -48,18 +48,18 @@ export const HERO_DEFS=Object.freeze({
     roleTitle:'Royal Vanguard General',
     color:0x52c4d6,
     skills:[
-      {id:'rally',name:'War Horn Rally',cooldown:24,desc:'Automatically blows the royal horn in combat: +30% attack, +3 armor & +75 heal to nearby allied soldiers for 10s.'},
-      {id:'shieldwall',name:'Aegis Bastion',cooldown:30,desc:'Projects a golden shield aura granting +4 armor and +55 heal to nearby allies while repairing nearby damaged fortifications for 10s.'},
+      {id:'rally',name:'War Horn Rally',cooldown:24,desc:'Instantly heals nearby allies for +75 HP and grants +30% attack and +3 armor for 10s.'},
+      {id:'shieldwall',name:'Aegis Bastion',cooldown:30,desc:'Grants +4 armor for 10s, heals nearby allies for +55 HP, and instantly repairs nearby buildings for +180 HP.'},
     ],
   },
   hero_sun:{
     faction:'sun',
-    title:'Sun Sovereign',
+    title:'Sun Sultan',
     roleTitle:'Emir of the Golden Dawn',
     color:0xf2c14e,
     skills:[
-      {id:'solarblessing',name:'Solar Blessing',cooldown:24,desc:'Heals nearby allies for +95 HP and grants +30% attack and +25% attack speed for 10s.'},
-      {id:'arrowstorm',name:'Sunfire Volley',cooldown:28,desc:'Unleashes a golden barrage striking up to 6 nearby enemies for heavy burning damage.'},
+      {id:'solarblessing',name:'Solar Blessing',cooldown:24,desc:'Instantly heals nearby allies for +95 HP and grants +30% attack and +25% attack speed for 10s.'},
+      {id:'arrowstorm',name:'Sunfire Volley',cooldown:28,desc:'Fires a golden volley striking up to 6 nearby enemies or buildings for 46 damage (scales with hero level).'},
     ],
   },
   hero_raven:{
@@ -68,8 +68,8 @@ export const HERO_DEFS=Object.freeze({
     roleTitle:'Highland Warlord',
     color:0xd86f86,
     skills:[
-      {id:'bloodlust',name:'Warband Charge',cooldown:22,desc:'Frenzies nearby allies: +35% attack damage and +25% movement speed for 9s.'},
-      {id:'whirlwind',name:'Storm of Axes',cooldown:26,desc:'Cleaves every enemy around the Khan in a sweeping crimson shockwave.'},
+      {id:'bloodlust',name:'Warband Charge',cooldown:22,desc:'Rallies nearby allies with +35% attack damage and +25% movement speed for 9s.'},
+      {id:'whirlwind',name:'Storm of Axes',cooldown:26,desc:'Strikes up to 8 nearby enemies or buildings around the Khan for 46 damage (scales with hero level).'},
     ],
   },
   hero_iron:{
@@ -78,8 +78,8 @@ export const HERO_DEFS=Object.freeze({
     roleTitle:'Lord of the Anvil',
     color:0xe57a44,
     skills:[
-      {id:'earthshaker',name:'Earthshaker Slam',cooldown:24,desc:'Smashes the ground with molten runes, shattering enemy armor, structures, and surrounding infantry.'},
-      {id:'anvilfortify',name:'Ironclad Forge',cooldown:28,desc:'Grants +5 armor to nearby allies and repairs nearby friendly siege engines & structures.'},
+      {id:'earthshaker',name:'Earthshaker Slam',cooldown:24,desc:'Strikes up to 6 nearby enemies or buildings for 58 damage (double damage against buildings; scales with hero level).'},
+      {id:'anvilfortify',name:'Ironclad Forge',cooldown:28,desc:'Grants +5 armor for 10s, heals nearby allies for +55 HP, and instantly repairs nearby buildings for +180 HP.'},
     ],
   },
   hero_jade:{
@@ -88,8 +88,8 @@ export const HERO_DEFS=Object.freeze({
     roleTitle:'Imperial Jade Commander',
     color:0x32c48d,
     skills:[
-      {id:'dragonbanner',name:'Dragon Banner',cooldown:24,desc:'Raises the Imperial Standard: +30% attack & rapid firing speed to all nearby allies for 10s.'},
-      {id:'fireworkbarrage',name:'Imperial Firestorm',cooldown:26,desc:'Launches explosive black-powder shells blasting clustered enemies and fortifications.'},
+      {id:'dragonbanner',name:'Dragon Banner',cooldown:24,desc:'Raises the imperial standard: +30% attack and +25% attack speed to nearby allies for 10s.'},
+      {id:'fireworkbarrage',name:'Imperial Firestorm',cooldown:26,desc:'Fires gunpowder rockets at up to 6 nearby enemies or buildings for 52 damage (double damage against buildings).'},
     ],
   },
 });
@@ -97,32 +97,32 @@ export const HERO_DEFS=Object.freeze({
 export const WONDER_POWERS=Object.freeze({
   alder:{
     name:'Cathedral of the Dawn',
-    short:'Global Regen + Wall Armor',
-    desc:'All living friendly units regenerate +6 HP/s anywhere on the map; walls & keeps gain +4 armor.',
+    short:'Global Regen + Fortification Armor',
+    desc:'All living friendly units regenerate +6 HP/s anywhere on the map; walls, gates, towers, and castles gain +4 armor.',
     color:'#66cec0',
   },
   sun:{
     name:'Golden Sun Spire',
-    short:'+18 Gold/s · +12 Food/s · Fast Train',
+    short:'+18 Gold/s · +12 Food/s · +25% Train Speed',
     desc:'Generates +18 Gold and +12 Food every second and accelerates unit training by +25%.',
     color:'#e8be5a',
   },
   raven:{
     name:'Obsidian War Obelisk',
     short:'+22% Attack · +14% Speed',
-    desc:'All friendly warriors deal +22% attack damage and march +14% faster.',
+    desc:'All friendly units deal +22% attack damage and move +14% faster.',
     color:'#d97c93',
   },
   iron:{
     name:'Colossus of the Forge',
-    short:'+35% Siege Power · +35% Heavy HP',
-    desc:'Siege engines and Ironbreakers gain +35% HP, deal +35% building damage, and repair automatically.',
+    short:'+35% Siege & Demolition · Auto-Repair',
+    desc:'Siege engines and Ironbreakers gain +35% HP and auto-repair (+12 HP/s); siege engines deal +35% damage and all forces deal +35% damage to buildings.',
     color:'#e27c4b',
   },
   jade:{
     name:'Heavenly Dragon Pagoda',
-    short:'+25% Fire Rate · Imperial Rally',
-    desc:'All ranged, gunpowder & siege units fire +25% faster and nearby troops radiate golden vitality.',
+    short:'+25% Fire Rate · +8 HP/s Aura',
+    desc:'All ranged units, Fire Lancers, and siege engines attack +25% faster; friendly units within 32m of the monument regenerate +8 HP/s.',
     color:'#38cc94',
   },
 });
@@ -381,13 +381,13 @@ export function tickHeroesAndWonders(sim,dt){
           pl.resources.food+=12*step;
         }else if(pl.faction==='alder'){
           for(const u of sim.owned(owner,'unit')){
-            if(u.hp>0&&u.hp<u.maxHp&&!['ram','catapult','trebuchet','galley','warship','transport','fishingboat'].includes(u.type)){
+            if(u.hp>0&&u.hp<u.maxHp&&!['ram','catapult','trebuchet','galley','warship','transport','fishingboat','tradecog','tradecart','cart'].includes(u.type)){
               u.hp=Math.min(u.maxHp,u.hp+6*step);
             }
           }
         }else if(pl.faction==='iron'){
           for(const u of sim.owned(owner,'unit')){
-            if(u.hp>0&&u.hp<u.maxHp&&['ram','catapult','trebuchet','ironbreaker'].includes(u.type)){
+            if(u.hp>0&&u.hp<u.maxHp&&['ram','catapult','trebuchet','warship','ironbreaker'].includes(u.type)){
               u.hp=Math.min(u.maxHp,u.hp+12*step);
             }
           }

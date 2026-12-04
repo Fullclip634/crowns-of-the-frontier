@@ -15,11 +15,11 @@ import {readEndlessRecord} from './endless-siege.js';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 export const FACTION_SIGNATURES=Object.freeze({
-  alder:{motto:'Hold the line. Build to endure.',unit:'sentinel',tech:'shieldDrill',accent:'#4fa896'},
-  sun:{motto:'Gold commands the field.',unit:'marksman',tech:'caravanLedger',accent:'#e2b453'},
-  raven:{motto:'Strike swift, ride before dawn.',unit:'outrider',tech:'raidingParties',accent:'#d9756d'},
+  alder:{motto:'Steadfast. Unbroken.',unit:'sentinel',tech:'shieldDrill',accent:'#4fa896'},
+  sun:{motto:'Prosperity is power.',unit:'marksman',tech:'caravanLedger',accent:'#e2b453'},
+  raven:{motto:'Ride beyond the horizon.',unit:'outrider',tech:'raidingParties',accent:'#d9756d'},
   iron:{motto:'Forge and thunder.',unit:'ironbreaker',tech:'siegecraft',accent:'#c4603e'},
-  jade:{motto:'Harmony in jade. Thunder in fire.',unit:'chukonu',tech:'imperialGunpowder',accent:'#229972'},
+  jade:{motto:'Discipline in jade. Thunder in fire.',unit:'chukonu',extraUnit:'firelancer',tech:'imperialGunpowder',accent:'#229972'},
 });
 
 export const SETTINGS_TABS=Object.freeze([
@@ -98,7 +98,7 @@ export function landingMarkup(latestSave=null,progress={}){
           </button>
           <button class="hero-btn" data-action="skirmish-hub">
             <span class="hero-btn-icon">${uiIcon('swords')}</span>
-            <span class="hero-btn-copy"><strong>Skirmish & Modes</strong><small>Conquest, King of the Hill, Castle Siege, Grand War, Naval & more</small></span>
+            <span class="hero-btn-copy"><strong>Skirmish & Modes</strong><small>Skirmish, Regicide, King of the Hill, Castle Siege, Naval & more</small></span>
             ${uiIcon('chevron-right')}
           </button>
           <button class="hero-btn" data-action="custom-battle">
@@ -108,13 +108,13 @@ export function landingMarkup(latestSave=null,progress={}){
           </button>
           <button class="hero-btn" data-action="lan">
             <span class="hero-btn-icon">${uiIcon('network')}</span>
-            <span class="hero-btn-copy"><strong>Multiplayer</strong><small>Online room codes & local Nearby Wi-Fi / QR</small></span>
+            <span class="hero-btn-copy"><strong>Multiplayer</strong><small>Online rooms & local Nearby Wi-Fi / QR</small></span>
             ${uiIcon('chevron-right')}
           </button>
           <div class="hero-subrow">
             <button class="hero-mini" data-mode="tutorial">${uiVectorIcon('graduation-cap')}<span>Tutorial</span></button>
             <button class="hero-mini" data-action="codex">${uiVectorIcon('book-open')}<span>Field guide</span></button>
-            <button class="hero-mini" data-action="saves">${uiVectorIcon('folder-open')}<span>Load game</span></button>
+            <button class="hero-mini" data-action="saves">${uiVectorIcon('folder-open')}<span>Saves</span></button>
             <button id="install" class="hero-mini hidden" data-action="install">${uiVectorIcon('castle')}<span>Install</span></button>
           </div>
         </nav>
@@ -134,11 +134,11 @@ export function landingMarkup(latestSave=null,progress={}){
           <div class="commander-seal-body">
             <div class="commander-seal-top">
               <strong>${rankTitle}</strong>
-              <span>${completedCount}/${chapterCount}</span>
+              <span title="Campaign chapters completed">${completedCount}/${chapterCount}</span>
             </div>
             <div class="commander-seal-bar" aria-hidden="true"><i style="width:${progressPct}%"></i></div>
             <div class="commander-seal-actions">
-              <button type="button" data-action="saves">${uiVectorIcon('folder-open')}<span>Kingdoms</span></button>
+              <button type="button" data-action="saves">${uiVectorIcon('folder-open')}<span>Saves</span></button>
               <button type="button" data-action="settings" aria-label="Open settings">${uiVectorIcon('settings')}</button>
             </div>
           </div>
@@ -156,20 +156,23 @@ export function skirmishHubMarkup({mode='skirmish',faction='alder',difficulty='n
   const activeMap=activeMode.map||map;
   const mapLocked=Boolean(activeMode.map);
 
+  const hasDifficulty=!['tutorial','sandbox'].includes(activeMode.id);
+  const hasRivalAi=!['tutorial','sandbox','survival','endless'].includes(activeMode.id);
   const modeCards=modes.map(m=>`<button type="button" class="hub-mode-card ${m.id===activeMode.id?'active':''}" data-hub-mode="${m.id}" aria-pressed="${m.id===activeMode.id}">
     <span class="hub-mode-icon">${uiIcon(m.id)}</span>
     <div><strong>${esc(m.tag)}</strong><small>${esc(m.name)}</small></div>
-    <em>${esc(m.id==='endless'&&readEndlessRecord()?.bestWave?`Best W${readEndlessRecord().bestWave}`:(m.time||''))}</em>
+    <em>${esc(m.id==='endless'&&readEndlessRecord()?.bestWave?`Best: Wave ${readEndlessRecord().bestWave}`:(m.time||''))}</em>
   </button>`).join('');
 
   const civCards=Object.entries(FACTIONS).map(([id,f])=>{
     const sig=FACTION_SIGNATURES[id]||{motto:'',unit:'spearman',tech:'economy',accent:'#d9bc7a'};
-    const u=UNITS[sig.unit],t=TECHS[sig.tech];
+    const u=UNITS[sig.unit],u2=sig.extraUnit?UNITS[sig.extraUnit]:null,t=TECHS[sig.tech];
     return `<button type="button" class="civ-card ${id===faction?'active':''}" data-hub-faction="${id}" aria-pressed="${id===faction}" style="--civ-accent:${sig.accent}">
       <div class="civ-card-top"><span class="civ-swatch civ-crest" aria-hidden="true">${uiVectorIcon(FACTION_CREST_ICONS[id]||'crown')}</span><div><strong>${esc(f.name)}</strong><small>${esc(sig.motto)}</small></div></div>
       <p>${esc(f.desc)}</p>
       <div class="civ-uniques">
         <span>${ICONS[sig.unit]||uiIcon('swords')} <b>${esc(u?.name||'')}</b></span>
+        ${u2?`<span>${ICONS[sig.extraUnit]||uiIcon('swords')} <b>${esc(u2.name)}</b></span>`:''}
         <span>${ICONS[sig.tech]||uiIcon('age')} <b>${esc(t?.name||'')}</b></span>
       </div>
     </button>`;
@@ -207,8 +210,8 @@ export function skirmishHubMarkup({mode='skirmish',faction='alder',difficulty='n
     <div class="setup-grid hub-footer-grid">
       <div>
         <label class="field-label" for="difficulty">DIFFICULTY</label>
-        <select id="difficulty">${Object.entries(DIFFICULTIES).map(([id,d])=>`<option value="${id}" ${id===difficulty?'selected':''}>${difficultyLabel(id,d.name)}</option>`).join('')}</select>
-        <div id="difficulty-description" class="faction-description">${esc(DIFFICULTIES[difficulty]?.desc||'')}</div>
+        <select id="difficulty" ${hasDifficulty?'':'disabled'}>${Object.entries(DIFFICULTIES).map(([id,d])=>`<option value="${id}" ${id===difficulty?'selected':''}>${difficultyLabel(id,d.name)}</option>`).join('')}</select>
+        <div id="difficulty-description" class="faction-description">${esc(hasDifficulty?(DIFFICULTIES[difficulty]?.desc||''):'No enemy attacks in this mode.')}</div>
       </div>
       <div>
         <label class="field-label" for="map-size">BATTLEFIELD SIZE</label>
@@ -216,8 +219,8 @@ export function skirmishHubMarkup({mode='skirmish',faction='alder',difficulty='n
       </div>
       <div>
         <label class="field-label" for="ai-personality">RIVAL AI PERSONALITY</label>
-        <select id="ai-personality">${Object.values(AI_PERSONALITIES).map(p=>`<option value="${p.id}" ${p.id===aiPersonality?'selected':''}>${esc(p.name)}</option>`).join('')}</select>
-        <div id="ai-personality-description" class="faction-description">${esc((AI_PERSONALITIES[aiPersonality]||AI_PERSONALITIES.balanced).desc)}</div>
+        <select id="ai-personality" ${hasRivalAi?'':'disabled'}>${Object.values(AI_PERSONALITIES).map(p=>`<option value="${p.id}" ${p.id===aiPersonality?'selected':''}>${esc(p.name)}</option>`).join('')}</select>
+        <div id="ai-personality-description" class="faction-description">${esc(hasRivalAi?(AI_PERSONALITIES[aiPersonality]||AI_PERSONALITIES.balanced).desc:hasDifficulty?'Wave defense mode · rival commander personality is not used.':'No rival commander in this mode.')}</div>
       </div>
       <div>
         <label class="field-label" for="seed">WORLD SEED</label>
@@ -263,8 +266,8 @@ export function settingsModalMarkup({settings,graphicsMode,rendererStatusText,gr
       <label class="field-label" for="weather-mode">WEATHER</label>
       <select id="weather-mode"><option value="auto" ${settings.weather==='auto'?'selected':''}>Automatic weather</option>${Object.entries(WEATHER_NAMES).map(([id,name])=>`<option value="${id}" ${settings.weather===id?'selected':''}>${esc(name)}</option>`).join('')}</select>
       <label class="toggle"><input id="reduce-foliage" type="checkbox" ${settings.reduceFoliage?'checked':''}> Reduce foliage detail <small>Fewer grass tufts and shrubs; stops foliage sway.</small></label>
-      <label class="toggle"><input id="distant-units" type="checkbox" ${settings.distantUnits!==false?'checked':''}> Distant unit detail <small>Lighter models for small distant troops (takes effect on reload).</small></label>
-      <label class="toggle"><input id="fog" type="checkbox" ${settings.fog?'checked':''}> Fog overlay <small>Enemy visibility rules remain active.</small></label>
+      <label class="toggle"><input id="distant-units" type="checkbox" ${settings.distantUnits!==false?'checked':''}> Simplified distant units <small>Lower-detail models for small distant troops (takes effect on reload).</small></label>
+      <label class="toggle"><input id="fog" type="checkbox" ${settings.fog?'checked':''}> Fog of war shading <small>Visual fog shading only; enemy visibility rules remain active.</small></label>
       <label class="toggle"><input id="weather-lightning" type="checkbox" ${settings.lightning?'checked':''}> Lightning flashes <small>Reduced motion also disables flashes.</small></label>
     </div>
 
@@ -282,12 +285,12 @@ export function settingsModalMarkup({settings,graphicsMode,rendererStatusText,gr
       </select>
       <label class="field-label" for="minimap-side">MINIMAP CORNER (DESKTOP)</label>
       <select id="minimap-side">
-        <option value="left" ${(settings.minimapSide||'left')==='left'?'selected':''}>Bottom-left (Classic Frontier)</option>
-        <option value="right" ${settings.minimapSide==='right'?'selected':''}>Bottom-right (Classic AoE2)</option>
+        <option value="left" ${(settings.minimapSide||'left')==='left'?'selected':''}>Bottom-left (Default)</option>
+        <option value="right" ${settings.minimapSide==='right'?'selected':''}>Bottom-right (Classic RTS)</option>
       </select>
       <label class="field-label" for="camera-preset">CAMERA VIEW</label>
       <select id="camera-preset">${Object.entries(CAMERA_PRESETS).map(([id,p])=>`<option value="${id}" ${settings.cameraPreset===id?'selected':''}>${esc(p.label)}</option>`).join('')}</select>
-      <p class="settings-note">Use landscape on phones. Drag to pan, tap to select/command, long-press to inspect enemies/resources, and pinch to zoom.</p>
+      <p class="settings-note">Use landscape on phones. Drag to pan, tap to select or command, long-press to select without issuing an order, and pinch to zoom.</p>
     </div>
 
     <div class="${pane('audio')}" data-pane="audio">
@@ -301,7 +304,7 @@ export function settingsModalMarkup({settings,graphicsMode,rendererStatusText,gr
       <input type="range" id="ui-volume" min="0" max="1" step=".05" value="${settings.uiVolume??1}">
       <label class="toggle"><input id="music" type="checkbox" ${settings.music?'checked':''}> Ambient music</label>
       <label class="toggle"><input id="voice-comms" type="checkbox" ${settings.voiceComms!==false?'checked':''}> Commander &amp; warlord voices</label>
-      <label class="toggle"><input id="tts-narration" type="checkbox" ${settings.ttsNarration?'checked':''}> Read full lines aloud (Browser TTS) <small>Off by default — uses real recorded human voices instead of computer speech.</small></label>
+      <label class="toggle"><input id="tts-narration" type="checkbox" ${settings.ttsNarration?'checked':''}> Read full messages aloud (Browser speech) <small>Off by default. When off, the game plays short recorded voice cues.</small></label>
       <label class="toggle"><input id="unit-voices" type="checkbox" ${settings.unitVoices!==false?'checked':''}> Unit responses &amp; acknowledgments</label>
       <label class="toggle"><input id="war-horns" type="checkbox" ${settings.warHorns!==false?'checked':''}> Brass war horn &amp; rally alerts</label>
       <label class="toggle"><input id="weather-sounds" type="checkbox" ${settings.weatherSounds?'checked':''}> Rain, wind, and thunder sounds</label>
@@ -309,14 +312,14 @@ export function settingsModalMarkup({settings,graphicsMode,rendererStatusText,gr
 
     <div class="${pane('controls')}" data-pane="controls">
       <label class="toggle"><input id="edge-scroll" type="checkbox" ${settings.edgeScroll?'checked':''}> Mouse edge scrolling</label>
-      <label class="field-label" for="edge-scroll-speed">MOUSE SCROLL SPEED</label>
+      <label class="field-label" for="edge-scroll-speed">EDGE PAN SPEED</label>
       <input type="range" id="edge-scroll-speed" min=".5" max="2" step=".25" value="${settings.edgeScrollSpeed}">
       <div id="settings-keybinds-anchor"></div>
     </div>
 
     <div class="${pane('accessibility')}" data-pane="accessibility">
       <label class="toggle"><input id="high-contrast" type="checkbox" ${settings.highContrast?'checked':''}> Higher contrast interface</label>
-      <label class="toggle"><input id="colorblind" type="checkbox" ${settings.colorblind?'checked':''}> Colour-blind safe team colours <small>Swaps kingdom colours for a palette that stays distinct without red/green separation.</small></label>
+      <label class="toggle"><input id="colorblind" type="checkbox" ${settings.colorblind?'checked':''}> Color-blind safe team colors <small>Swaps kingdom colors for a palette that stays distinct without red/green separation.</small></label>
       <label class="toggle"><input id="reduced-motion" type="checkbox" ${settings.reducedMotion?'checked':''}> Reduce decorative motion</label>
     </div>
 
@@ -337,7 +340,7 @@ export function saveManagerMarkup(slots,{canSave=false,networkActive=false,repla
       ${s.exists
         ? `<p>${s.chapter?`Chapter ${esc(s.chapter)} · `:''}${esc(s.modeName)} · ${esc(s.factionName)}</p>
            <small>${esc(s.ageName)} · ${esc(s.mapName)} · ${formatTime(s.time)}</small>`
-        : `<p class="save-slot-blank">Empty slot — ready to record a kingdom.</p>`}
+        : `<p class="save-slot-blank">Empty slot · ready to save a match.</p>`}
     </div>
     <div class="save-slot-actions">
       ${canSave&&!networkActive?`<button type="button" class="secondary" data-save-slot="${esc(s.slotId)}">${uiIcon('save')}<span>${s.exists?'Overwrite':'Save'}</span></button>`:''}
@@ -366,7 +369,7 @@ export function saveManagerMarkup(slots,{canSave=false,networkActive=false,repla
   </div>`:'';
 
   return `<h2>Saved kingdoms & replays</h2>
-    <p class="modal-intro">${networkActive?'Multiplayer rooms reconnect through the room session. Local save slots and replays are available for solo battles and campaigns.':'Auto-save updates every minute during solo play. Use the three manual slots for separate realms, or replay recent solo battles.'}</p>
+    <p class="modal-intro">${networkActive?'Multiplayer rooms reconnect through the room session. Local save slots and replays are available for solo battles and campaigns.':'Auto-save updates every minute of match time during solo play. Use the three manual slots for separate matches, or watch recent solo replays.'}</p>
     <div class="save-slots-list">${rows}</div>
     ${replayRows}`;
 }

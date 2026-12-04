@@ -11,7 +11,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 export const SHRINE_CAPTURE_SECONDS=18;
 
 const RESOURCE_LABELS=Object.freeze({
-  wood:'Timber',
+  wood:'Trees',
   gold:'Gold ore',
   stone:'Stone quarry',
   food:'Berry grove',
@@ -20,7 +20,7 @@ const RESOURCE_LABELS=Object.freeze({
 const ROLE_CALLOUTS=Object.freeze({
   spearman:'3× vs Cavalry',
   skirmisher:'2.2× vs Archers · Zero Gold',
-  ram:'Bonus vs Buildings',
+  ram:'3× vs Buildings',
   catapult:'Castle Age Splash Siege · 4m Radius',
   trebuchet:'28m Fire Boulder Siege · 5.2m Splash',
   sentinel:'Heavy Shield Infantry',
@@ -29,11 +29,11 @@ const ROLE_CALLOUTS=Object.freeze({
   ironbreaker:'3 Armor Piercing · 1.5× vs Buildings',
   chukonu:'Short-Range 3-Bolt Volley',
   firelancer:'Explosive Gunpowder Cone Splash',
-  hero_alder:'Auto-Cast Hero · War Horn & Aegis',
-  hero_sun:'Auto-Cast Hero · Solar Heal & Volley',
-  hero_raven:'Auto-Cast Hero · Bloodlust & Axes',
-  hero_iron:'Auto-Cast Hero · Earthshaker & Forge',
-  hero_jade:'Auto-Cast Hero · Dragon Banner & Firestorm',
+  hero_alder:'War Horn Rally & Aegis Bastion',
+  hero_sun:'Solar Blessing & Sunfire Volley',
+  hero_raven:'Warband Charge & Storm of Axes',
+  hero_iron:'Earthshaker Slam & Ironclad Forge',
+  hero_jade:'Dragon Banner & Imperial Firestorm',
   monk:'Heals Allies · Converts Foes · Carries Relics',
   tradecart:'Market-to-Market Gold Caravan',
   tradecog:'Harbor-to-Harbor Merchant Vessel',
@@ -114,14 +114,14 @@ export function entityStatusText(sim,e){
     const unitLabel=e.water?'Food':(RESOURCE[e.type]||e.type);
     return visible?`${current} / ${initial} ${unitLabel}`:`${current} / ${initial} ${unitLabel} · last seen`;
   }
-  if(e.kind==='relic')return 'Sacred relic · Send a Monk to carry to a Monastery (+1.2 Gold/s)';
+  if(e.kind==='relic')return 'Sacred relic · Send a Healer to carry to a Monastery (+1.2 Gold/s)';
   if(e.kind==='shrine'){
     if(e.owner>=0){
       const label=e.owner===0?'Controlled by You':sim?.allied?.(0,e.owner)?`Controlled by ${sim.players[e.owner]?.name||'Ally'}`:`Controlled by ${sim.players[e.owner]?.name||'Enemy'}`;
-      return `${label} · +Gold`;
+      return `${label} · +0.55 Gold/s`;
     }
     const pct=Math.round(entityBarRatio(e)*100);
-    return pct>0?`Capturing ${pct}% (${Math.max(0,Math.ceil(SHRINE_CAPTURE_SECONDS-(e.progress||0)))}s left)`:'Neutral · Stand military within 7m';
+    return pct>0?`Capturing ${pct}% (${Math.max(0,Math.ceil(SHRINE_CAPTURE_SECONDS-(e.progress||0)))}s left)`:'Neutral · Move land combat troops within 7m';
   }
   const hp=Math.round(e.hp||0),max=Math.round(e.maxHp||1);
   if(e.kind==='building'&&e.progress<1)return `${hp} / ${max} HP · Building ${Math.floor(e.progress*100)}%`;
@@ -198,28 +198,34 @@ export function inspectorStatsMarkup(sim,e){
     const atk=unitAttackValue(sim,e);
     const arm=typeof sim?.unitArmor==='function'?sim.unitArmor(e):(d.armor||0);
     const rng=d.range?(d.range+(d.role==='ranged'&&!d.naval?(p.tech?.ranged||0):0)+(unitUpgradeSpec(sim,e.owner,e.type)?.rangeBonus||0)):0;
-    if(atk>0)add('swords','ATK',atk,'Attack damage');
+    if(atk>0)add('swords','ATK',d.burstCount>1?`${atk}×${d.burstCount}`:atk,d.burstCount>1?`Attack damage × ${d.burstCount}-bolt volley`:'Attack damage');
     else if(e.type==='monk'){
       add('church','HEAL',`${Math.round(12*(1+(p.tech?.sanctuary||0)*.4))}/s`,'Healing rate');
       const cd=Math.ceil(e.faithCooldown||0);
-      add('sun','FAITH',cd>0?`${cd}s`:'Ready','Monk conversion readiness');
+      add('sun','FAITH',cd>0?`${cd}s`:'Ready','Healer conversion readiness');
     }else if(e.type==='transport')add('anchor','LOAD',`${e.passengers?.length||0}/${d.capacity||8}`,'Embarked troops');
-    else if(d.role==='trade')add('coins','CARGO',`${Math.round(e.carry||0)}g`,'Gold carried on active trade route');
+    else if(d.role==='trade')add('coins','CARGO',`${Math.round(e.carry||0)} Gold`,'Gold carried on active trade route');
     add('shield','ARM',arm,'Armor rating');
     if(rng>0)add('target','RNG',`${rng}m`,'Action range');
     add('wind','SPD',unitSpeedValue(sim,e),'Movement speed');
     add('spyglass','VIS',`${typeof sim?.unitVision==='function'?sim.unitVision(e):(d.vision||15)}m`,'Line of sight');
     if(e.owner===0&&e.type!=='villager'&&e.type!=='fishingboat'&&e.type!=='cart'&&d.role!=='trade'){
       const stanceIcon=e.stance==='hold'?'shield-check':e.stance==='defensive'?'shield':'swords';
-      const stanceLabel=e.stance==='hold'?'Hold':e.stance==='defensive'?'Defensive':'Engage';
+      const stanceLabel=e.stance==='hold'?'Hold ground':e.stance==='defensive'?'Defensive':'Engage';
       add(stanceIcon,'STANCE',stanceLabel,'Current combat stance','stat-stance');
     }
-    if(e.carryingRelic)chips.push('<span class="stat-tag stat-veteran" title="Escort this Monk to an allied Monastery for permanent passive Gold">✦ Carrying Sacred Relic</span>');
+    if(e.carryingRelic)chips.push('<span class="stat-tag stat-veteran" title="Escort this Healer to an allied Monastery for steady gold">Carrying Sacred Relic</span>');
     if(e.vetRank>0){
       const vetNames=['','★ Veteran','★★ Elite','★★★ Champion'];
       chips.push(`<span class="stat-tag stat-veteran vet-tier-${e.vetRank}" title="${e.kills||0} confirmed kills · +${e.vetRank*10}% ATK & HP">${vetNames[e.vetRank]} (${e.kills||0})</span>`);
     }
-    const callout=ROLE_CALLOUTS[e.type];
+    let callout=ROLE_CALLOUTS[e.type];
+    if(e.type==='spearman'){
+      const antiCav=unitUpgradeSpec(sim,e.owner,'spearman')?.antiCav||3;
+      callout=`${antiCav}× vs Cavalry`;
+    }else if(d.hero&&callout){
+      callout=`${e.autoCast===false?'Hero':'Auto-Cast Hero'} · ${callout}`;
+    }
     if(callout)chips.push(`<span class="stat-tag" title="Unit specialty">${esc(callout)}</span>`);
     return `<div class="unit-attributes">${chips.join('')}</div>`;
   }
@@ -230,13 +236,17 @@ export function inspectorStatsMarkup(sim,e){
     const p=sim?.players?.[e.owner]||{age:0,tech:{}};
     const fort=p.tech?.fortification||0;
     const isMineOrAlly=e.owner===0||sim?.allied?.(0,e.owner);
-    const arm=1+wallArmorBonus(sim,e);
+    const alderArmor=['wall','gate','tower','bombard','keep'].includes(e.type)&&wonderPowerFor(sim,e.owner)?.faction==='alder'?4:0;
+    const arm=1+wallArmorBonus(sim,e)+alderArmor;
     if(d.damage&&e.progress>=1){
-      const dmg=Math.round(d.damage*(1+fort*.15));
-      const arrows=isMineOrAlly&&GARRISONS[e.type]?garrisonArrows(sim,e):0;
-      const volley=(d.volley||1)+arrows;
+      const totalDmg=d.damage*(1+fort*.15);
+      const baseVolley=Math.max(1,d.volley||1);
+      const isCannon=e.type==='bombard';
+      const arrows=!isCannon&&isMineOrAlly&&GARRISONS[e.type]?garrisonArrows(sim,e):0;
+      const volley=baseVolley+arrows;
+      const perShot=Math.round(totalDmg/baseVolley);
       const rng=d.range+(['tower','keep','bombard'].includes(e.type)?(p.tech?.arrowslits||0)*2:0);
-      add('swords','ATK',volley>1?`${dmg}×${volley}`:dmg,'Building attack & arrows per volley');
+      add('swords','ATK',volley>1?`${perShot}×${volley}`:Math.round(totalDmg),isCannon?'Cannonball splash damage':volley>1?`Damage per arrow × ${volley} arrows per volley`:'Building attack damage');
       add('target','RNG',`${rng}m`,'Defensive firing range');
     }
     add('shield','ARM',arm,'Building armor (higher against arrows)');
@@ -279,19 +289,19 @@ export function inspectorStatsMarkup(sim,e){
       const working=activeHarvesterCount(sim,e);
       add('pickaxe','ACTIVE',working,'Your units currently gathering here');
     }else{
-      chips.push('<span class="stat-tag">Explored Fog</span>');
+      chips.push('<span class="stat-tag">Last seen</span>');
     }
     return `<div class="unit-attributes">${chips.join('')}</div>`;
   }
 
   if(e.kind==='relic'){
     add('coins','YIELD','+1.2 Gold/s','Generates steady gold when enshrined inside a Monastery');
-    add('church','CARRY','Monk','Send a Monk to pick up and carry this Sacred Relic');
+    add('church','CARRY','Healer','Send a Healer to pick up and carry this Sacred Relic');
     return `<div class="unit-attributes">${chips.join('')}</div>`;
   }
 
   if(e.kind==='shrine'){
-    add('coins','YIELD','Gold','Generates steady gold while controlled');
+    add('coins','YIELD','+0.55 Gold/s','Generates steady gold while controlled');
     add('target','ZONE','7m','Capture perimeter radius');
     const state=e.owner===0?'Yours':e.owner>=0?(sim?.allied?.(0,e.owner)?'Allied':'Enemy'):'Neutral';
     add('landmark','CTRL',state,'Current shrine control');
@@ -302,8 +312,8 @@ export function inspectorStatsMarkup(sim,e){
 }
 
 /** Eyebrow header string showing affiliation, faction/owner, and age. */
-export function inspectorEyebrow(sim,e,listLength=1,buildingGroup=false){
-  if(listLength>1)return `${listLength} ${buildingGroup?'BUILDINGS':'UNITS'} SELECTED`;
+export function inspectorEyebrow(sim,e,listLength=1,buildingGroup=false,mixedGroup=false){
+  if(listLength>1)return `${listLength} ${mixedGroup?'ITEMS':buildingGroup?'BUILDINGS':'UNITS'} SELECTED`;
   if(!e)return 'THE FRONTIER';
   if(e.kind==='resource')return e.water?'COASTAL FISHERY':e.wildlife==='sheep'?'HERDABLE FLOCK':e.wildlife==='boar'?'WILD GAME':e.wildlife?'WILDLIFE':'NATURAL RESOURCE';
   if(e.kind==='relic')return 'SACRED RELIC';

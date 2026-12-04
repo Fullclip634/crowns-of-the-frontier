@@ -87,8 +87,10 @@ export function queuedResearchStates(sim,owner){
 export function researchButtonMarkup(sim,building,type,status){
   const def=TECHS[type],player=sim.players[building.owner],level=player.tech[type]+1;
   const name=def.max>1?`${def.name} ${level}`:def.name;
-  const disabled=!!status||player.age<def.age||player.tech[type]>=Math.min(def.max,player.age+1);
-  const detail=status||costText(Object.fromEntries(Object.entries(def.cost).map(([resource,amount])=>[resource,amount*level])));
+  const ageLocked=!status&&(player.age<def.age||player.tech[type]>=Math.min(def.max,player.age+1));
+  const reqAge=Math.max(def.age,player.tech[type]);
+  const disabled=!!status||ageLocked;
+  const detail=status||(ageLocked&&AGES[reqAge]?AGES[reqAge]:costText(Object.fromEntries(Object.entries(def.cost).map(([resource,amount])=>[resource,amount*level]))));
   return `<button data-research="${type}" data-building="${building.id}" title="${esc(def.desc)}" ${disabled?'disabled':''}${status?' data-research-pending':''}><span>${productionItemIcon(sim,{kind:'tech',type})}</span><strong>${name}</strong><small>${detail}</small></button>`;
 }
 
@@ -123,7 +125,7 @@ export function globalProductionItems(sim,owner=0,limit=8){
 
 export function globalQueueMarkup(items){
   if(!items?.length)return '';
-  return items.map(item=>`<button class="gq-item ${item.kind==='age'?'gq-age':item.kind==='tech'?'gq-tech':''}" data-production-select="${item.buildingId}" title="${esc(item.label)} (${item.remaining}s) · Click to focus"><span class="gq-icon">${item.icon}</span><span class="gq-time">${item.remaining}s</span>${item.queued>1?`<b class="gq-badge">${item.queued}</b>`:''}<i class="gq-fill" style="transform:scaleX(${(item.percent/100).toFixed(3)})"></i></button>`).join('');
+  return items.map(item=>`<button class="gq-item ${item.kind==='age'?'gq-age':item.kind==='tech'?'gq-tech':''}" data-production-select="${item.buildingId}" title="${esc(item.label)} (${item.remaining}s) · Select to focus"><span class="gq-icon">${item.icon}</span><span class="gq-time">${item.remaining}s</span>${item.queued>1?`<b class="gq-badge">${item.queued}</b>`:''}<i class="gq-fill" style="transform:scaleX(${(item.percent/100).toFixed(3)})"></i></button>`).join('');
 }
 
 const liveQueueStrips=new WeakMap();
@@ -147,7 +149,7 @@ export function updateGlobalQueueStrip(root,items){
   }
   for(let idx=0;idx<items.length;idx++){
     const item=items[idx],row=state.rows[idx];
-    const title=`${item.label} (${item.remaining}s) · Click to focus`;
+    const title=`${item.label} (${item.remaining}s) · Select to focus`;
     if(row.title!==title){row.title=title;row.btn.title=title;}
     const timeText=`${item.remaining}s`;
     if(row.time&&row.timeText!==timeText){row.timeText=timeText;row.time.textContent=timeText;}
@@ -189,11 +191,12 @@ export function scoreboardMarkup(sim){
     color:'#'+(p.color??FACTIONS[p.faction]?.color??0xc5ae76).toString(16).padStart(6,'0'),
     team:p.team??(i===0?1:2),
     age:AGE_ROMAN[Math.max(0,Math.min(3,p.age||0))],
+    ageName:AGES[Math.max(0,Math.min(3,p.age||0))],
     score:kingdomScore(sim,i),
     defeated:!!p.defeated,
     rel:i===0?'you':sim.allied?.(0,i)?'ally':'enemy',
   })).sort((a,b)=>Number(a.defeated)-Number(b.defeated)||b.score-a.score||a.owner-b.owner);
-  return `<div class="score-heading"><span>KINGDOM SCORES</span><button data-action="scoreboard" aria-label="Close scoreboard">${uiIcon('x')}</button></div><div class="score-rows">${rows.map(r=>`<div class="score-row ${r.rel} ${r.defeated?'defeated':''}"><i class="score-dot" style="background:${r.color}"></i><span class="score-name">${esc(r.name)}</span><span class="score-age" title="Age ${r.age}">${r.age}</span><strong class="score-val">${r.defeated?'—':r.score}</strong></div>`).join('')}</div>`;
+  return `<div class="score-heading"><span>KINGDOM SCORES</span><button data-action="scoreboard" aria-label="Close scoreboard">${uiIcon('x')}</button></div><div class="score-rows">${rows.map(r=>`<div class="score-row ${r.rel} ${r.defeated?'defeated':''}"><i class="score-dot" style="background:${r.color}"></i><span class="score-name">${esc(r.name)}</span><span class="score-age" title="${esc(r.ageName)}">${r.age}</span><strong class="score-val">${r.defeated?'—':r.score}</strong></div>`).join('')}</div>`;
 }
 
 /** Categorized Build Menu markup (Economy / Military / Defense) with desktop grid hotkey badges. */
@@ -208,8 +211,9 @@ export function categorizedBuildMarkup(sim,activeCategory='economy',{touch=false
     const locked=age<d.age;
     return `<button class="build-option ${locked?'locked':''}" data-build="${id}" ${locked?'disabled':''} title="${esc(d.desc)} · ${costText(cost)}"><span class="build-icon">${ICONS[id]}</span><strong>${esc(label)}</strong><small>${locked?AGES[d.age]:costText(cost)}</small></button>`;
   }).join('');
-  const placeHint=touch?'Tap open land to place. Tap Done building when finished.':'Choose open land to place. Hold Shift to place multiple buildings.';
-  return `<div class="floating-heading"><span>CONSTRUCTION</span><button data-action="cancel-build" aria-label="Close construction">${uiIcon('x')}</button></div><div class="build-tabs" role="tablist" aria-label="Building categories">${tabsHtml}</div><div class="build-grid">${cards}</div><p class="build-footnote">${tab.id==='defense'?'Walls: tap or drag a line, then choose Build wall. Gates snap directly onto existing walls.':placeHint}</p>`;
+  const placeHint=touch?'Tap open land to place. Tap Done building when finished.':'Click open land to place. Hold Shift to place multiple buildings.';
+  const wallHint=touch?'Walls: tap or drag a line, then tap Build wall. Gates snap onto existing walls.':'Walls: click or drag a line, then choose Build wall. Gates snap onto existing walls.';
+  return `<div class="floating-heading"><span>CONSTRUCTION</span><button data-action="cancel-build" aria-label="Close construction">${uiIcon('x')}</button></div><div class="build-tabs" role="tablist" aria-label="Building categories">${tabsHtml}</div><div class="build-grid">${cards}</div><p class="build-footnote">${tab.id==='defense'?wallHint:placeHint}</p>`;
 }
 
 /**
@@ -224,7 +228,7 @@ export function multiSelectCardsMarkup(ordered,maxVisible=18,sim){
     const ratio=Math.max(0,Math.min(1,(e.hp||0)/Math.max(1,e.maxHp||1)));
     const hpCls=ratio<=.35?'low':ratio<=.65?'mid':'';
     const name=UNITS[e.type]?unitLineDisplayName(sim,e.type,e.owner,UNITS[e.type].name):BUILDINGS[e.type]?.name||e.type;
-    return `<button type="button" class="sel-card ${hpCls}" data-focus-entity="${e.id}" title="${esc(name)} (${Math.round(e.hp)}/${Math.round(e.maxHp)} HP) · Click to isolate, Shift-click to remove"><span class="sel-card-icon">${UNITS[e.type]?unitLineIcon(sim,e.type,e.owner,'compact'):ICONS[e.type]||uiIcon('user-round')}</span><i class="sel-card-hp"><b style="width:${(ratio*100).toFixed(0)}%"></b></i></button>`;
+    return `<button type="button" class="sel-card ${hpCls}" data-focus-entity="${e.id}" title="${esc(name)} (${Math.round(e.hp)}/${Math.round(e.maxHp)} HP) · Select to isolate (Shift+click to remove)"><span class="sel-card-icon">${UNITS[e.type]?unitLineIcon(sim,e.type,e.owner,'compact'):ICONS[e.type]||uiIcon('user-round')}</span><i class="sel-card-hp"><b style="width:${(ratio*100).toFixed(0)}%"></b></i></button>`;
   }).join('');
   return `<div class="selection-cards" aria-label="Selected entities">${cards}${extra>0?`<span class="sel-card-more" title="${extra} more selected">+${extra}</span>`:''}</div>`;
 }

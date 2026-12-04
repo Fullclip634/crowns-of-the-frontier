@@ -10,11 +10,11 @@ export const DEFAULT_BINDINGS=Object.fromEntries(CONTROL_ACTIONS.map(a=>[a.id,a.
 const RESERVED=new Set(['escape','tab','shift','control','alt','meta','capslock','unidentified','dead']);
 const NAMED=new Set(['space','arrowup','arrowdown','arrowleft','arrowright','home','end','pageup','pagedown','insert','delete','enter','backspace']);
 export function normalizeKey(key){return key===' '?'space':String(key||'').toLowerCase();}
-export function keyLabel(key){return key==='space'?'Space':key.startsWith('arrow')?key.slice(5)[0].toUpperCase()+key.slice(6)+' arrow':key.length===1?key.toUpperCase():key[0]?.toUpperCase()+key.slice(1);}
+export function keyLabel(key){return key==='space'?'Space':key==='pageup'?'Page Up':key==='pagedown'?'Page Down':key.startsWith('arrow')?key.slice(5)[0].toUpperCase()+key.slice(6)+' arrow':key.length===1?key.toUpperCase():key[0]?.toUpperCase()+key.slice(1);}
 export function bindingErrors(bindings){
   const errors=[],used=new Map();
   for(const a of CONTROL_ACTIONS){const key=normalizeKey(bindings[a.id]);
-    if(!key||RESERVED.has(key)||/^[1-9]$/.test(key)||!(key.length===1||NAMED.has(key))){errors.push(`${a.label}: choose a single key. Escape, Tab, and 1–9 are reserved.`);continue;}
+    if(!key||RESERVED.has(key)||/^[1-9]$/.test(key)||!(key.length===1||NAMED.has(key))){errors.push(`${a.label}: choose a single key. Escape, Tab, Shift, CapsLock, F1–F12, and 1–9 are reserved.`);continue;}
     if(used.has(key))errors.push(`${a.label} and ${used.get(key)} both use ${keyLabel(key)}.`);else used.set(key,a.label);
   }return errors;
 }

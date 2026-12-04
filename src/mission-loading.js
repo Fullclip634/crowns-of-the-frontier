@@ -17,71 +17,71 @@ export const MISSION_CHRONICLES=Object.freeze({
     act:'ACT I · THE FOOTHOLD',
     date:'Spring of the First Charter',
     chronicle:[
-      'Beyond the broken border stones of Alder, the fertile green meadows have lain empty since the border wars burned the old villages to ash. Settlers and timberwrights now march north behind Marshal Elian’s banners to raise the first lasting foothold.',
-      'Yet smoke already curls from the northeastern ridge. Rival outriders have staked a forward camp in the hills—build a strong economy, muster a spear line, and drive them back before harvest turns to slaughter.',
+      'Beyond the old border stones, the green meadows have lain empty since earlier raids emptied the outlying villages. Settlers and builders now march north behind Marshal Elian’s banners to raise the first lasting foothold.',
+      'Smoke already rises from the northeastern ridge. Rival raiders have staked an outpost in the hills. Grow your village, muster a company of soldiers, and drive them out before they overrun your settlement.',
     ],
-    startingBase:'Pioneer Camp · Town Center, Mill, Barracks & Starting Timber Groves',
+    startingBase:'Frontier Camp · Town center, Mill, Barracks & Wood Groves',
     enemyIntel:'Northeastern Raider Outpost · Light Patrols',
-    terrainIntel:'Open Emerald Meadows · Natural Boulder Groves & Berry Thickets',
+    terrainIntel:'Open Emerald Meadows · Boulder Ridges & Berry Bushes',
     tip:'Keep villagers training continuously and use nearby boulder ridges to narrow enemy approaches.',
   },
   campaign2:{
     act:'ACT I · THE FOOTHOLD',
     date:'Month of High Waters',
     chronicle:[
-      'The eastern garrison has seized the far bank of the Old Stone Crossing, starving our northern forts of iron and grain. Quartermaster Sera’s heavy supply caravan waits behind our river palisade, ready to force the arched bridge.',
-      'The river cuts the battlefield in two. Fortify the western bridgehead, clear the enemy toll-towers watching the eastern span, and escort the caravan safely across before pushing on their garrison.',
+      'An enemy garrison holds the far bank of the Old Stone Crossing, cutting off supplies to the northern border. Quartermaster Sera’s supply caravan waits on the western approach, ready to cross the arched bridge.',
+      'The river splits the valley in two. Escort the caravan safely across the crossing—losing it ends the mission—then secure the eastern bank and break the rival settlement.',
     ],
-    startingBase:'Fortified River Bridgehead · Palisade Checkpoints, Watchtower & Supply Caravan',
-    enemyIntel:'Eastern Toll-Fort & River Garrison · Archers & Infantry',
+    startingBase:'Western River Camp · Town center, Watchtower & Supply Caravan',
+    enemyIntel:'Eastern River Garrison · Watchtower, Archers & Infantry',
     terrainIntel:'Winding Gorge River · Single Central Arched Stone Bridge',
-    tip:'Guard the Supply Caravan with infantry and clear the eastern toll-tower before rolling across the bridge.',
+    tip:'Escort the Supply Caravan with infantry and archers; losing the caravan immediately fails the mission.',
   },
   campaign3:{
     act:'ACT I · THE FOOTHOLD',
     date:'Autumn of Iron Ridge',
     chronicle:[
-      'Warlord Varek’s Raven warbands have smelled blood along Iron Ridge. Ahead of the storm, Castellan Maera’s masons have raised a battered outer stone wall and flanking watchtowers—but the great Castle Keep still awaits its cornerstone.',
-      'Eight escalating waves of raiders, armored knights, and battering rams will hurl themselves against your gates. Seal the rock passes, raise your Castle high, and break the warbands upon your battlements.',
+      'Warlord Varek’s warbands are massing along Iron Ridge. Castellan Maera’s masons have raised an outer stone wall, twin gatehouses, and flanking watchtowers, but the central Castle still needs to be built.',
+      'Eight escalating waves of raiders, knights, battering rams, and mangonels will test your perimeter. Raise your Castle, repair damaged walls between waves, and hold the ridge.',
     ],
-    startingBase:'Pre-Walled Ridge Stronghold · Perimeter Palisades, Stone Gate & Flanking Towers',
-    enemyIntel:'Warlord Varek · 8 Escalating Assault Waves (Rams & Trebuchets late)',
+    startingBase:'Walled Ridge Stronghold · Stone Walls, Twin Gatehouses & Flanking Towers',
+    enemyIntel:'Warlord Varek · 8 Escalating Assault Waves (Rams & Mangonels late)',
     terrainIntel:'Iron Ridge Escarpment · Natural Stone Outcrops Flanking the Approaches',
-    tip:'Repair walls during the lulls between waves and garrison villagers inside Towers when raiders reach the gate.',
+    tip:'Repair walls during the lulls between waves and garrison villagers inside Watchtowers when raiders reach the gate.',
   },
   campaign4:{
     act:'ACT I · THE FOOTHOLD',
     date:'Solstice of the Shrines',
     chronicle:[
-      'Three ancient stone monoliths ring the sunlit Valley of Shrines, remnants of a forgotten empire whose tribute vaults still draw merchants and warlords alike. Keeper Nalin warns that whoever unites all three shrines commands the gold of the entire valley.',
-      'Rocky crags divide the basin into natural lanes toward each shrine. Claim them swiftly, fortify the surrounding ridges with watchtowers, and hold all three banners for three full minutes—or shatter the rival capital directly.',
+      'Three stone shrines ring the sunlit Valley of Shrines, remnants of an older frontier whose trade tribute still draws rival banners. Keeper Nalin warns that whoever unites all three shrines commands the valley.',
+      'Rocky crags divide the basin into natural approaches toward each shrine. Claim them with land troops, fortify the ground around them with watchtowers, and hold all three for three minutes, or conquer the rival capital.',
     ],
     startingBase:'Valley Forward Town · Fortified Outpost, Stable & Starting Patrol',
-    enemyIntel:'Rival Shrine Claimants · Contesting All Three Valley Monoliths',
+    enemyIntel:'Rival Shrine Claimants · Contesting All Three Valley Shrines',
     terrainIntel:'Sacred Basin · Rock Ridges Funneling Toward Three Ancient Shrines',
     tip:'Build Watchtowers beside captured shrines so enemy raiding parties cannot easily flip them back.',
   },
   campaign5:{
     act:'ACT II · THE BORDER WARS',
-    date:'Siege of the Twin-Gate Citadel',
+    date:'Siege of the Walled Capital',
     chronicle:[
-      'Lord Draven has retreated behind the gleaming masonry of the Walled Capital—double curtain walls, iron portcullises, flanking watchtowers, and an inner Castle Keep overlooking the road. Arrows darken the sky before any footman can reach the stonework.',
-      'Marshal Elian has pitched a fortified forward siege camp across the southern flats. Raise Siege Workshops, construct Battering Rams and Trebuchets, shield their crews with armored infantry and healers, and tear down Draven’s gates.',
+      'Lord Draven has entrenched behind the stone curtain walls of the Walled Capital, supported by gatehouses, watchtowers, and an inner Castle overlooking the road.',
+      'Marshal Elian has pitched an Imperial forward camp across the southern flats. Raise Siege Workshops, build Battering Rams, Mangonels, or Trebuchets, escort them with infantry and healers, and tear down Draven’s gates.',
     ],
-    startingBase:'Forward Siege War-Camp · Castle-Age Economy, Barracks, Stable & Blacksmith',
-    enemyIntel:'Lord Draven · Double-Walled Citadel, Gatehouses, Watchtowers & Inner Keep',
+    startingBase:'Imperial Forward Camp · Imperial Age Economy, Barracks, Range, Stable, Monastery & Blacksmith',
+    enemyIntel:'Lord Draven · Walled Citadel, Gatehouses, Watchtowers & Inner Castle',
     terrainIntel:'Fortified Plains · Natural Cliff Shoulders Anchoring Enemy Ramparts',
-    tip:'Never send rams alone—pair them with armored Swordsmen and a Healer to absorb tower fire and enemy knight sallies.',
+    tip:'Never send rams alone. Pair them with armored Men-at-arms, villagers for repairs, and a Healer to sustain the escort.',
   },
   campaign6:{
     act:'ACT II · THE BORDER WARS',
     date:'Crossing of the Divided Sea',
     chronicle:[
-      'Beyond the western headlands lies the Divided Sea—a sapphire strait ruled by Corsair Admiral Rask and his coastal armada. His warships choke the fishing banks while his island fortress bristles with shore towers.',
-      'Admiral Iven has secured a walled harbor bay on the western strand. Launch fishing boats to feed your war chest, command the waves with escort Galleys, and carry a strike force across by Transport—or shatter his citadel with Imperial Siege Galleons.',
+      'Beyond the western headlands lies the Divided Sea, a wide strait patrolled by Corsair Admiral Rask. His ships threaten the fishing banks while shore towers watch the eastern beaches.',
+      'Admiral Iven has secured a western harbor bay. Launch fishing boats to grow your food supply, escort your Transports with Galleys, and land an army across the strait—or bombard his shore with Imperial Siege Galleons.',
     ],
-    startingBase:'Fortified Coastal Harbor · Working Docks, Quay Watchtowers & Fishing Fleet',
-    enemyIntel:'Corsair Admiral Rask · Eastern Coastal Fortress & Patrolling Warships',
+    startingBase:'Western Coastal Camp · Harbor, Watchtowers & Fishing Boat',
+    enemyIntel:'Corsair Admiral Rask · Eastern Coastal Settlement & Patrolling Warships',
     terrainIntel:'Wide Sea Channel · Fish-Rich Shallows & Landing Coves',
     tip:'Escort your Transport ships with Galleys, and build a forward Harbor on the enemy shore once your landing secures a beachhead.',
   },
@@ -89,169 +89,169 @@ export const MISSION_CHRONICLES=Object.freeze({
     act:'ACT II · THE BORDER WARS',
     date:'March of the Cinder Reach',
     chronicle:[
-      'Black basalt cliffs and choking ash fields guard the Ember Road—the only highland pass through the volcanic frontier. Ash-Lord Kaelen’s mountain warcamp straddles the high crags, pouring raiders down into the lowlands each night.',
-      'Natural volcanic rock barriers choke the central valley into a narrow killing ground. Seize the Ash Pass, lock it down with stone walls and towers, burn the raider camp feeding their front, and storm Ember Keep above the cliffs.',
+      'Dark basalt cliffs and ash fields guard the Ember Road, the only direct crossing through the volcanic frontier. Ash-Lord Kaelen’s camp straddles the high ground, sending raiders down into the lowlands.',
+      'Volcanic rock ridges narrow the central valley into a tight pass. Hold the Ash Pass with a watchtower or troops, destroy the rival barracks, and raze Kaelen’s town center.',
     ],
-    startingBase:'Basalt Foothold · Pre-Fortified Pass Camp, Towers & Highland Garrison',
-    enemyIntel:'Ash-Lord Kaelen · Fortified Mountain Camp & High-Ground Ember Keep',
+    startingBase:'Southwestern Foothold · Town center, Watchtower & Highland Garrison',
+    enemyIntel:'Ash-Lord Kaelen · Fortified Volcanic Settlement & High-Ground Patrols',
     terrainIntel:'Volcanic Cliffs · Impassable Basalt Ridges Forming Narrow Choke Passes',
-    tip:'High ground grants up to +25% bonus combat damage—take the ridge before committing to a major clash.',
+    tip:'High ground grants up to +25% bonus combat damage. Claim the central ridge before committing to a major fight.',
   },
   campaign8:{
     act:'ACT III · THE SHATTERED CROWN',
     date:'Shadow of the Deepwood',
     chronicle:[
-      'Ancient evergreen canopies have swallowed the old northern trade road. Forester Brann’s scouts report that rival raiders have carved hidden ambush camps deep inside the woodline, using the dense timber walls as impenetrable shields.',
-      'Only narrow forest trails link the clearings—seal them with cheap palisades and gates, expand your timber economy, sweep the hidden ambush camp, and break the fortified woodfort waiting beyond the canopy.',
+      'Old-growth evergreen canopies have overgrown the northern border road. Forester Brann’s scouts report rival garrisons entrenched inside the woodfort beyond the dense timber belts.',
+      'Narrow woodland trails link the clearings. Build a lumber camp, block flank trails with short wooden palisades, destroy the rival barracks, and clear the woodfort.',
     ],
-    startingBase:'Deepwood Clearing · Palisade Trailhead, Mill & Scouting Archers',
-    enemyIntel:'Hidden Forest Ambush Camp & Fortified Woodfort Beyond the Trails',
-    terrainIntel:'Blackwood Canopy · Impassable Dense Forest Walls & Narrow Ambush Lanes',
-    tip:'Use Scouts carefully along the forest lanes and block flank trails with short palisade walls to prevent worker raids.',
+    startingBase:'Deepwood Clearing · Town center, Mill & Starting Escort',
+    enemyIntel:'Deepwood Garrison · Fortified Woodfort Beyond the Forest Trails',
+    terrainIntel:'Deepwood Canopy · Dense Forest Belts & Narrow Woodland Lanes',
+    tip:'Scout the forest lanes early and block flank trails with short palisade walls to prevent worker raids.',
   },
   campaign9:{
     act:'ACT III · THE SHATTERED CROWN',
     date:'The Long Night of Frostmarch',
     chronicle:[
-      'Blizzards howl across Frostmarch as Siege-Master Torv encircles the northern palisade town in darkness. Cut off from the capital, Captain Sela’s garrison mans a fully walled winter perimeter with watchtowers burning against the snow.',
-      'Hold the town center through two and a half grueling minutes of coordinated night assaults until Dawn Relief arches over the ridge—then sally forth, smash the northern siege camp, and break Torv’s hold forever.',
+      'Winter winds sweep across Frostmarch as Siege-Master Torv encircles the northern frontier town. Cut off from the capital, Captain Sela’s garrison holds a walled stone perimeter against repeated assaults.',
+      'Keep your town center standing for two and a half minutes until relief archers arrive, then counterattack, destroy the rival barracks feeding their waves, and end the siege.',
     ],
-    startingBase:'Besieged Walled Winter Town · Complete Palisade Ring, Gatehouse & Watchtowers',
-    enemyIntel:'Siege-Master Torv · Multi-Wave Night Siege & Northern Siege Camp',
+    startingBase:'Besieged Winter Town · Stone Walls, Twin Gatehouses & Watchtowers',
+    enemyIntel:'Siege-Master Torv · Multi-Wave Winter Assaults & Northern Barracks',
     terrainIntel:'Frozen Tundra · Snow Drifts, Cliff Shoulders & Narrow Northern Road',
-    tip:'Keep villagers stationed behind the front gate to repair damaged palisades and towers during each assault wave.',
+    tip:'Keep villagers stationed near the front gates to repair damaged stone walls and towers between waves.',
   },
   campaign10:{
     act:'ACT III · THE SHATTERED CROWN',
     date:'Battle for the Shattered Crown',
     chronicle:[
-      'Every road of the frontier war converges on the Shattered Crown—a towering plateau of stone ramps and cliff walls where Valkor the Usurper flies his stolen imperial standard above a massive summit fortress.',
-      'Queen Maren leads your royal staging citadel from the southern valley. Fight up the cliff ramps to claim the central summit ridge, advance to the Imperial Age, and topple Valkor’s mountain stronghold to unite the realm.',
+      'The northern border campaign converges on the Shattered Crown, a high stone plateau where Valkor the Usurper flies his banner above a fortified citadel.',
+      'Queen Maren leads your staging settlement from the southern valley. Fight up the slopes to hold the central summit ridge, advance to the Imperial Age, and destroy both Valkor’s Castle and Town center.',
     ],
-    startingBase:'Royal Staging Citadel · Walled Southern Stronghold, Castle-Age Army & Siege Ready',
-    enemyIntel:'Valkor the Usurper · Imperial Summit Keep, Walled Citadels & Household Guard',
-    terrainIntel:'Towering Highland Plateaus · Natural Cliff Walls & Contested Summit Ramps',
-    tip:'Raise a Castle on the central summit ridge to dominate the high ground and stage Trebuchets against Valkor’s Keep.',
+    startingBase:'Southern Staging Citadel · Walled Stronghold & Castle-Age Garrison',
+    enemyIntel:'Valkor the Usurper · Castle-Age Citadel, Castle & Household Guard',
+    terrainIntel:'Highland Plateaus · Steep Rock Ridges & Contested Central Summit',
+    tip:'Raise a Castle on the central summit ridge to hold the high ground and stage Trebuchets against Valkor’s fortifications.',
   },
   campaign11:{
     act:'ACT IV · LEGENDS OF THE REALM',
     date:'Siege of the Iron Ring',
     chronicle:[
-      'Disaster has struck the royal expedition. Your grand Stone Citadel sits in the heart of the valley—fully fortified with high walls, three iron gatehouses, watchtowers, and an inner Castle Keep—yet THREE rival warlord armies have closed a ring of steel around your perimeter.',
-      'Lord Korr’s Northern Siege Camp, General Syra’s Eastern Outriders, and Iron-Captain Drax’s Southern Vanguard strike from all sides. Hold your great citadel against the encirclement until the Western Allied Relief Kingdom smashes through the mountain pass and builds a forward war-camp to turn the tide!',
+      'Your central stone citadel stands in the middle of the valley—fortified with stone walls, four gatehouses, watchtowers, and an inner Castle—while two rival warlords close in from the north, east, and south.',
+      'Lord Korr presses the north and south gates while General Syra raids from the east. Hold your citadel for 105 seconds until Western Relief breaks through the mountain pass, then strike out together and defeat both warlords.',
     ],
-    startingBase:'GRAND WALLED CENTRAL CITADEL · Castle Keep, Full Stone Walls, 3 Gatehouses, 4 Towers, Full Economy',
-    enemyIntel:'SURROUNDED · 3 Separate Enemy Bases (North, East & South Warlords)',
-    terrainIntel:'Encircled Valley · Natural Stone Ridges Framing 3 Defensible Gate Approaches',
-    tip:'Defend all three gates with rapid-response Knights and Healers—when the Western Allied Relief Army arrives, strike out together to crush each enemy camp one by one.',
+    startingBase:'Central Stone Citadel · Castle, Full Stone Walls, 4 Gatehouses, 4 Towers & Full Economy',
+    enemyIntel:'Encircled · Lord Korr (North Citadel & Southern Outpost) & General Syra (East)',
+    terrainIntel:'Encircled Valley · Stone Ridges Framing Four Gate Approaches',
+    tip:'Defend all four gates with mobile Knights and Healers. Once Western Relief arrives, focus one enemy capital at a time.',
   },
   campaign12:{
     act:'ACT IV · LEGENDS OF THE REALM',
     date:'Defense of the Sundered Pass',
     chronicle:[
-      'Towering, impassable stone mountains split the Sundered Pass into three razor-thin valleys. With barely enough stone for a full fortress, your engineers must use the jagged cliff walls themselves—sealing only the narrow gaps with gates and watchtowers.',
-      'To the north, your Allied Border Garrison holds the upper pass against relentless Imperial assaults. Lock down the mountain gaps, march beside your ally to smash the central Fortress Gate, and trigger the collapse of the eastern watchline!',
+      'Steep granite mountains divide the Sundered Pass into three narrow valleys. With limited stone to spare, use the cliff walls themselves and seal only the narrow gaps with walls, gates, and watchtowers.',
+      'To the north, your Northern Ally holds the upper pass against enemy pressure. Secure the gaps, break Iron-Marshal Garen’s central fortress to seize its war chest, and march on the Eastern Empire.',
     ],
-    startingBase:'Western Valley Citadel + Active Allied Northern Border Garrison (Team Ally)',
-    enemyIntel:'2 Fortified Imperial Armies · Central Gatehouse Fortress & Eastern Capital',
-    terrainIntel:'Impassable Granite Cliff Ranges · 3 Narrow Natural Mountain Chokepoints',
-    tip:'You only need short wall lines and a Gatehouse in each cliff gap—save your stone for Castles behind the chokepoints!',
+    startingBase:'Western Valley Citadel + Allied Northern Garrison',
+    enemyIntel:'2 Fortified Castle-Age Armies · Central Pass Fortress & Eastern Capital',
+    terrainIntel:'Granite Cliff Ranges · 3 Narrow Mountain Chokepoints',
+    tip:'Short wall lines and a Gatehouse seal each cliff gap cleanly, saving stone for Castles behind the pass.',
   },
   campaign13:{
     act:'ACT IV · LEGENDS OF THE REALM',
     date:'March of the Fallen Banner',
     chronicle:[
-      'Your border province has fallen overnight. Cut off without a single building or villager, your Sovereign rides out of the Deepwood shadows at the head of a handpicked Royal Vanguard—Knights, Marksmen, Swordsmen, and Field Healers.',
-      'Cut through the forest ambushes and break the raiders besieging the walled village of Oakhold. The moment the besiegers fall, Oakhold’s gates will swing open and the ENTIRE walled settlement will swear fealty to your command—expanding the war across the frontier!',
+      'Cut off without a town or villagers, your Sovereign rides through the Blackwood trails at the head of a royal guard of Knights, Archers, Men-at-arms, and Healers.',
+      'Fight through the forest ambush and destroy the raider barracks and watchtower besieging the walled village of Oakhold. Once relieved, Oakhold joins your banner so you can rebuild and march north on Warlord Malrik.',
     ],
-    startingBase:'NO STARTING BASE · Elite Royal Vanguard Army (Sovereign, Knights, Archers, Healers)',
-    enemyIntel:'Besieging Raider Camp + 2 Northern & Eastern Warlord Citadels',
-    terrainIntel:'Dense Forest Corridors · Narrow Ambush Trails Opening Into Walled Oakhold Valley',
-    tip:'Keep your Healers behind your Knights to preserve every soldier until you liberate Oakhold and inherit its full town!',
+    startingBase:'No Starting Base · Royal Guard (Sovereign, Knights, Archers, Men-at-arms & Healers)',
+    enemyIntel:'Oakhold Raider Camp + Warlord Malrik’s Northern Citadel',
+    terrainIntel:'Dense Forest Corridors · Narrow Trails Opening Into Walled Oakhold',
+    tip:'Keep your Healers behind your Knights to preserve every soldier until Oakhold is liberated.',
   },
   campaign14:{
     act:'ACT IV · LEGENDS OF THE REALM',
     date:'War of the Three Crowns',
     chronicle:[
-      'The final reckoning for the entire frontier has arrived. Across a vast realm divided by rivers, arched bridges, and craggy stone ridges, your Royal Citadel stands beside an Allied Imperial Fortress in a grand two-kingdom coalition.',
-      'Across the eastern passes await two towering rival Imperial Citadels—each walled, garrisoned, and commanding distinct battle doctrines. Coordinate with your ally, fortify the river crossings and cliff gaps, weather their grand counter-offensive, and shatter both enemy capitals!',
+      'Across a broad basin divided by twin rivers, stone bridges, and rocky ridges, your fortress stands beside Queen Maren’s northern stronghold in a 2v2 coalition war.',
+      'Two walled Castle-Age rivals hold the eastern banks. Coordinate with Queen Maren, advance to the Imperial Age, hold the river crossings, and destroy both enemy capitals.',
     ],
-    startingBase:'Fortified Imperial Staging Citadel + Full Allied Coalition Fortress (2v2 Grand War)',
-    enemyIntel:'2 Full Imperial Rival Citadels · Coordinated Multi-Front Siege & Cavalry Armies',
-    terrainIntel:'Sprawling 360×360 Grand Realm · River Bridges, Cliff Chokepoints & Forest Lanes',
-    tip:'Use the Alliance menu to share surplus resources with your AI ally and drop minimap flares to coordinate pushes.',
+    startingBase:'Walled Castle-Age Citadel + Queen Maren’s Northern Fortress (2v2)',
+    enemyIntel:'Sunward Usurper & Raven Warlord · Walled Eastern Citadels',
+    terrainIntel:'Twin Rivers · Arched Stone Bridges, Cliff Ridges & Woodland Flanks',
+    tip:'Use the Alliance panel to share surplus resources and War Comms (Alt+1–4) to coordinate assaults with Queen Maren.',
   },
   campaign15:{
     act:'ACT V · THE GREAT FRONTIER WAR',
     date:'Siege of Ironfall Sanctuary',
     chronicle:[
-      'Four warlord banners have closed around Ironfall Sanctuary—Warlord Vex’s raiders, Siege-Master Krag’s Ironhold foundry, Emir Soliman’s Sunward citadels, and High Overlord Draven himself. Yet sheer mountain cliffs and a roaring waterfall lock the valley down to one single narrow stone bridgehead.',
-      'Inside the sanctuary, your walled citadel stands shoulder-to-shoulder with Marshal Rowan’s fortress, backed by rich sheltered mines and fertile fields. Hold the narrow pass together, use War-Comms (Alt+1..4) to coordinate assaults and supplies, and break out to crush all four enemy capitals!',
+      'Four hostile warlords have closed around Ironfall Sanctuary: Warlord Vex’s raiders, Siege-Master Krag’s Ironhold camp, Emir Soliman’s Sunward citadel, and Overlord Draven’s fortress. Sheer mountain cliffs and a waterfall funnel every approach into a single narrow pass.',
+      'Inside the valley, your walled citadel stands beside Marshal Rowan’s fortress with sheltered mines and forests. Hold the pass together, coordinate with War Comms (Alt+1–4), and clear every main building of all four enemy bases.',
     ],
-    startingBase:'Two Full Ready Walled Citadels (You + Marshal Rowan) + Fortified Narrow Pass Gatehouse & Sheltered Mines',
-    enemyIntel:'4 Rival Warlord Bases (2 Forward Stockades + 2 Eastern Fortresses) · Live Voiced Warlord Comms',
-    terrainIntel:'Ironfall Pass (380×380) · Waterfall Gorge, One Narrow Bridgehead Chokepoint & Sheltered Highland Valley',
-    tip:'Keep villagers repairing the narrow pass gatehouse and towers while Marshal Rowan reinforces; open War Comms (Alt+1) when ready to counter-attack together!',
+    startingBase:'Two Walled Citadels (You + Marshal Rowan) · Fortified Pass Gatehouse & Sheltered Mines',
+    enemyIntel:'4 Rival Bases (2 Forward Camps + 2 Eastern Fortresses)',
+    terrainIntel:'Ironfall Pass · Waterfall Gorge, Narrow Chokepoint & Sheltered Valley',
+    tip:'Keep villagers repairing the pass gatehouse and towers while Marshal Rowan reinforces; press Alt+1 (Attack) or open War Comms when ready to counterattack together.',
   },
   campaign16:{
     act:'ACT V · THE GREAT FRONTIER WAR',
     date:'Battle of Waterfall Gorge',
     chronicle:[
-      'A towering two-tier cascade feeds the turquoise gorge dividing west from east. Three ways cross the torrent: a burning central stone bridge, a southern timber trestle, and a shallow northern ford where cavalry can splash straight across.',
-      'Lady Vaelen’s Sunward citadel holds the northern bluffs beside your camp. Coordinate with her through War-Comms, watch the shallow ford for flank raids, and shatter Lord Korr and General Syra across the gorge.',
+      'A two-tier waterfall feeds the canyon river dividing west from east. Three ways cross the water: a central stone bridge, a southern bridge, and a shallow northern ford where cavalry can wade across.',
+      'Lady Vaelen’s Sunward citadel holds the northern bluffs beside your camp. Coordinate with War Comms, guard the northern ford against flank raids, and clear both Lord Korr and General Syra from the gorge.',
     ],
-    startingBase:'2v2 Ready Walled Valley Fortresses (You + Lady Vaelen) with Stone & Timber Crossings',
-    enemyIntel:'Lord Korr (Ironhold Siege) & General Syra (Raven Flank Riders)',
-    terrainIntel:'Waterfall Gorge (360×360) · Two-Tier Waterfall, Stone & Timber Bridges + Walkable Shallow Ford',
-    tip:'Guard the shallow northern ford with towers or spearmen—General Syra loves wading cavalry across to raid workers.',
+    startingBase:'Walled Valley Fortresses (You + Lady Vaelen) · Two Bridges & Northern Ford',
+    enemyIntel:'Lord Korr (Ironhold Siege) & General Syra (Raven Riders)',
+    terrainIntel:'Waterfall Gorge · Two-Tier Waterfall, Two Bridges & Walkable Northern Ford',
+    tip:'Guard the shallow northern ford with towers or spearmen; General Syra sends cavalry across it to raid villagers.',
   },
   campaign17:{
     act:'ACT V · THE GREAT FRONTIER WAR',
     date:'Winter of the Frozen Falls',
     chronicle:[
-      'Bitter snow sweeps down Frostfall Cliff as ice floes drift beneath two narrow bridges. Across the frozen river, three enemy camps—circular wooden palisade stockades and Jarl Skald’s alpine stronghold—prepare a relentless winter siege.',
-      'Jarl Torin’s northern bastion guards your flank. Hold the snowy crossings together, burn the outer palisade camps first to choke their siege flow, and march on Jarl Skald.',
+      'Snow sweeps down Frostfall Cliff as ice floes drift down the canyon river. Beyond two bridges and a shallow northern ford, two forward camps and Jarl Skald’s alpine stronghold prepare a winter siege.',
+      'Jarl Torin’s northern bastion guards your flank. Watch all three river crossings, clear the forward camps first to cut off enemy siege pressure, and march east on Jarl Skald.',
     ],
-    startingBase:'2v3 Walled Frozen Citadels (You + Jarl Torin) Facing Three Winter War-Camps',
-    enemyIntel:'Frost Raiders Stockade, Iron Siege Camp & Jarl Skald’s Alpine Fortress',
-    terrainIntel:'Frostfall Siege (360×360) · Snow Waterfall, Drifting Ice Floes, Stone & Timber Bridges',
-    tip:'Use War Comms → Hold Pass (Alt+2) during early siege waves, then strike the forward stockades together.',
+    startingBase:'Walled Frozen Bastions (You + Jarl Torin) Facing Three Winter Forces',
+    enemyIntel:'Frost Raiders Camp, Iron Siege Camp & Jarl Skald’s Alpine Fortress',
+    terrainIntel:'Frostfall Siege · Snow Cliffs, Icy River, Two Bridges & Shallow Northern Ford',
+    tip:'Watch the shallow northern ford as well as both bridges; use War Comms (Alt+2) early, then strike the forward camps together.',
   },
   campaign18:{
     act:'ACT V · THE GREAT FRONTIER WAR',
     date:'Expedition to the Emerald Lagoon',
     chronicle:[
-      'Far south beyond the frontier ridges lies a tropical world of giant banyan canopies, coral turquoise reefs, and stepped mossy stone temples. Two jungle warlords have fortified the eastern deltas around the sacred Emerald Temple Shrine.',
-      'March alongside Admiral Iven across stone delta bridges and the shallow coral ford. Seize the ancient shrine to fuel your treasury and topple both jungle strongholds.',
+      'Along the southern coast, banyan groves, coral reefs, and stepped stone temples overlook the river delta. Two rival warlords have fortified the eastern banks around the Emerald Temple Shrine.',
+      'March alongside Admiral Iven across the delta bridges and shallow coral ford. Claim the central shrine for extra gold and clear both rival strongholds.',
     ],
-    startingBase:'2v2 Ready Coastal Citadels (You + Admiral Iven) in the Tropical Jungle Biome',
-    enemyIntel:'Warlord Kael (Raven) & Temple Warden Arak (Ironhold) Guarding the Temple Lagoon',
-    terrainIntel:'Temple Lagoon (360×360) · Jungle Waterfall, Banyan & Palm Forests, Ancient Stone Temples & Coral Ford',
-    tip:'Capturing the central Emerald Temple Shrine delivers +400 Gold immediately to accelerate your Imperial push.',
+    startingBase:'Walled Coastal Citadels (You + Admiral Iven)',
+    enemyIntel:'Warlord Kael (Raven) & Temple Warden Arak (Ironhold)',
+    terrainIntel:'Temple Lagoon · Jungle Waterfall, Banyan & Palm Groves, Stone Temples & Coral Ford',
+    tip:'Capturing the central Emerald Temple Shrine (or clearing either rival base first) awards +400 Gold toward your push.',
   },
   campaign20:{
-    act:'CHAPTER XX · GRAND FINALE · LIMESTONE VALE',
+    act:'ACT V · THE GREAT FRONTIER WAR',
     date:'The Siege of Limestone Vale',
     chronicle:[
-      'Across a sprawling emerald valley cut by a winding turquoise river and towering chiseled limestone cliffs, Warden Corvin commands his tiered ridge citadel and eastern toll watchpost. Sunlit clearings, ancient shrines, sacred relics, and abundant hunting grounds lie between your terraced settlement and his gates.',
-      'Weather Corvin’s opening crossing raids while building your economy, Blacksmith upgrades, and Siege Workshop. Seize the eastern bank across the gravel ford, shatter his toll outpost, and march your siege train up the cliff ramp to topple Warden Corvin’s hilltop stronghold!',
+      'Across a broad river valley framed by stratified limestone cliffs, Warden Corvin holds an elevated ridge castle and eastern toll watchpost. Clearings, the valley shrine, sacred relics, and wild game lie between your terraced village and his gates.',
+      'Weather Corvin’s crossing raids while building your economy, Blacksmith upgrades, and Siege Workshop. Seize the eastern bank across the ford, clear his toll watchpost, and bring down both his ridge Castle and Town center.',
     ],
-    startingBase:'Western Terraced Farming Village · Castle Age + Hero General + Sheep & Wild Game',
-    enemyIntel:'Warden Corvin (Boss Hero) · River Toll Watchpost, Ridge Gatehouse & Elevated Stone Citadel',
-    terrainIntel:'Limestone Vale (400×400 Huge Finale) · Stratified Limestone Cliffs, Twin Turquoise River Fords, Sacred Relics & Valley Shrine',
-    tip:'Herd your starting sheep, capture the southern Emerald Vale Shrine for passive gold, and raise a Siege Workshop before crossing the ford.',
+    startingBase:'Western Terraced Village · Castle Age, Hero General, Sheep & Wild Game',
+    enemyIntel:'Warden Corvin · River Toll Watchpost, Ridge Gatehouse & Elevated Castle',
+    terrainIntel:'Limestone Vale · Limestone Cliffs, Twin River Fords, Sacred Relics & Valley Shrine',
+    tip:'Herd your starting sheep, capture the southern Emerald Vale Shrine for passive gold, and build a Siege Workshop before crossing the ford.',
   },
   campaign19:{
     act:'ACT V · THE GREAT FRONTIER WAR',
-    date:'The Reckoning of Deepwood Ravine',
+    date:'The Clash of Deepwood Ravine',
     chronicle:[
-      'Every surviving empire converges upon Deepwood Ravine, where a central road and narrow forest passes cut through the cliffs. The armies arrive in full Imperial Age battle array.',
-      'Queen Maren commands your northern wing while Forgemaster Borin brings Ironhold trebuchets to your south. Lead the three-kingdom alliance across the ravine and break all three hostile empires!',
+      'Six Imperial kingdoms converge upon Deepwood Ravine, where a central road and two woodland passes break through steep stone cliffs.',
+      'Queen Maren commands your northern wing while Dragon Marshal Lin brings Jade Empire crossbows, fire lancers, and siege to your south. Lead the three-kingdom alliance across the ravine and defeat all three rival empires.',
     ],
-    startingBase:'3v3 Full Imperial Age Coalition Citadels (You + Queen Maren + Forgemaster Borin)',
-    enemyIntel:'Overlord Malrik (Ironhold), Khan Varek (Raven) & Sultan Zafar (Sunward) Imperial Armies',
-    terrainIntel:'Deepwood Ravine (360×360) · Central Ravine Road & Walled Woodland Passes',
-    tip:'Use War Comms → Attack! (Alt+1) to concentrate all three allied armies on one enemy empire at a time.',
+    startingBase:'Three Imperial Age Citadels (You + Queen Maren + Dragon Marshal Lin)',
+    enemyIntel:'Overlord Malrik (Ironhold), Khan Varek (Raven) & Sultan Zafar (Sunward)',
+    terrainIntel:'Deepwood Ravine · Cliff Walls, Central Road & Two Woodland Passes',
+    tip:'Use War Comms (Alt+1) to focus all three allied armies on one enemy empire at a time.',
   },
 });
 
@@ -293,24 +293,24 @@ function miniRouteMapSvg(missionId){
 
 const MODE_CHRONICLES=Object.freeze({
   koth:{
-    startingBase:'Frontier Settlement · Race for the Central Monument',
-    enemyIntel:'Rival Commander contesting the central hill monument',
-    tip:'Send an early garrison to capture the central monument at (0, 0), then fortify the high ground around it with watchtowers and walls to hold the 3-minute countdown.',
+    startingBase:'Frontier Settlement · Race for the Central Hill Shrine',
+    enemyIntel:'Rival Commander contesting the central hill shrine',
+    tip:'Send an early force to capture the central hill shrine, then fortify nearby approaches with watchtowers and walls to hold the 3-minute countdown.',
   },
   deathmatch:{
-    startingBase:'Imperial Age Treasury (10,000 Food/Wood · 6,000 Gold · 4,000 Stone) + Full Military Halls',
-    enemyIntel:'Imperial Age Rival · Immediate Large-Scale Warfare',
-    tip:'Start training armies and researching upgrades from second one! Drop extra barracks, stables, and siege workshops immediately to spend your vast Imperial war chest.',
+    startingBase:'Imperial Age Treasury (10,000 Food/Wood · 6,000 Gold · 4,000 Stone) + Military Buildings',
+    enemyIntel:'Imperial Age Rival · Immediate Large-Scale Battle',
+    tip:'Begin training troops and researching upgrades right away. Build extra barracks, stables, and siege workshops to put your Imperial treasury to work.',
   },
   siege:{
-    startingBase:'Mountain-Backed Stone Castle · Keep, Curtain Walls, Gatehouses & Starting Garrison',
-    enemyIntel:'Fortified Rival Siege War-Camp across Iron Pass with Rams, Trebuchets & Heavy Cavalry',
-    tip:'Station villagers near your gates to repair masonry under ram fire, use your Keep and towers to thin infantry, and counter-push with siege engines once their first wave breaks.',
+    startingBase:'Mountain-Backed Stone Castle · Castle, Curtain Walls, Gatehouses & Starting Garrison',
+    enemyIntel:'Rival Siege Army across Iron pass with Rams, Mangonels & Cavalry',
+    tip:'Keep villagers near your gates to repair masonry under ram fire, use your Castle and towers to thin infantry, and counterattack with siege once their first push breaks.',
   },
   endless:{
-    startingBase:'Fortified Castle Age Citadel · Keep, Stone Curtain Walls, Twin Gatehouses, Military Halls & Hero General',
-    enemyIntel:'Escalating Siege Horde · Infantry, Cavalry, Siege Engines & Every-5th-Wave Boss Warlord Heroes',
-    tip:'Repair outer walls between waves, research Castle & Imperial unit-line upgrades (Halberdier, Champion, Arbalester, Paladin), and reinvest wave plunder bounties into towers and armies.',
+    startingBase:'Fortified Castle Age Citadel · Castle, Stone Walls, Twin Gatehouses, Military Buildings & Hero General',
+    enemyIntel:'Escalating Assault Waves · Infantry, Cavalry, Siege & a Warlord Boss Every 5th Wave',
+    tip:'Repair outer walls between waves, research Castle and Imperial unit promotions (Pikeman to Halberdier, Crossbowman to Arbalester, Cavalier to Paladin), and reinvest wave bounties.',
   },
 });
 
@@ -343,11 +343,13 @@ export function missionLoadingMarkup(options={}){
     `Your banner of ${factionDef.name} deploys across ${mapDef.name}. ${mapDef.desc}`,
   ];
   const startingBase=chronicle?.startingBase||modeChronicle?.startingBase||(mapId==='bastion'?'Pre-Walled Stone Bastion · Towers & Gatehouse Ready':`Frontier Settlement · ${AGES[options.startAge??mission?.age??0]||'Frontier Age'}`);
-  const enemyIntel=chronicle?.enemyIntel||modeChronicle?.enemyIntel||(mode==='custom'?`${(options.slots?.length||4)-1} Rival & Allied Kingdoms · Custom Rules`:`Rival Commander (${diffDef.name})`);
+  const activeSlots=(options.slots||[]).filter(s=>s&&s.enabled!==false);
+  const customOthers=Math.max(1,activeSlots.length?activeSlots.length-(options.spectator?0:1):3);
+  const enemyIntel=chronicle?.enemyIntel||modeChronicle?.enemyIntel||(mode==='custom'?`${customOthers} Active Kingdoms · Custom Rules`:`Rival Commander (${diffDef.name})`);
   const terrainIntel=chronicle?.terrainIntel||`${mapDef.name} · ${mapDef.desc}`;
   const customRule=mode==='custom'&&options.victory?VICTORY_RULES[options.victory]:null;
   const primaryGoal=mission?.objective||(customRule?`${customRule.name}: ${customRule.desc}`:modeDef.objective)||'Eliminate the opposing forces.';
-  const tip=chronicle?.tip||modeChronicle?.tip||'Use natural cliffs, rivers, and dense tree lines as free fortifications to conserve stone and timber.';
+  const tip=chronicle?.tip||modeChronicle?.tip||'Use natural cliffs, rivers, and dense tree lines as natural barriers to save stone and wood.';
 
   const leftVisual=mission
     ? `<div class="chronicle-map-card">
@@ -360,7 +362,7 @@ export function missionLoadingMarkup(options={}){
             <p>“${esc(script?.intro||mission.desc)}”</p>
           </div>
         </div>
-        ${boss?`<div class="chronicle-boss-strip">${uiIcon('swords')}<div><small>RIVAL WARLORD · ${esc(boss.fortress)}</small><strong>${esc(boss.name)}</strong><span>${esc(boss.title)}</span></div></div>`:''}
+        ${boss?`<div class="chronicle-boss-strip">${uiIcon('swords')}<div><small>RIVAL COMMANDER · ${esc(boss.fortress)}</small><strong>${esc(boss.name)}</strong><span>${esc(boss.title)}</span></div></div>`:''}
       </div>`
     : `<div class="chronicle-map-card skirmish-card">
         <div class="chronicle-emblem-stage">
@@ -419,7 +421,7 @@ export function missionLoadingMarkup(options={}){
               <small>PRIMARY ORDERS</small>
               <p>${esc(primaryGoal)}</p>
             </div>
-            ${sideQuest?`<div class="chronicle-side-pill"><small>OPTIONAL SIDE QUEST · ${esc(sideQuest.rewardText)}</small><p>${esc(sideQuest.title)} — ${esc(sideQuest.text)}</p></div>`:''}
+            ${sideQuest?`<div class="chronicle-side-pill"><small>SIDE QUEST · ${esc(sideQuest.rewardText)}</small><p>${esc(sideQuest.title)}: ${esc(sideQuest.text)}</p></div>`:''}
           </div>
           ${mission?`<p class="chronicle-field-tip">${uiIcon('book-open')} <strong>Tactical Tip:</strong> ${esc(tip)}</p>`:''}
         </section>
@@ -428,7 +430,7 @@ export function missionLoadingMarkup(options={}){
       <footer class="chronicle-footer">
         <div class="chronicle-progress-wrap" id="chronicle-progress-wrap" role="status" aria-live="polite">
           <div class="chronicle-progress-meta">
-            <span id="chronicle-status-text">Marshalling forces &amp; carving frontier terrain…</span>
+            <span id="chronicle-status-text">Preparing battlefield &amp; forces…</span>
             <strong id="chronicle-percent">15%</strong>
           </div>
           <div class="chronicle-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="15" id="chronicle-progressbar">
@@ -437,7 +439,7 @@ export function missionLoadingMarkup(options={}){
         </div>
         <button type="button" class="chronicle-begin-btn hidden" id="chronicle-begin-btn" data-action="chronicle-begin">
           ${uiIcon('swords')}
-          <span>Sound the Horns — Begin Battle</span>
+          <span>Begin Battle</span>
           ${uiIcon('chevron-right')}
         </button>
       </footer>

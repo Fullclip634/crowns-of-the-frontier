@@ -43,7 +43,7 @@ export class WallPlacement{
 
 export function wallPlacementPlan(sim,draft,workerIds,owner=0,requireVisibility=false){
   const panMessage='Drag to move the map. Choose Place wall to continue.';
-  const empty={segments:[],count:0,cost:{},canBuild:false,message:draft.panning?panMessage:'Tap a start, then an end. Or drag a wall line.',from:null,to:null};
+  const empty={segments:[],count:0,cost:{},canBuild:false,message:draft.panning?panMessage:'Select a start, then an end, or drag a wall line.',from:null,to:null};
   if(!finite(draft.start)||!finite(draft.end)||[draft.start,draft.end].some(p=>Math.abs(p.x)>sim.halfWorld||Math.abs(p.z)>sim.halfWorld))return empty;
   const visible=point=>requireVisibility?sim.canSee(owner,point):owner!==0||sim.isVisible(point.x,point.z);
   const walls=sim.entities.filter(entity=>entity.kind==='building'&&entity.hp>0&&entity.owner===owner&&['wall','gate'].includes(entity.type));
@@ -87,9 +87,9 @@ export function wallPlacementPlan(sim,draft,workerIds,owner=0,requireVisibility=
   }
   const workers=workerIds.map(id=>sim.get(id)).filter(unit=>unit?.type==='villager'&&unit.owner===owner&&unit.hp>0&&!unit.embarked);
   const ageReady=sim.players[owner].age>=BUILDINGS.wall.age,canBuild=count>0&&workers.length>0&&ageReady&&!draft.panning;
-  const skipped=[blocked&&`${blocked} blocked`,unaffordable&&`${unaffordable} beyond budget`,reused&&`${reused} already built`].filter(Boolean);
+  const skipped=[blocked&&`${blocked} blocked`,unaffordable&&`${unaffordable} insufficient resources`,reused&&`${reused} already built`].filter(Boolean);
   const attachment=anchorStart?.type==='wood'&&anchorEnd?.type==='wood'&&exactFits?' Joined to both trees.':'';
-  const message=draft.panning?panMessage:!workers.length?'Select a villager to build these walls.':!ageReady?`Advance to the ${AGES[BUILDINGS.wall.age]} to build stone walls.`
-    :skipped.length?`${count?count+' ready. ':''}${skipped.join(' · ')}.`:!count?'Choose another end point to extend the wall.':`${count} ${count===1?'section':'sections'} ready.${attachment}`;
+  const message=draft.panning?panMessage:!workers.length?'Select a villager to build these walls.':!ageReady?`Advance to the ${AGES[BUILDINGS.wall.age]} to build walls.`
+    :skipped.length?`${count?`${count} ${count===1?'section':'sections'} ready. `:''}${skipped.join(' · ')}.`:!count?'Choose another end point to extend the wall.':`${count} ${count===1?'section':'sections'} ready.${attachment}`;
   return {segments,count,cost,canBuild,message,from,to:exactFits?end:buildTo,angle:-Math.atan2(end.z-from.z,end.x-from.x),reverse,blocked,unaffordable,reused,start:copy(draft.start),end:copy(draft.end)};
 }

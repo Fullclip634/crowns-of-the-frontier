@@ -24,7 +24,7 @@ export class BattleChatPanel {
   }
   connection(connected){this.connected=connected;if(!connected){clearTimeout(this.pendingTimer);if(this.pending)this.pending.awaiting=false;}this.refresh();this.hint();}
   hint(){this.status.textContent=this.connected?(this.channel.value==='team'?'Team: only human allies in this battle.':'All: everyone in this battle.'):'Disconnected. Reconnect to send; your draft stays here.';}
-  refresh(){this.submit.disabled=!this.connected||!!this.pending?.awaiting;const badge=this.root.querySelector('#chat-unread');badge.hidden=!this.unread;badge.textContent=this.unread>99?'99+':String(this.unread);this.toggle.setAttribute('aria-label',this.unread?`Open battle chat, ${this.unread} unread messages`:'Open battle chat');}
+  refresh(){this.submit.disabled=!this.connected||!!this.pending?.awaiting;const badge=this.root.querySelector('#chat-unread');badge.hidden=!this.unread;badge.textContent=this.unread>99?'99+':String(this.unread);this.toggle.setAttribute('aria-label',this.unread?`Open battle chat, ${this.unread} unread ${this.unread===1?'message':'messages'}`:'Open battle chat');}
   open(focus=!matchMedia('(pointer:coarse)').matches){if(!this.room)return;this.onOpen();this.panel.hidden=false;this.toggle.hidden=true;this.toggle.setAttribute('aria-expanded','true');this.root.classList.add('chat-open');this.unread=0;this.refresh();this.layout();this.log.scrollTop=this.log.scrollHeight;if(focus)this.input.focus({preventScroll:true});}
   close(focus=true){const wasOpen=this.opened;this.panel.hidden=true;this.toggle.hidden=!this.room;this.toggle.setAttribute('aria-expanded','false');this.root.classList.remove('chat-open');if(this.panel.contains(document.activeElement))document.activeElement.blur();if(focus&&wasOpen)this.toggle.focus({preventScroll:true});}
   layout(){
@@ -36,7 +36,7 @@ export class BattleChatPanel {
     const channel=this.channel.value,requestId=this.pending?.text===text&&this.pending.channel===channel?this.pending.requestId:`${Date.now().toString(36)}-${Math.random().toString(36).slice(2,10)}`,draft=this.input.value;
     if(!this.send(text,this.channel.value,requestId)){this.connection(false);return;}
     this.pending={requestId,draft,text,channel,awaiting:true};this.refresh();this.status.textContent='Sending…';
-    this.pendingTimer=setTimeout(()=>{if(this.pending?.requestId!==requestId)return;this.pending.awaiting=false;this.refresh();this.status.textContent='Waiting for confirmation. Your draft is here; Send safely retries.';},5000);
+    this.pendingTimer=setTimeout(()=>{if(this.pending?.requestId!==requestId)return;this.pending.awaiting=false;this.refresh();this.status.textContent='Waiting for confirmation. Your message is kept; press Send to retry.';},5000);
   }
   error(message){clearTimeout(this.pendingTimer);this.pending=null;this.refresh();this.status.textContent=message;}
   receive(message,history=false){

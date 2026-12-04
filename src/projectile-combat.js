@@ -4,6 +4,7 @@ import {projectileWeapon,siegeProjectile,attackInterval,releaseDelay,flightDurat
 import {projectileActor as actor,restoreProjectileState,nextProjectileId} from './projectile-state.js';
 import {forEachNearbyUnit} from './spatial-buckets.js';
 import {wonderPowerFor} from './heroes.js';
+import {unitUpgradeSpec} from './unit-upgrades.js';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const clone=value=>JSON.parse(JSON.stringify(value));
 const targetAllowed=(sim,shot,target)=>target?.hp>0&&!target.embarked&&sim.hostile(shot.owner,target.owner);
@@ -16,8 +17,10 @@ function rangedAttackInterval(sim,entity){
   if(entity.kind==='building'&&['tower','keep','bombard'].includes(entity.type)&&(pl.tech?.arrowslits||0)>0)interval/=1.2;
   if(entity.kind==='unit'){
     if((entity.buffHasteUntil||0)>sim.time)interval/=1.25;
+    const upg=unitUpgradeSpec(sim,entity.owner,entity.type);
+    if(upg?.reloadMult&&upg.reloadMult!==1)interval*=upg.reloadMult;
     if(def?.role==='ranged'&&sim.faction(entity.owner)?.rangedRate)interval/=sim.faction(entity.owner).rangedRate;
-    if((def?.role==='ranged'||def?.role==='siege')&&wonderPowerFor(sim,entity.owner)?.faction==='jade')interval/=1.25;
+    if((def?.role==='ranged'||def?.role==='siege'||entity.type==='firelancer')&&wonderPowerFor(sim,entity.owner)?.faction==='jade')interval/=1.25;
   }
   return interval;
 }
@@ -30,7 +33,8 @@ function release(sim,shot){
   const pl=sim.players?.[source.owner];
   const def=source.kind==='building'?BUILDINGS[source.type]:UNITS[source.type];
   const buildingRangeBonus=source.kind==='building'&&['tower','keep','bombard'].includes(source.type)?(pl?.tech?.arrowslits||0)*2:0;
-  const range=source.kind==='building'?def.range+buildingRangeBonus+target.r:Math.max(def.range+(def.role==='ranged'&&!def.naval?(pl?.tech?.ranged||0):0)+target.r,target.kind==='building'?target.r+3:0);
+  const unitRangeBonus=source.kind==='unit'?(unitUpgradeSpec(sim,source.owner,source.type)?.rangeBonus||0):0;
+  const range=source.kind==='building'?def.range+buildingRangeBonus+target.r:Math.max(def.range+(def.role==='ranged'&&!def.naval?(pl?.tech?.ranged||0):0)+unitRangeBonus+target.r,target.kind==='building'?target.r+3:0);
   if(distance(source,target)>range+.15)return false;
   source.heading=Math.atan2(target.x-source.x,target.z-source.z);
   shot.stage='flight';shot.entity=actor(source);shot.victim=actor(target);shot.aim={x:target.x,z:target.z};

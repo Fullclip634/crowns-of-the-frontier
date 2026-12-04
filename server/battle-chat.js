@@ -14,7 +14,7 @@ export class BattleChat {
     if(Array.from(text).length>CHAT_LENGTH)return {error:`Keep messages within ${CHAT_LENGTH} characters.`};
     const requestId=typeof input.requestId==='string'&&/^[a-z0-9-]{1,64}$/i.test(input.requestId)?input.requestId:null;
     const existing=requestId&&this.messages.find(message=>message.senderSide===player.side&&message.requestId===requestId);
-    if(existing)return existing.text===text&&existing.channel===input.channel?{message:existing,duplicate:true}:{error:'That message identifier has already been used.'};
+    if(existing)return existing.text===text&&existing.channel===input.channel?{message:existing,duplicate:true}:{error:'That message was already sent.'};
     const recent=(this.rates.get(player)||[]).filter(stamp=>now-stamp<CHAT_WINDOW);
     if(recent.length>=CHAT_BURST)return {error:'Please wait a few seconds before sending more messages.'};
     recent.push(now);this.rates.set(player,recent);

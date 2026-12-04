@@ -44,7 +44,7 @@ export const UNIT_UPGRADE_TECH_DEFS=Object.freeze({
   },
   halberdier:{
     name:'Halberdier',
-    desc:'Promotes all Pikemen to Imperial Halberdiers: +70 base HP, +7 attack, +2 armor, 4.2× vs cavalry, and heavy poleaxe armor.',
+    desc:'Promotes all Pikemen to Imperial Halberdiers (+35 HP, +3 attack, +1 armor over Pikeman; 4.2× vs cavalry).',
     at:['barracks'],cost:{food:300,gold:400},max:1,age:3,time:42,requires:'pikeman',upgradesUnit:'spearman',upgradeTier:2,
   },
   longswordsman:{
@@ -54,7 +54,7 @@ export const UNIT_UPGRADE_TECH_DEFS=Object.freeze({
   },
   champion:{
     name:'Champion',
-    desc:'Promotes all Longswordsmen to Imperial Champions: +85 base HP, +10 attack, +2 armor, bonus building damage, and greatsword plate.',
+    desc:'Promotes all Longswordsmen to Imperial Champions (+45 HP, +5 attack, +1 armor over Longswordsman; bonus building damage).',
     at:['barracks'],cost:{food:420,gold:240},max:1,age:3,time:45,requires:'longswordsman',upgradesUnit:'swordsman',upgradeTier:2,
   },
   crossbowman:{
@@ -64,7 +64,7 @@ export const UNIT_UPGRADE_TECH_DEFS=Object.freeze({
   },
   arbalester:{
     name:'Arbalester',
-    desc:'Promotes all Crossbowmen to Imperial Arbalesters: +35 base HP, +6 attack, +2 range, faster volleys, and steel arbalest.',
+    desc:'Promotes all Crossbowmen to Imperial Arbalesters (+15 HP, +3 attack, +1 range over Crossbowman; 10% faster volleys).',
     at:['range'],cost:{food:350,gold:280},max:1,age:3,time:42,requires:'crossbowman',upgradesUnit:'archer',upgradeTier:2,
   },
   cavalier:{
@@ -74,7 +74,7 @@ export const UNIT_UPGRADE_TECH_DEFS=Object.freeze({
   },
   paladin:{
     name:'Paladin',
-    desc:'Promotes all Cavaliers to Imperial Paladins: +115 base HP, +11 attack, +2 armor, and full gilded barded warhorse armor.',
+    desc:'Promotes all Cavaliers to Imperial Paladins (+65 HP, +6 attack, +1 armor over Cavalier).',
     at:['stable'],cost:{food:650,gold:450},max:1,age:3,time:50,requires:'cavalier',upgradesUnit:'knight',upgradeTier:2,
   },
 });

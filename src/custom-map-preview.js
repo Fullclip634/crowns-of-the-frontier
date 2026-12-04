@@ -131,13 +131,13 @@ function loadTerrain(preview){
   status.textContent='Generating battlefield…';
   let worker;
   try{worker=new Worker(new URL('./sim-worker.js',import.meta.url),{type:'module',name:'crowns-map-preview'});}
-  catch{status.textContent='Terrain overview · cliff positions are approximate.';return;}
+  catch{status.textContent='Terrain overview · detailed cliffs and spawns load when the match starts.';return;}
   const finish=()=>{
     clearTimeout(timeout);
     worker.terminate();
     if(preview.cancelTerrain===finish)preview.cancelTerrain=null;
   };
-  const failed=()=>{finish();status.textContent='Terrain overview · cliff positions are approximate.';};
+  const failed=()=>{finish();status.textContent='Terrain overview · detailed cliffs and spawns load when the match starts.';};
   const timeout=setTimeout(failed,7000);
   preview.cancelTerrain=finish;
   worker.addEventListener('error',failed);

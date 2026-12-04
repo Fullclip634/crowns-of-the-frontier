@@ -4,12 +4,12 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 
 /** Concise medieval fieldcraft tips displayed along the bottom of the startup loading screen. */
 export const STARTUP_TIPS=Object.freeze([
-  'Anchor short stone walls between natural cliffs and dense forests to fortify vast valleys at minimal stone cost.',
-  'Command the high ground — troops fighting downhill deal up to +25% bonus damage across mountain passes.',
-  'Spearmen shatter cavalry charges, archers cut down spearmen, and armored knights sweep unguarded bowmen.',
-  'Keep Battering Rams escorted by infantry and Healers — once a gate breaks, troops pour straight through the breach.',
-  'Shelter villagers inside Town Centers, Watchtowers, and Castles during raids to turn defenses into arrow volleys.',
-  'Use the Alliance panel in multi-kingdom battles to gift surplus gold, wood, or stone to an allied stronghold.',
+  'Anchor short palisades or stone walls between natural cliffs and dense forests to fortify valleys efficiently.',
+  'Hold the high ground on tactical terrain maps: troops fighting downhill gain up to +25% bonus damage.',
+  'Spearmen counter cavalry, archers pick off spearmen, and armored knights overrun unguarded archers.',
+  'Escort Battering Rams with infantry and villagers: villagers repair rams, while healers keep their escort alive.',
+  'Garrison villagers or ranged troops inside Town centers, Watchtowers, and Castles to heal and add extra arrow volleys.',
+  'Use the Alliance panel in team battles to send surplus food, wood, gold, or stone to an ally.',
 ]);
 
 /** Pure HTML generator for the full-screen AAA medieval startup loading screen. */

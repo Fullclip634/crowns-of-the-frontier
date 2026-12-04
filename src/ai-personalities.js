@@ -6,7 +6,7 @@ export const AI_PERSONALITIES=Object.freeze({
   balanced:{
     id:'balanced',
     name:'Balanced Marshal',
-    desc:'Adapts economy, fortifications, and counter-armies evenly.',
+    desc:'Balances villager growth, raiding parties, and counter-armies evenly.',
     attackFactor:1,
     raidFactor:1,
     workerFactor:1,
@@ -15,7 +15,7 @@ export const AI_PERSONALITIES=Object.freeze({
   rusher:{
     id:'rusher',
     name:'Vanguard Rusher',
-    desc:'Pressures early with swift raiding columns and relentless skirmishes.',
+    desc:'Attacks early with smaller, frequent raiding columns and fewer villagers.',
     attackFactor:.72,
     raidFactor:.78,
     workerFactor:.85,
@@ -24,7 +24,7 @@ export const AI_PERSONALITIES=Object.freeze({
   boomer:{
     id:'boomer',
     name:'Economic Boomer',
-    desc:'Expands villagers and age upgrades rapidly before unleashing grand armies.',
+    desc:'Trains more villagers first and holds off attacks to field larger armies later.',
     attackFactor:1.35,
     raidFactor:1.32,
     workerFactor:1.25,
@@ -33,7 +33,7 @@ export const AI_PERSONALITIES=Object.freeze({
   turtle:{
     id:'turtle',
     name:'Iron Bastion',
-    desc:'Fortifies strongholds and holds defensive lines before counter-marching.',
+    desc:'Plays defensively, withdraws early from bad fights, and delays major offensives.',
     attackFactor:1.4,
     raidFactor:1.15,
     workerFactor:1.05,
@@ -42,7 +42,7 @@ export const AI_PERSONALITIES=Object.freeze({
   admiral:{
     id:'admiral',
     name:'Sea Admiral',
-    desc:'Prioritizes harbors, warships, and flanking landings across waterways.',
+    desc:'Balances economy and steady attacks with extra emphasis on coastal harbors on water maps.',
     attackFactor:.95,
     raidFactor:1.05,
     workerFactor:1,

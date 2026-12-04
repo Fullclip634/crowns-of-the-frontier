@@ -18,7 +18,7 @@ export const AI_HEALTH_LEVELS=Object.freeze([100,90,80,70,60,50]);
 
 export const POPULATION_LIMITS=Object.freeze([40,60,80,120,160]);
 
-export const BATTLE_SIZES={spacious:{name:'Spacious',size:240,desc:'2.25× standard area'},large:{name:'Large',size:320,desc:'4× standard area'},huge:{name:'Huge',size:400,desc:'6.25× standard area'},vast:{name:'Vast',size:480,desc:'9× standard area'},epic:{name:'Epic',size:560,desc:'12.25× standard area'}};
+export const BATTLE_SIZES={spacious:{name:'Spacious',size:240,desc:'240 × 240 · Compact'},large:{name:'Large',size:320,desc:'320 × 320 · Standard'},huge:{name:'Huge',size:400,desc:'400 × 400 · Large'},vast:{name:'Vast',size:480,desc:'480 × 480 · Wide'},epic:{name:'Epic',size:560,desc:'560 × 560 · Huge'}};
 export const PLAYER_COLORS=[0x48abc2,0xe07566,0xe6c064,0x73b67b,0xb98ed2,0x66cec0,0xe69b58,0xc3cdd5];
 // Okabe and Ito's colour-blind safe set. Team colour is the only thing telling
 // armies apart, and the default palette separates red from green by hue alone —
@@ -32,9 +32,9 @@ export const VICTORY_RULES={
   annihilation:{name:'Destroy all buildings',desc:'A kingdom is eliminated when its last building falls, including walls and foundations. Its remaining army surrenders. Your alliance wins when every opposing kingdom is eliminated.'},
   capital:{name:'Capital conquest',desc:'Destroy every town center belonging to each opposing kingdom. Losing the last town center eliminates that kingdom.'},
   conquest:{name:'Total conquest',desc:'Destroy all opposing buildings and units. Surviving villagers can rebuild. Your alliance must eliminate every opposing kingdom.'},
-  regicide:{name:'Regicide (Crownfall)',desc:'Every kingdom starts with a Sovereign King and a Castle. Assassinating a rival’s Sovereign eliminates their entire kingdom immediately.'},
-  relic:{name:'Sacred Relic victory',desc:'Capture and enshrine every Sacred Relic on the battlefield across your alliance’s Monasteries and hold them for 180 seconds, or eliminate every opposing kingdom.'},
-  shrine:{name:'Sacred Shrines (Dominion)',desc:'Capture and hold all 3 central Ancient Shrines across your alliance for 180 seconds, or eliminate every opposing kingdom.'},
+  regicide:{name:'Regicide (Crownfall)',desc:'Every kingdom starts with a Sovereign and a Castle. Defeating a rival’s Sovereign eliminates their entire kingdom immediately.'},
+  relic:{name:'Sacred Relic victory',desc:'Capture and enshrine every Sacred Relic on the battlefield across your alliance’s Monasteries and hold them for 3 minutes, or eliminate every opposing kingdom.'},
+  shrine:{name:'Ancient Shrines (Dominion)',desc:'Capture and hold all central Ancient Shrines across your alliance for 3 minutes, or eliminate every opposing kingdom.'},
 };
 export const CUSTOM_HOLD_VICTORY_SECONDS=180;
 const LEGACY_RELIC_GOAL=5;
@@ -295,12 +295,13 @@ export function installCustomBattle(Simulation){
       if(leader!==null){
         if(this.customRelicHold.team!==leader){
           this.customRelicHold={team:leader,seconds:0};
-          const friendly=leader===this.players[0]?.team;
-          this.emit('notice',{message:friendly?'Your alliance holds every Sacred Relic! Defend your Monasteries for 03:00 to win!':`Team ${leader} has enshrined every Sacred Relic! 03:00 until Relic Victory!`,tone:friendly?'':'warning'});
+          const friendly=!this.options.spectator&&leader===this.players[0]?.team;
+          this.emit('notice',{message:friendly?'Your alliance holds every Sacred Relic. Defend your Monasteries for 3 minutes to win.':`Team ${leader} has enshrined every Sacred Relic. 3 minutes until Relic victory.`,tone:friendly?'':'warning'});
         }
         this.customRelicHold.seconds+=dt;
         if(this.customRelicHold.seconds>=CUSTOM_HOLD_VICTORY_SECONDS){
-          finishTeamVictory(this,leader,leader===this.players[0]?.team?'Your alliance secured Sacred Relic Victory!':`Team ${leader} claimed Sacred Relic Victory.`);
+          const friendly=!this.options.spectator&&leader===this.players[0]?.team;
+          finishTeamVictory(this,leader,friendly?'Your alliance secured Sacred Relic victory.':`Team ${leader} claimed Sacred Relic victory.`);
         }
       }else if(this.customRelicHold.team!==null||this.customRelicHold.seconds>0){
         this.customRelicHold={team:null,seconds:0};
@@ -316,12 +317,13 @@ export function installCustomBattle(Simulation){
       if(leader!==null){
         if(this.customShrineHold.team!==leader){
           this.customShrineHold={team:leader,seconds:0};
-          const friendly=leader===this.players[0]?.team;
-          this.emit('notice',{message:friendly?'Your alliance controls every Ancient Shrine! Hold them for 03:00 to win!':`Team ${leader} controls every Ancient Shrine! 03:00 until Dominion Victory!`,tone:friendly?'':'warning'});
+          const friendly=!this.options.spectator&&leader===this.players[0]?.team;
+          this.emit('notice',{message:friendly?'Your alliance controls every Ancient Shrine. Hold them for 3 minutes to win.':`Team ${leader} controls every Ancient Shrine. 3 minutes until Dominion victory.`,tone:friendly?'':'warning'});
         }
         this.customShrineHold.seconds+=dt;
         if(this.customShrineHold.seconds>=CUSTOM_HOLD_VICTORY_SECONDS){
-          finishTeamVictory(this,leader,leader===this.players[0]?.team?'Your alliance held the Sacred Shrines and won!':`Team ${leader} held every Ancient Shrine.`);
+          const friendly=!this.options.spectator&&leader===this.players[0]?.team;
+          finishTeamVictory(this,leader,friendly?'Your alliance held the Ancient Shrines and won.':`Team ${leader} held every Ancient Shrine.`);
         }
       }else if(this.customShrineHold.team!==null||this.customShrineHold.seconds>0){
         this.customShrineHold={team:null,seconds:0};
@@ -374,7 +376,7 @@ export function installCustomBattle(Simulation){
       const player=this.players[owner];if(player.defeated)continue;
       const {buildings,hasTownCenter,units,hasKing}=kingdoms[owner];
       const eliminated=this.options.victory==='regicide'?!hasKing:this.options.victory==='capital'?!hasTownCenter:this.options.victory==='conquest'?!buildings&&!units:!buildings;
-      if(eliminated)this.eliminateKingdom(owner,this.options.victory==='regicide'?'Sovereign defeated':'Victory condition reached');
+      if(eliminated)this.eliminateKingdom(owner,this.options.victory==='regicide'?'Sovereign defeated':'Kingdom eliminated');
       if(this.options.revealRemnants&&!player.defeated&&!hasTownCenter&&buildings<=5&&!this.revealedOwners.includes(owner)){
         this.revealedOwners.push(owner);this.emit('remnants-revealed',{owner,name:player.name});this.updateFog();
       }
