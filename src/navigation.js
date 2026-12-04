@@ -1,7 +1,7 @@
 import {blockWallConnections} from './walls.js';
 import {BUILDINGS} from './data.js';
 import {blockBridgeNavigation,bridgeNavigationGrid,bridgeStepClear,bridgePointClear,bridgeUnitClearance,BRIDGE_CLEARANCE} from './bridge-navigation.js';
-import {fortificationStepClear} from './melee-contact.js';
+import {alliedGatePathClearance,fortificationStepClear} from './melee-contact.js';
 const MAX_BUILDING_RADIUS=Math.max(...Object.values(BUILDINGS).map(definition=>definition.r||0));
 const constructionGrids=new WeakMap();
 
@@ -149,23 +149,26 @@ function finishResourceApproach(sim,grid,unit,target,range,route){
   const point={x:target.x+(last.x-target.x)*range/distance,z:target.z+(last.z-target.z)*range/distance},limit=sim.halfWorld-3;
   // A coarse cell center can sit just outside tool reach. Finish within that
   // navigable space; never shorten the route through a resource or a wall.
-  if(Math.abs(point.x)<=limit&&Math.abs(point.z)<=limit&&clearSegment(sim,grid,last,point))route.push(point);return route;
+  if(Math.abs(point.x)<=limit&&Math.abs(point.z)<=limit&&clearSegment(sim,grid,last,point)&&alliedGatePathClearance(sim,unit.owner)?.(last,point)!==false)route.push(point);return route;
 }
 
 export function findPath(sim,e,dest,range=0,normalOverride=null){
   const grid=unitNavigationGrid(sim,e,normalOverride),size=sim.gridSize||80,half=sim.halfWorld||80;
   const radius=bridgeUnitClearance(e),naval=!!sim.unitDefinition(e).naval,pointClear=point=>naval||bridgePointClear(sim.options?.map,point.x,point.z,radius);
-  const accessible=(x,z,escape)=>naval||bridgePointClear(sim.options?.map,x,z,radius)&&(!escape||bridgeStepClear(sim.options?.map,e.x,e.z,x,z,radius)&&fortificationStepClear(sim,e,e.x,e.z,x,z));
+  const gateClear=naval?null:alliedGatePathClearance(sim,e.owner);
+  const accessible=(x,z,escape)=>naval||bridgePointClear(sim.options?.map,x,z,radius)&&
+    (escape?bridgeStepClear(sim.options?.map,e.x,e.z,x,z,radius)&&fortificationStepClear(sim,e,e.x,e.z,x,z):(!gateClear||gateClear({x,z},{x,z})));
   const nearest=(cell,point,labels=null,region=0,escape=false)=>{if(!grid[cell.z*size+cell.x]&&(!labels||labels[cell.z*size+cell.x]===region)&&accessible(cell.x*2-half+1,cell.z*2-half+1,escape))return cell;let best=null,score=Infinity;
     for(let ring=1;ring<12;ring++){for(let z=Math.max(0,cell.z-ring);z<=Math.min(size-1,cell.z+ring);z++)for(let x=Math.max(0,cell.x-ring);x<=Math.min(size-1,cell.x+ring);x++)if(!grid[z*size+x]&&(!labels||labels[z*size+x]===region)){const wx=x*2-half+1,wz=z*2-half+1;if(!accessible(wx,wz,escape))continue;const n=Math.hypot(wx-point.x,wz-point.z)+Math.hypot(wx-e.x,wz-e.z)*.005;if(n<score){score=n;best={x,z};}}if(best&&score<ring*2)return best;}return best;};
-  const requested=sim.cell(dest.x,dest.z),exact=!grid[requested.z*size+requested.x]&&pointClear(dest),startCell=sim.cell(e.x,e.z),a=nearest(startCell,e,null,0,true);
+  const cellPoint=id=>({x:id%size*2-half+1,z:Math.floor(id/size)*2-half+1});
+  const requested=sim.cell(dest.x,dest.z),exact=!grid[requested.z*size+requested.x]&&pointClear(dest)&&(!gateClear||gateClear(dest,dest)),startCell=sim.cell(e.x,e.z),a=nearest(startCell,e,null,0,true);
   const area=range>0&&Number.isFinite(dest.r);
   let b=nearest(requested,dest);
   if(!a||!b&&!area){e.pathStatus='blocked';return[];}
   const traffic=crowdCosts(sim,e);
   const start=a.z*size+a.x;let end=b?b.z*size+b.x:-1;
-  if(!area&&start===end){e.pathStatus='ready';return finishResourceApproach(sim,grid,e,dest,range,[exact?{x:dest.x,z:dest.z}:{x:b.x*2-half+1,z:b.z*2-half+1}]);}
-  if(!traffic&&exact&&clearSegment(sim,grid,e,dest)){e.pathStatus='ready';return[{x:dest.x,z:dest.z}];}
+  if(!area&&start===end&&(!gateClear||gateClear(e,exact?dest:cellPoint(start)))){e.pathStatus='ready';return finishResourceApproach(sim,grid,e,dest,range,[exact?{x:dest.x,z:dest.z}:{x:b.x*2-half+1,z:b.z*2-half+1}]);}
+  if(!traffic&&exact&&(!gateClear||gateClear(e,dest))&&clearSegment(sim,grid,e,dest)){e.pathStatus='ready';return[{x:dest.x,z:dest.z}];}
   const labels=navigationRegions(sim,grid);let goals=null;
   // A mine, drop site or combat target can be approached from multiple sides.
   // Choose a reachable cell within working range instead of forcing every unit
@@ -178,7 +181,7 @@ export function findPath(sim,e,dest,range=0,normalOverride=null){
   // A long-range attacker may reach a firing cell even if none of the cells
   // immediately around the target are navigable, as with coastal artillery.
   if(!goals&&!b){e.pathStatus='blocked';return[];}
-  if(!goals&&start===end){e.pathStatus='ready';return finishResourceApproach(sim,grid,e,dest,range,[exact?{x:dest.x,z:dest.z}:{x:b.x*2-half+1,z:b.z*2-half+1}]);}
+  if(!goals&&start===end&&(!gateClear||gateClear(e,exact?dest:cellPoint(start)))){e.pathStatus='ready';return finishResourceApproach(sim,grid,e,dest,range,[exact?{x:dest.x,z:dest.z}:{x:b.x*2-half+1,z:b.z*2-half+1}]);}
   if(!goals&&labels[start]!==labels[end]){if(!exact)b=nearest(requested,dest,labels,labels[start]);if(exact||!b){e.pathStatus='blocked';return[];}end=b.z*size+b.x;}
   const scratch=sim.pathScratch?.size===size?sim.pathScratch:(sim.pathScratch={
     size,came:new Int32Array(size*size),cost:new Float32Array(size*size),
@@ -194,10 +197,12 @@ export function findPath(sim,e,dest,range=0,normalOverride=null){
   came[start]=-1;cost[start]=0;marks[start]=search;
   let closest=start,closestH=h(start),found=-1,goalCost=Infinity,iterations=0;
   estimate[start]=closestH;open.push(start,closestH);
+  const snappedStart=a.x!==startCell.x||a.z!==startCell.z;
   const visit=(current,id,step)=>{
     if(marks[id]===settled)return;
     const nextCost=cost[current]+step+(traffic?.get(id)||0);
     if(marks[id]===search&&nextCost>=cost[id])return;
+    if(gateClear&&!gateClear(current===start&&!snappedStart?e:cellPoint(current),cellPoint(id)))return;
     if(marks[id]!==search)estimate[id]=h(id);
     marks[id]=search;cost[id]=nextCost;came[id]=current;
     open.push(id,nextCost+estimate[id]);
@@ -217,5 +222,9 @@ export function findPath(sim,e,dest,range=0,normalOverride=null){
     if(west&&south&&!grid[current+size-1])visit(current,current+size-1,1.414);
     if(west&&north&&!grid[current-size-1])visit(current,current-size-1,1.414);
   }
-  e.pathStatus=found<0?'blocked':'ready';const result=[];let id=found<0?closest:found;while(id!==start&&id>=0){result.push({x:id%size*2-half+1,z:Math.floor(id/size)*2-half+1});id=came[id];}result.reverse();if(found===start&&goals)result.push({x:a.x*2-half+1,z:a.z*2-half+1});if(found>=0&&exact&&!goals&&result.length)result[result.length-1]={x:dest.x,z:dest.z};if(a.x!==startCell.x||a.z!==startCell.z)result.unshift({x:a.x*2-half+1,z:a.z*2-half+1});return finishResourceApproach(sim,grid,e,dest,range,result);
+  e.pathStatus=found<0?'blocked':'ready';const result=[];let id=found<0?closest:found;while(id!==start&&id>=0){result.push({x:id%size*2-half+1,z:Math.floor(id/size)*2-half+1});id=came[id];}result.reverse();if(found===start&&goals)result.push({x:a.x*2-half+1,z:a.z*2-half+1});if(found>=0&&exact&&!goals&&result.length){
+    const previous=result.at(-2)||(snappedStart?cellPoint(start):e);
+    if(!gateClear||gateClear(previous,dest))result[result.length-1]={x:dest.x,z:dest.z};
+    else if(gateClear(result.at(-1),dest))result.push({x:dest.x,z:dest.z});
+  }if(a.x!==startCell.x||a.z!==startCell.z)result.unshift({x:a.x*2-half+1,z:a.z*2-half+1});return finishResourceApproach(sim,grid,e,dest,range,result);
 }

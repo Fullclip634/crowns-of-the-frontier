@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Simulation} from '../src/simulation.js';
-import {shouldGateOpen} from '../src/gate-behavior.js';
+import {GATE_ARCH_HALF_WIDTH, shouldGateOpen} from '../src/gate-behavior.js';
+import {WIDE_CITADEL_RULES_VERSION} from '../src/replay.js';
 
 function cleanSim() {
   const sim = new Simulation({mode: 'sandbox', map: 'highlands', seed: 512});
@@ -172,4 +173,69 @@ test('hostile crowds bashing an intact gate cannot squeeze or path through while
   for (let i = 0; i < 160; i++) sim.tick(0.1);
   assert.ok(ram.z < 14, `friendly ram passed smoothly through own gate (z=${ram.z})`);
   assert.ok(knight.z < 14, `friendly knight passed smoothly through own gate (z=${knight.z})`);
+});
+
+test('off-center movement orders route through the opening of a connected allied gate', () => {
+  for (const angle of [0, Math.PI / 4, Math.PI / 2]) {
+    for (const type of ['swordsman', 'ram']) {
+      const sim = cleanSim();
+      const c = Math.cos(angle), s = Math.sin(angle);
+      const point = (along, depth) => ({x: 0.4 + along * c + depth * s, z: 20 - along * s + depth * c});
+      const gate = sim.addBuilding('gate', 0, 0.4, 20, true, {angle});
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 5; i++) {
+          const p = point(side * (4.65 + i * 2.85), 0);
+          sim.addBuilding('wall', 0, p.x, p.z, true, {angle});
+        }
+      }
+      assert.equal(gate.wallLinks.length, 2);
+      const offset = type === 'ram' ? -1.95 : 1.95;
+      const start = point(offset, -4), finish = point(offset, 4);
+      const unit = sim.addUnit(type, 0, start.x, start.z);
+      unit.stance = 'passive';
+      sim.command([unit.id], {type: 'move', ...finish});
+      let crossed = false;
+      for (let i = 0; i < 240; i++) {
+        sim.tick(0.025);
+        const dx = unit.x - gate.x, dz = unit.z - gate.z;
+        if (!crossed && dx * s + dz * c >= 0) {
+          assert.ok(Math.abs(dx * c - dz * s) <= GATE_ARCH_HALF_WIDTH, `${type} crosses through the arch at ${angle}`);
+          assert.equal(shouldGateOpen(sim, gate), true, 'the portcullis opens as the unit passes');
+          crossed = true;
+        }
+      }
+      assert.ok(crossed, `${type} reached the other side at ${angle}`);
+      assert.ok(Math.hypot(finish.x - unit.x, finish.z - unit.z) < 1.51);
+    }
+  }
+});
+
+test('unfinished gates block the arch and old replays keep their original gate movement', () => {
+  const sim = cleanSim();
+  const gate = sim.addBuilding('gate', 0, 0, 20, false, {angle: 0});
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 5; i++) sim.addBuilding('wall', 0, side * (4.65 + i * 2.85), 20, true, {angle: 0});
+  }
+  const unit = sim.addUnit('swordsman', 0, 0, 16);
+  unit.stance = 'passive';
+  sim.command([unit.id], {type: 'move', x: 0, z: 24});
+  for (let i = 0; i < 96; i++) sim.tick(0.025);
+  assert.ok(unit.z < 19.15, 'a gate foundation blocks the arch');
+  gate.progress = 1;
+  sim.revision++;
+  sim.command([unit.id], {type: 'move', x: 0, z: 24});
+  for (let i = 0; i < 160; i++) sim.tick(0.025);
+  assert.ok(unit.z > 22, 'the arch becomes usable after construction completes');
+
+  const replay = new Simulation({
+    mode: 'sandbox', map: 'highlands', seed: 512, replay: true, simulationRules: WIDE_CITADEL_RULES_VERSION,
+  });
+  for (const e of replay.entities) e.hp = 0;
+  replay.revision++;
+  replay.addBuilding('gate', 0, 0, 20, true, {angle: 0});
+  const legacyUnit = replay.addUnit('swordsman', 0, 1.95, 16);
+  replay.command([legacyUnit.id], {type: 'move', x: 1.95, z: 24});
+  for (let i = 0; i < 160; i++) replay.tick(0.025);
+  assert.equal(legacyUnit.x, 1.95);
+  assert.ok(legacyUnit.z > 22, 'older recordings preserve the original off-center route');
 });

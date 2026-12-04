@@ -4,6 +4,7 @@ import {forEachNearbyUnit} from './spatial-buckets.js';
 // Archway geometry in gate-local coordinates (angle = gate.wallAngle || 0):
 //   along = sideways along the wall (arch opening [-1.25, +1.25], flanking towers at ±2.1..±2.76)
 //   depth = perpendicular through the archway (masonry depth [-0.85, +0.85], portcullis bars at ~0.05)
+export const GATE_ARCH_HALF_WIDTH = 1.25;
 export const GATE_SCAN_RADIUS = 5.4;
 export const GATE_ENEMY_LOCKDOWN_HALF_WIDTH = 4.2;
 export const GATE_ENEMY_LOCKDOWN_DEPTH = 5.0;

@@ -1,4 +1,6 @@
 import {UNITS} from './data.js';
+import {GATE_ARCH_HALF_WIDTH} from './gate-behavior.js';
+import {GATE_ARCH_RULES_VERSION} from './replay.js';
 import {constructionHalfSize} from './construction-contact.js';
 import {wallConnections,wallSupportConnections,wallTreeConnections} from './walls.js';
 
@@ -25,12 +27,18 @@ function fortificationCache(sim){
   if(!cache||cache.entities!==sim.entities||cache.revision!==sim.revision){
     const walls=sim.entities.filter(e=>e.hp>0&&e.kind==='building'&&['wall','gate'].includes(e.type));
     const links=walls.length?[...wallConnections(sim.entities),...wallTreeConnections(sim.entities),...wallSupportConnections(sim.entities)]:[];
-    let wallBuckets=null,linkBuckets=null;
+    let wallBuckets=null,linkBuckets=null,gateBuckets=null;
+    const gateOwners=new Set(),gatePaths=new Map();
     if(walls.length){
       wallBuckets=new Map();
       for(const w of walls){
         const pad=w.type==='gate'?3.6:2.4;
         addToSpatialBucket(wallBuckets,w.x-pad,w.x+pad,w.z-pad,w.z+pad,w);
+        if(w.type==='gate'&&!(sim.simulationRules<GATE_ARCH_RULES_VERSION)){
+          gateOwners.add(w.owner);
+          gateBuckets??=new Map();
+          addToSpatialBucket(gateBuckets,w.x-pad,w.x+pad,w.z-pad,w.z+pad,w);
+        }
       }
       if(links.length){
         linkBuckets=new Map();
@@ -40,7 +48,7 @@ function fortificationCache(sim){
         }
       }
     }
-    cache={entities:sim.entities,revision:sim.revision,walls,links,wallBuckets,linkBuckets,nearby:new WeakMap()};
+    cache={entities:sim.entities,revision:sim.revision,walls,links,wallBuckets,linkBuckets,gateBuckets,gateOwners,gatePaths,nearby:new WeakMap()};
     wallCache.set(sim,cache);
   }
   return cache;
@@ -134,12 +142,55 @@ export function meleePositions(unit,target){
   }return points;
 }
 export function meleeSegmentClear(from,to,target,margin=0){
-  const a=local(from,target),b=local(to,target),half=meleeFootprint(target),dx=b.x-a.x,dz=b.z-a.z;let enter=0,exit=1;
-  for(const [origin,delta,bound]of [[a.x,dx,half.x+margin],[a.z,dz,half.z+margin]]){
-    if(Math.abs(delta)<1e-9){if(Math.abs(origin)>=bound)return true;continue;}
-    const first=(-bound-origin)/delta,second=(bound-origin)/delta;enter=Math.max(enter,Math.min(first,second));exit=Math.min(exit,Math.max(first,second));if(enter>exit)return true;
+  const half=meleeFootprint(target);
+  return localBoxClear(local(from,target),local(to,target),-half.x-margin,half.x+margin,half.z+margin);
+}
+
+function localBoxClear(a,b,minX,maxX,depth){
+  let enter=0,exit=1;
+  for(const [origin,delta,min,max]of [[a.x,b.x-a.x,minX,maxX],[a.z,b.z-a.z,-depth,depth]]){
+    if(Math.abs(delta)<1e-9){if(origin<=min||origin>=max)return true;continue;}
+    const first=(min-origin)/delta,second=(max-origin)/delta;enter=Math.max(enter,Math.min(first,second));exit=Math.min(exit,Math.max(first,second));if(enter>exit)return true;
   }
   return exit<0||enter>1;
+}
+
+function alliedGateClear(from,to,gate){
+  const half=meleeFootprint(gate),a=local(from,gate),b=local(to,gate);
+  const slabs=gate.progress<1?[[-half.x,half.x]]:[[-half.x,-GATE_ARCH_HALF_WIDTH],[GATE_ARCH_HALF_WIDTH,half.x]];
+  for(const [min,max] of slabs){
+    if(localBoxClear(a,b,min,max,half.z))continue;
+    // A gate can be built over a unit or loaded with a unit inside its old
+    // footprint. Let that unit leave by the nearest face.
+    if(a.x>min&&a.x<max&&Math.abs(a.z)<half.z){
+      const gaps=[a.x-min,max-a.x,a.z+half.z,half.z-a.z];
+      const nearest=Math.min(...gaps);
+      if((gaps[0]===nearest&&b.x<a.x)||(gaps[1]===nearest&&b.x>a.x)||
+         (gaps[2]===nearest&&b.z<a.z)||(gaps[3]===nearest&&b.z>a.z))continue;
+    }
+    return false;
+  }
+  return true;
+}
+
+export function alliedGatePathClearance(sim,owner){
+  const {gateBuckets,gateOwners,gatePaths}=fortificationCache(sim);
+  if(!gateBuckets)return null;
+  if(gatePaths.has(owner))return gatePaths.get(owner);
+  const clear=[...gateOwners].some(gateOwner=>sim.allied(owner,gateOwner))?(from,to)=>{
+    const minX=Math.floor(Math.min(from.x,to.x)/FORT_BUCKET),maxX=Math.floor(Math.max(from.x,to.x)/FORT_BUCKET);
+    const minZ=Math.floor(Math.min(from.z,to.z)/FORT_BUCKET),maxZ=Math.floor(Math.max(from.z,to.z)/FORT_BUCKET);
+    for(let x=minX;x<=maxX;x++){
+      const col=gateBuckets.get(x);if(!col)continue;
+      for(let z=minZ;z<=maxZ;z++){
+        const bucket=col.get(z);if(!bucket)continue;
+        for(const gate of bucket)if(gate.hp>0&&sim.allied(owner,gate.owner)&&!alliedGateClear(from,to,gate))return false;
+      }
+    }
+    return true;
+  }:null;
+  gatePaths.set(owner,clear);
+  return clear;
 }
 
 // Near a connected wall, a coarse two-unit cell can be marked blocked even
@@ -149,7 +200,7 @@ export function meleeWorldSegmentClear(from,to,target,margin,sim,unit){
   if(!meleeSegmentClear(from,to,target,margin))return false;
   if(target.type!=='wall'&&target.type!=='gate')return true;
   const nearby=wallsNear(sim,target);
-  for(const wall of nearby.walls)if(!(wall.type==='gate'&&sim.allied(unit.owner,wall.owner))&&!meleeSegmentClear(from,to,wall,margin))return false;
+  for(const wall of nearby.walls)if(wall.type==='gate'&&sim.allied(unit.owner,wall.owner)?!(sim.simulationRules<GATE_ARCH_RULES_VERSION)&&!alliedGateClear(from,to,wall):!meleeSegmentClear(from,to,wall,margin))return false;
   for(const link of nearby.links){
     if(segmentDistance(from,to,link.collisionStart,link.collisionEnd)<.85+margin)return false;
   }
@@ -169,7 +220,7 @@ export function meleeWorkGrid(sim,unit,target,grid,point){
 // Hard swept-segment barrier against walls, hostile gates, and wall joints.
 // Guarantees crowd pushes, meleeWorkGrid cells, and blocked-cell escapes can
 // never let an enemy unit cross through an intact wall or hostile gatehouse,
-// while leaving allied gate archways completely open for friendly traffic.
+// while leaving completed allied gate archways open for friendly traffic.
 export function fortificationStepClear(sim,unit,fromX,fromZ,toX,toZ){
   const cache=fortificationCache(sim);
   if(!cache.wallBuckets)return true;
@@ -183,7 +234,11 @@ export function fortificationStepClear(sim,unit,fromX,fromZ,toX,toZ){
       const bucket=col.get(bz);if(!bucket)continue;
       for(let i=0;i<bucket.length;i++){
         const b=bucket[i];
-        if(b.hp<=0||(b.type==='gate'&&sim.allied(unit.owner,b.owner)))continue;
+        if(b.hp<=0)continue;
+        if(b.type==='gate'&&sim.allied(unit.owner,b.owner)){
+          if(cache.gateBuckets&&!alliedGateClear(from,to,b))return false;
+          continue;
+        }
         if(meleeSegmentClear(from,to,b,margin))continue;
         const curGap=meleeSurfaceDistance(from,b),nextGap=meleeSurfaceDistance(to,b);
         if(curGap<margin&&nextGap>curGap+1e-4&&meleeSegmentClear(from,to,b,0))continue;

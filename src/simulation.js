@@ -25,7 +25,7 @@ import {mechanicalUnit,healableUnit,repairableTarget,repairMechanical,peekBuildi
 import {gatheringRange,gatheringApproach,gatheringPathRange} from './work-ranges.js';
 import {constructionFace,constructionHeading} from './construction-contact.js';
 import {approachConstruction,approachMelee} from './construction-approach.js';
-import {meleeBuildingAttack,meleeReach,meleeSurfaceDistance,meleeHeading,meleeMinClearance,buildingClearanceStep,fortificationStepClear,clampFortificationStep} from './melee-contact.js';
+import {meleeBuildingAttack,meleeReach,meleeSurfaceDistance,meleeHeading,meleeMinClearance,buildingClearanceStep,fortificationStepClear,clampFortificationStep,alliedGatePathClearance} from './melee-contact.js';
 import {bridgeAt,bridgeFootprint,clearSavedBridgeResources,bridgeRoadHalfWidth} from './bridge-layout.js';
 import {blockBridgeNavigation,bridgeStepClear,bridgeUnitClearance,restoreBridgeOccupants} from './bridge-navigation.js';
 import {WORLD, UNITS, BUILDINGS, TECHS, AGE_COSTS, FACTIONS, DIFFICULTIES, MISSIONS, seededRandom,availableTo,classicOpponentFaction} from './data.js';
@@ -532,7 +532,11 @@ export class Simulation {
   pathTo(e,dest,range=0){return findPath(this,e,dest,range);}
   move(e,dest,dt,stop=0,precise=false,normalOverride=null){if(distance(e,dest)<=Math.max(stop,precise?.05:.65)){e.stuckTime=0;return true;}e.repath-=dt;
     const grid=unitNavigationGrid(this,e,normalOverride),navigationKey=grid.navigationKey||'',targetId=dest.id??null,rangeChanged=(e.pathRange??0)!==stop,targetChanged=e.pathTargetId!==targetId;let navigationChanged=(e.pathNavigationKey||'')!==navigationKey;
-    if(e.path.length&&(e.pathRevision!==this.revision||navigationChanged)){let previous=e,clear=true;for(const point of e.path){if(!clearSegment(this,grid,previous,point)){clear=false;break;}previous=point;}if(clear){e.pathRevision=this.revision;e.pathNavigationKey=navigationKey;navigationChanged=false;}}
+    if(e.path.length&&(e.pathRevision!==this.revision||navigationChanged)){
+      const gateClear=grid.naval?null:alliedGatePathClearance(this,e.owner);let previous=e,clear=true;
+      for(const point of e.path){if(!clearSegment(this,grid,previous,point)||gateClear?.(previous,point)===false){clear=false;break;}previous=point;}
+      if(clear){e.pathRevision=this.revision;e.pathNavigationKey=navigationKey;navigationChanged=false;}
+    }
     if(!e.path.length&&e.pathStatus==='blocked'&&e.pathRevision===this.revision&&e.repath>0&&!navigationChanged&&!rangeChanged&&!targetChanged){this.blockedMovement(e,dt);return false;}
     if(!e.path.length||e.pathRevision!==this.revision||navigationChanged||rangeChanged||targetChanged||e.repath<=0&&Math.hypot(dest.x-(e.pathTargetX??Infinity),dest.z-(e.pathTargetZ??Infinity))>2){e.path=normalOverride?findPath(this,e,dest,stop,normalOverride):this.pathTo(e,dest,stop);e.repath=1.5;e.pathRevision=this.revision;e.pathNavigationKey=navigationKey;e.pathTargetX=dest.x;e.pathTargetZ=dest.z;e.pathTargetId=targetId;e.pathRange=stop;}
     let point=e.path[0];if(!point){this.blockedMovement(e,dt);return false;}let dx=point.x-e.x,dz=point.z-e.z,len=Math.hypot(dx,dz);
