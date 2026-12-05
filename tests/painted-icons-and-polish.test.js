@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {UNITS,BUILDINGS,TECHS,MODES} from '../src/data.js';
-import {uiIcon,UI_ICONS,PAINTED_ICONS} from '../src/ui-icons.js';
+import {uiIcon,UI_ICONS,PAINTED_ICONS,ATLAS_TILES,UNIT_LINE_ICON_TILES,FACTION_CREST_ICONS,HERO_SKILL_ICONS} from '../src/ui-icons.js';
 import {jadeBuildingKey} from '../src/jade-heroes-art.js';
 import {Simulation} from '../src/simulation.js';
 import {tacticalRangeRadius} from '../src/selection-overlays.js';
@@ -25,22 +25,53 @@ test('painted medieval icon atlas covers all resources, units, heroes, buildings
   assert.ok(bytes.length>50000&&bytes.length<800000,'packed atlas stays lightweight');
 
   const tiers=new Set(['common','uncommon','rare','epic','legendary']);
+  const usedSlots=new Set();
   for(const [key,[idx,tier]] of Object.entries(PAINTED_ICONS)){
-    assert.ok(Number.isInteger(idx)&&idx>=0&&idx<72,`${key} index ${idx} in 0..71`);
+    assert.ok(Number.isInteger(idx)&&idx>=0&&idx<ATLAS_TILES,`${key} index ${idx} in 0..${ATLAS_TILES-1}`);
     assert.ok(tiers.has(tier),`${key} tier ${tier} is valid`);
+    usedSlots.add(idx);
   }
+  assert.equal(usedSlots.size,ATLAS_TILES,`all ${ATLAS_TILES} atlas slots are filled with zero empty cells`);
 
-  for(const key of ['food','wood','gold','stone','pop',...Object.keys(UNITS),...Object.keys(BUILDINGS),...Object.keys(TECHS),...MODES.map(m=>m.id),'network']){
+  const requiredKeys=[
+    'food','wood','gold','stone','pop','age','campaign','multiplayer','network',
+    'shrine','relic','sheep','deer','boar',
+    'palisade','palisadeGate','fortifiedWallBuilding','fortifiedGateBuilding',
+    ...Object.keys(UNITS),...Object.keys(BUILDINGS),...Object.keys(TECHS),...MODES.map(m=>m.id),
+    ...Object.values(FACTION_CREST_ICONS),...Object.keys(HERO_SKILL_ICONS),
+  ];
+  for(const key of requiredKeys){
     assert.ok(PAINTED_ICONS[key],`${key} has painted medieval icon`);
     assert.match(uiIcon(key),/ui-icon-painted/);
     assert.match(uiIcon(key),/<svg\b/);
     assert.match(uiIcon(key),/aria-hidden="true"/);
   }
-  // Dedicated Row-8 tiles prevent visual collisions for Skirmisher, Bombard Tower, Multiplayer & Wheelbarrow
-  assert.notEqual(PAINTED_ICONS.skirmisher[0],PAINTED_ICONS.spearman[0],'skirmisher has its own dedicated painted icon');
-  assert.notEqual(PAINTED_ICONS.bombard[0],PAINTED_ICONS.fortifiedWall[0],'bombard tower has its own dedicated painted icon');
-  assert.notEqual(PAINTED_ICONS.wheelbarrow[0],PAINTED_ICONS.cart[0],'wheelbarrow has its own dedicated painted icon');
-  assert.ok(PAINTED_ICONS.network,'multiplayer menu card has a painted medieval icon');
+
+  // Zero collisions within every gameplay entity, mode, tech, crest, skill, and world-object category
+  const visualId=k=>Object.hasOwn(UNIT_LINE_ICON_TILES,k)?`line:${UNIT_LINE_ICON_TILES[k]}`:`atlas:${PAINTED_ICONS[k][0]}`;
+  for(const [label,group] of [
+    ['resources',['food','wood','gold','stone','pop']],
+    ['units',Object.keys(UNITS)],
+    ['buildings',[...Object.keys(BUILDINGS),'palisade','palisadeGate','fortifiedWallBuilding','fortifiedGateBuilding']],
+    ['techs',[...Object.keys(TECHS),'age']],
+    ['modes',[...MODES.map(m=>m.id),'campaign','multiplayer']],
+    ['world',['shrine','relic','sheep','deer','boar']],
+    ['faction crests',Object.values(FACTION_CREST_ICONS)],
+    ['hero skills',Object.keys(HERO_SKILL_ICONS)],
+  ]){
+    assert.equal(new Set(group.map(visualId)).size,group.length,`zero duplicate painted icons across ${label}`);
+  }
+  // Cross-category semantic distinctness for all previously shared icons
+  for(const [a,b] of [
+    ['skirmisher','spearman'],['bombard','fortifiedWall'],['wheelbarrow','cart'],
+    ['ranged','fireArrows'],['economy','gold'],['sanctuary','monk'],
+    ['arrowslits','tower'],['conscription','shieldDrill'],['raidingParties','outrider'],
+    ['fortification','fortifiedWall'],['tradecog','transport'],['cart','tradecart'],
+    ['age','king'],['tides','galley'],['dominion','towncenter'],
+    ['survival','armor'],['campaign','caravanLedger'],['tutorial','caravanLedger'],
+  ]){
+    assert.notEqual(visualId(a),visualId(b),`${a} and ${b} have distinct dedicated painted icons`);
+  }
   // Pure UI chrome stays crisp vector SVG (not forced into painted inventory tiles)
   assert.doesNotMatch(uiIcon('chevron-right'),/ui-icon-painted/);
   assert.doesNotMatch(uiIcon('x'),/ui-icon-painted/);

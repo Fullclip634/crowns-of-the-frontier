@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import {createHash} from 'node:crypto';import {inflateSync} from 'node:zlib';
-import {UNITS,BUILDINGS,TECHS,MODES,FACTIONS,costText} from '../src/data.js';import {HERO_DEFS} from '../src/heroes.js';import {uiIcon,uiVectorIcon,UI_ICONS,ICON_MAP,FACTION_CREST_ICONS,HERO_SKILL_ICONS,UNIT_LINE_ICON_TILES,unitLineIcon,productionItemIcon} from '../src/ui-icons.js';import {NEARBY_ICONS} from '../src/nearby-ui.js';import manifest from '../src/ui-art/icon-manifest.json' with {type:'json'};
+import {UNITS,BUILDINGS,TECHS,MODES,FACTIONS,costText} from '../src/data.js';import {HERO_DEFS} from '../src/heroes.js';import {uiIcon,uiVectorIcon,UI_ICONS,ICON_MAP,FACTION_CREST_ICONS,HERO_SKILL_ICONS,UNIT_LINE_ICON_TILES,unitLineIcon,buildingIconKey,entityPortraitIcon,factionCrestIcon,heroSkillIcon,productionItemIcon} from '../src/ui-icons.js';import {NEARBY_ICONS} from '../src/nearby-ui.js';import manifest from '../src/ui-art/icon-manifest.json' with {type:'json'};
 
 function pngCornerPixel(bytes){
   const colorType=bytes[25],idats=[];
@@ -19,6 +19,16 @@ test('professional local SVG artwork covers every unit, building, technology, fa
   assert.ok(manifest.paintedAtlas,'icon-manifest.json tracks painted atlas provenance');
   const atlasBytes=fs.readFileSync(new URL('../src/ui-art/medieval-icons-atlas.webp',import.meta.url));
   assert.equal(createHash('sha256').update(atlasBytes).digest('hex'),manifest.paintedAtlas.sha256,'painted atlas SHA-256 matches manifest');
+  assert.ok(manifest.unitLineAtlas,'icon-manifest.json tracks unit-line atlas provenance');
+  const unitLineBytes=fs.readFileSync(new URL('../src/ui-art/unit-line-atlas.webp',import.meta.url));
+  assert.equal(createHash('sha256').update(unitLineBytes).digest('hex'),manifest.unitLineAtlas.sha256,'unit-line atlas SHA-256 matches manifest');
+  // Modern non-medieval Lucide mismatches replaced with dedicated medieval vector symbols
+  for(const bad of ['logs','shopping-cart','megaphone'])assert.ok(!ids.includes(bad),`legacy mismatched symbol ${bad} removed from icons.svg`);
+  assert.equal(ICON_MAP.wood,'timber-logs');
+  assert.equal(ICON_MAP.cart,'wagon');
+  assert.equal(ICON_MAP.tradecart,'wagon');
+  assert.equal(ICON_MAP.wheelbarrow,'wheelbarrow');
+  assert.equal(HERO_SKILL_ICONS.rally,'war-horn');
   assert.doesNotMatch(svg,/<(?:script|image|foreignObject|style)\b|javascript:|\bon\w+=/i);assert.match(svg,/Lucide Icons and Contributors/);assert.match(svg,/Skoll/);assert.match(svg,/Delapouite/);assert.match(svg,/creativecommons.org\/licenses\/by\/3.0/);
   assert.match(uiIcon('not-a-real-icon'),/#icon-circle-help/);assert.doesNotMatch(uiIcon('" onclick="bad'),/onclick/);
 });
@@ -33,7 +43,7 @@ test('phone and installed-app icon exports match the attributed vector source wi
   for(const file of art.files){
     const bytes=fs.readFileSync(new URL(file.file,root));
     assert.equal(bytes.readUInt32BE(16),file.size);assert.equal(bytes.readUInt32BE(20),file.size);
-    assert.equal(hash(bytes),file.sha256);assert.ok(bytes.length<20000);
+    assert.equal(hash(bytes),file.sha256);assert.ok(bytes.length<80000,`${file.file} stays lightweight (${bytes.length} bytes)`);
     const corner=pngCornerPixel(bytes);
     if(file.maskable){
       assert.equal(corner.a,255,file.file+' maskable/apple icon is full-bleed opaque');
@@ -87,4 +97,40 @@ test('Masonry uses dedicated artwork and Fortified walls keeps the bastion',()=>
   assert.match(UI_ICONS.fortification,/#icon-masonry/);
   assert.doesNotMatch(UI_ICONS.fortifiedWall,/ui-masonry-icon/);
   assert.match(UI_ICONS.fortifiedWall,/#icon-bastion/);
+});
+
+test('world entities, wall tiers, faction crests, and hero skills resolve dedicated painted artwork without question marks',()=>{
+  const sim={players:[{age:0,tech:{}}]};
+  assert.equal(buildingIconKey(sim,'wall',0),'palisade');
+  assert.equal(buildingIconKey(sim,'gate',0),'palisadeGate');
+  sim.players[0].age=2;
+  assert.equal(buildingIconKey(sim,'wall',0),'wall');
+  assert.equal(buildingIconKey(sim,'gate',0),'gate');
+  sim.players[0].age=3;
+  sim.players[0].tech.fortifiedWall=1;
+  assert.equal(buildingIconKey(sim,'wall',0),'fortifiedWallBuilding');
+  assert.equal(buildingIconKey(sim,'gate',0),'fortifiedGateBuilding');
+  for(const entity of [
+    {kind:'relic',type:'relic'},
+    {kind:'shrine',type:'shrine'},
+    {kind:'resource',type:'food',wildlife:'sheep'},
+    {kind:'resource',type:'food',wildlife:'deer'},
+    {kind:'resource',type:'food',wildlife:'boar'},
+    {kind:'resource',type:'food',water:true},
+    {kind:'resource',type:'wood'},
+    {kind:'building',type:'wall',owner:0},
+    {kind:'building',type:'gate',owner:0},
+  ]){
+    const markup=entityPortraitIcon(sim,entity);
+    assert.match(markup,/ui-icon-painted/,`portrait for ${entity.kind}:${entity.wildlife||entity.type} is painted`);
+    assert.doesNotMatch(markup,/#icon-circle-help/,`portrait for ${entity.kind}:${entity.wildlife||entity.type} never falls back to question mark`);
+  }
+  for(const faction of Object.keys(FACTIONS)){
+    assert.match(factionCrestIcon(faction),/ui-icon-painted/);
+    assert.doesNotMatch(factionCrestIcon(faction),/#icon-circle-help/);
+  }
+  for(const def of Object.values(HERO_DEFS))for(const sk of def.skills){
+    assert.match(heroSkillIcon(sk.id),/ui-icon-painted/);
+    assert.doesNotMatch(heroSkillIcon(sk.id),/#icon-circle-help/);
+  }
 });

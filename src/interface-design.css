@@ -937,22 +937,17 @@ html,body{overflow:hidden;overflow-x:clip;max-width:100%}
 .wonder-power-badge strong{display:block;font-size:11px;line-height:1.15;color:#fff2cc}
 .wonder-power-badge small{display:block;font-size:10px;line-height:1.2;color:#d8cca6}
 
-/* Full-color hand-painted medieval icon atlas + warm recessed rarity-rimmed tiles */
+/* Full-color hand-painted medieval icon atlas (8x14, 112 unique tiles) + forged rarity-rimmed medallions */
 .ui-icon-painted{
   display:inline-block;
   background-image:url('./ui-art/medieval-icons-atlas.webp');
-  background-size:800% 900%;
+  background-size:800% 1400%;
   background-position:var(--pi-x,0%) var(--pi-y,0%);
   background-repeat:no-repeat;
   border-radius:4px;
   filter:drop-shadow(0 1px 2px rgba(0,0,0,.62));
 }
 .ui-icon-painted>.ui-icon-fallback{display:none}
-.ui-masonry-icon{
-  background-image:url('./ui-art/masonry.svg');
-  background-size:contain;
-  background-position:center;
-}
 .ui-line-icon{
   background-image:url('./ui-art/unit-line-atlas.webp');
   background-size:400% 300%;
@@ -967,15 +962,20 @@ html,body{overflow:hidden;overflow-x:clip;max-width:100%}
 }
 
 
-/* Tactile dark bevelled inventory tile frames on primary gameplay cards, portraits, build & tech icons */
+/* Tactile dark bevelled inventory tile frames on primary gameplay cards, portraits, build, codex & tech icons */
 .selection-portrait .ui-icon-painted,
 #build-panel .build-icon .ui-icon-painted,
 .production-actions>button>span>.ui-icon-painted,
 .production-choice button>span>.ui-icon-painted,
+.production-site>span>.ui-icon-painted,
+.production-items button>.ui-icon-painted,
 .training-queue .ui-icon-painted,
 .gq-icon .ui-icon-painted,
 .sel-card-icon .ui-icon-painted,
 .unit-tokens button>.ui-icon-painted,
+.hero-shortcut-portrait .ui-icon-painted,
+.hero-skill-btn .ui-icon-painted,
+.codex-icon .ui-icon-painted,
 .tree-card>div:first-child>.ui-icon-painted,
 .tree-card>div:first-child>span>.ui-icon-painted,
 .hub-mode-icon .ui-icon-painted,
@@ -984,38 +984,60 @@ html,body{overflow:hidden;overflow-x:clip;max-width:100%}
 .empty-crest .ui-icon-painted,
 .result-crest>.ui-icon-painted,
 .chronicle-crest-seal .ui-icon-painted{
-  background-color:#1a1310;
+  background-color:#18120e;
   border-radius:6px;
-  border:1.5px solid #77634b;
-  box-shadow:inset 0 2px 5px rgba(0,0,0,.72),inset 0 -1px 0 rgba(255,224,160,.12),0 1px 3px rgba(0,0,0,.52);
-  padding:1px;
+  border:1.5px solid #7d684f;
+  box-shadow:inset 0 1px 0 rgba(255,236,188,.16),inset 0 -2px 6px rgba(0,0,0,.76),inset 0 0 8px rgba(0,0,0,.44),0 2px 4px rgba(0,0,0,.55);
+  padding:0;
   filter:none;
 }
-.selection-portrait .ui-icon-painted{width:38px;height:38px;border-radius:7px}
-#build-panel .build-icon .ui-icon-painted{width:30px;height:30px}
+.selection-portrait .ui-icon-painted{width:40px;height:40px;border-radius:7px}
+#build-panel .build-icon .ui-icon-painted{width:32px;height:32px}
 .production-actions>button>span>.ui-icon-painted,.production-choice button>span>.ui-icon-painted{width:28px;height:28px}
-.tree-card>div:first-child>.ui-icon-painted,.tree-card>div:first-child>span>.ui-icon-painted{width:32px;height:32px}
+.production-site>span>.ui-icon-painted{width:26px;height:26px;border-radius:5px}
+.production-items button>.ui-icon-painted{width:22px;height:22px;border-radius:5px}
+.production-groups button>.ui-icon-painted{width:17px;height:17px;border-radius:3px}
+.codex-icon{display:grid;place-items:start center;min-width:46px;flex:none}
+.codex-icon .ui-icon-painted{width:44px;height:44px;border-radius:8px}
+.hero-shortcut-portrait .ui-icon-painted{width:32px;height:32px;border-radius:5px}
+.hero-skill-btn .ui-icon-painted{width:22px;height:22px;border-radius:5px}
+.civ-swatch .ui-icon-painted{width:36px;height:36px;border-radius:0;background-color:transparent;border:0;box-shadow:none;padding:0}
+.civ-swatch:has(.ui-icon-painted){background:transparent;border-color:transparent;box-shadow:none;width:36px;height:36px;border-radius:0}
+.tree-factions button{display:inline-flex;align-items:center;gap:6px}
+.tree-factions button .ui-icon{width:14px;height:14px;color:var(--ui-accent,#e2c683);flex:none}
+.tree-card>div:first-child>.ui-icon-painted,.tree-card>div:first-child>span>.ui-icon-painted{width:34px;height:34px}
 .sel-card-icon .ui-icon-painted{width:24px;height:24px;border-radius:5px}
 .gq-icon .ui-icon-painted{width:24px;height:24px;border-radius:5px}
 .resource-icon .ui-icon-painted{width:22px;height:22px}
+.trade-actions>span{display:inline-flex;align-items:center;gap:5px}
+.trade-actions .ui-icon-painted{width:22px;height:22px}
 .command-buttons button>.ui-icon-painted{width:24px;height:24px}
 .time-controls button .ui-icon-painted{width:20px;height:20px}
 .civ-uniques .ui-icon-painted{width:19px;height:19px;border-radius:4px}
-.hub-mode-icon .ui-icon-painted{width:28px;height:28px;border-radius:6px}
+.hub-mode-icon .ui-icon-painted{width:30px;height:30px;border-radius:6px}
 .hero-btn-icon .ui-icon-painted{width:30px;height:30px;border-radius:7px}
 .crest .ui-icon-painted{width:34px;height:34px;border-radius:7px}
-.unit-attributes .ui-icon-painted,.counter-strip .ui-icon-painted,.wonder-callout .ui-icon-painted{width:16px;height:16px;border-radius:3px}
+.unit-attributes .ui-icon-painted,.counter-strip .ui-icon-painted,.wonder-callout .ui-icon-painted{width:17px;height:17px;border-radius:3px}
 /* Avoid redundant double boxes when wrapper already holds a framed painted tile */
 .hub-mode-icon:has(.ui-icon-painted),.hero-btn-icon:has(.ui-icon-painted),.crest:has(.ui-icon-painted),.build-icon:has(.ui-icon-painted){background:transparent;border-color:transparent;box-shadow:none;padding:0}
 .landing .intro{text-shadow:0 1px 8px rgba(4,10,8,.92),0 2px 18px rgba(4,10,8,.78)}
 
-/* Rarity / tier rims matching authentic medieval RPG/RTS icon craft */
-.ui-icon-painted.ui-tier-uncommon{border-color:#56965d}
-.ui-icon-painted.ui-tier-rare{border-color:#588ec4}
-.ui-icon-painted.ui-tier-epic{border-color:#a868d4}
+/* Forged rarity / tier rims matching authentic medieval RPG/RTS icon craft */
+.ui-icon-painted.ui-tier-uncommon{
+  border-color:#5ba265;
+  box-shadow:inset 0 1px 0 rgba(182,245,190,.20),inset 0 -2px 6px rgba(0,0,0,.76),0 2px 4px rgba(0,0,0,.55);
+}
+.ui-icon-painted.ui-tier-rare{
+  border-color:#5b97d1;
+  box-shadow:inset 0 1px 0 rgba(180,220,255,.22),inset 0 -2px 6px rgba(0,0,0,.76),0 2px 4px rgba(0,0,0,.55);
+}
+.ui-icon-painted.ui-tier-epic{
+  border-color:#b170de;
+  box-shadow:inset 0 1px 0 rgba(232,196,255,.22),inset 0 -2px 6px rgba(0,0,0,.76),0 2px 5px rgba(0,0,0,.58);
+}
 .ui-icon-painted.ui-tier-legendary{
-  border-color:#ebb949;
-  box-shadow:inset 0 2px 5px rgba(0,0,0,.64),0 0 8px rgba(235,185,73,.30);
+  border-color:#f0be4d;
+  box-shadow:inset 0 1px 0 rgba(255,244,198,.32),inset 0 -2px 6px rgba(0,0,0,.68),0 0 8px rgba(240,190,77,.32);
 }
 
 /* Soldier Veterancy rank stars on world health bars & unit inspector */

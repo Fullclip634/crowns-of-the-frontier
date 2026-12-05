@@ -83,7 +83,7 @@ export function battleObjectiveMarkup(sim){
     const team=sim.players[0]?.team;
     const shrines=sim.candidatesFor('shrine').filter(s=>s.hp>0);
     const hold=sim.customShrineHold;
-    const icons=shrines.map(s=>`<span class="${!spectator&&s.owner>=0&&sim.players[s.owner]?.team===team?'owned':s.owner>=0?'rival':''}">${uiIcon('landmark')}</span>`).join('');
+    const icons=shrines.map(s=>`<span class="${!spectator&&s.owner>=0&&sim.players[s.owner]?.team===team?'owned':s.owner>=0?'rival':''}">${uiIcon('shrine')}</span>`).join('');
     const controlledCount=spectator?shrines.filter(s=>s.owner>=0).length:shrines.filter(s=>s.owner>=0&&sim.players[s.owner]?.team===team).length;
     const label=hold?.team!=null?`${!spectator&&hold.team===team?'Held':'Team '+hold.team} · ${formatTime(Math.max(0,Math.ceil(CUSTOM_HOLD_VICTORY_SECONDS-(hold.seconds||0))))} left`:`${controlledCount} / ${shrines.length} ${spectator?'claimed':'shrines'}`;
     tracker=`<div class="shrine-status">${icons}<strong>${label}</strong></div>`;

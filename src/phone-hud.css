@@ -212,6 +212,7 @@
   #hud .selection-panel:not(.selection-expanded)>.hero-strip .hero-autocast-btn{font-size:8px;padding:2px 4px;white-space:nowrap}
   #hud .selection-panel:not(.selection-expanded)>.hero-strip .hero-skills{display:flex;flex-wrap:nowrap;gap:2px}
   #hud .selection-panel:not(.selection-expanded)>.hero-strip .hero-skill-btn{padding:2px 5px;gap:3px;white-space:nowrap}
+  #hud .selection-panel:not(.selection-expanded)>.hero-strip .hero-skill-btn .ui-icon-painted{width:16px;height:16px;border-radius:4px}
   #hud .selection-panel:not(.selection-expanded)>.hero-strip .hero-skill-btn strong{font-size:8.5px}
   #hud .selection-panel:not(.selection-expanded)>.hero-strip .hero-skill-btn small{font-size:7.5px}
 

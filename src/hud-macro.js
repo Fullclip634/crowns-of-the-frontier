@@ -2,7 +2,7 @@ import {AGES,BUILDINGS,FACTIONS,TECHS,UNITS,costText} from './data.js';
 import {isHeroUnit} from './heroes.js';
 import {wallBuildCost,wallDisplayName} from './fortified-walls.js';
 import {unitLineDisplayName} from './unit-upgrades.js';
-import {UI_ICONS as ICONS,uiIcon,unitLineIcon,productionIconKey,productionItemIcon} from './ui-icons.js';
+import {UI_ICONS as ICONS,uiIcon,unitLineIcon,buildingIcon,productionIconKey,productionItemIcon} from './ui-icons.js';
 
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const AGE_ROMAN=Object.freeze(['I','II','III','IV']);
@@ -209,7 +209,7 @@ export function categorizedBuildMarkup(sim,activeCategory='economy',{touch=false
     const label=wallDisplayName(sim,id,0);
     const cost=sim.cost(wallBuildCost(sim,0,id),0,'building');
     const locked=age<d.age;
-    return `<button class="build-option ${locked?'locked':''}" data-build="${id}" ${locked?'disabled':''} title="${esc(d.desc)} · ${costText(cost)}"><span class="build-icon">${ICONS[id]}</span><strong>${esc(label)}</strong><small>${locked?AGES[d.age]:costText(cost)}</small></button>`;
+    return `<button class="build-option ${locked?'locked':''}" data-build="${id}" ${locked?'disabled':''} title="${esc(d.desc)} · ${costText(cost)}"><span class="build-icon">${buildingIcon(sim,id,0)}</span><strong>${esc(label)}</strong><small>${locked?AGES[d.age]:costText(cost)}</small></button>`;
   }).join('');
   const placeHint=touch?'Tap open land to place. Tap Done building when finished.':'Click open land to place. Hold Shift to place multiple buildings.';
   const wallHint=touch?'Walls: tap or drag a line, then tap Build wall. Gates snap onto existing walls.':'Walls: click or drag a line, then choose Build wall. Gates snap onto existing walls.';
@@ -228,7 +228,7 @@ export function multiSelectCardsMarkup(ordered,maxVisible=18,sim){
     const ratio=Math.max(0,Math.min(1,(e.hp||0)/Math.max(1,e.maxHp||1)));
     const hpCls=ratio<=.35?'low':ratio<=.65?'mid':'';
     const name=UNITS[e.type]?unitLineDisplayName(sim,e.type,e.owner,UNITS[e.type].name):BUILDINGS[e.type]?.name||e.type;
-    return `<button type="button" class="sel-card ${hpCls}" data-focus-entity="${e.id}" title="${esc(name)} (${Math.round(e.hp)}/${Math.round(e.maxHp)} HP) · Select to isolate (Shift+click to remove)"><span class="sel-card-icon">${UNITS[e.type]?unitLineIcon(sim,e.type,e.owner,'compact'):ICONS[e.type]||uiIcon('user-round')}</span><i class="sel-card-hp"><b style="width:${(ratio*100).toFixed(0)}%"></b></i></button>`;
+    return `<button type="button" class="sel-card ${hpCls}" data-focus-entity="${e.id}" title="${esc(name)} (${Math.round(e.hp)}/${Math.round(e.maxHp)} HP) · Select to isolate (Shift+click to remove)"><span class="sel-card-icon">${UNITS[e.type]?unitLineIcon(sim,e.type,e.owner,'compact'):BUILDINGS[e.type]?buildingIcon(sim,e,e.owner):ICONS[e.type]||uiIcon('user-round')}</span><i class="sel-card-hp"><b style="width:${(ratio*100).toFixed(0)}%"></b></i></button>`;
   }).join('');
   return `<div class="selection-cards" aria-label="Selected entities">${cards}${extra>0?`<span class="sel-card-more" title="${extra} more selected">+${extra}</span>`:''}</div>`;
 }

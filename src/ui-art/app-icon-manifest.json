@@ -1,39 +1,39 @@
 {
-  "sourceSHA256": "e0ee55e6232e9c5edf643dced851f30e3d8bf85f86b5fb82e986e45caeee6755",
+  "sourceSHA256": "63fcb5c6b588cc5cd25e401ea268413808f868c9fa9ba38e696ee35f42d50893",
   "files": [
     {
       "file": "apple-touch-icon.png",
       "size": 180,
-      "bytes": 3400,
-      "sha256": "5684f7321e0aa61293e2cc59e1b2986aad38bbbb986f929ffc1ecb1b96a6a10e",
+      "bytes": 16502,
+      "sha256": "a38304b427355b371ac2428db8f7e9c9b7f9425700ed260b79c02a6c296a669e",
       "maskable": true
     },
     {
       "file": "icon-192.png",
       "size": 192,
-      "bytes": 5071,
-      "sha256": "6524b32c0bcf57311b3d96c395ea784090ff4e16c6bdb88c4b83d0437c02db77",
+      "bytes": 20589,
+      "sha256": "9bed5ffbfb6e074b8162b541868815ffab1a6f58bb30cbe00b298bda0022e4dd",
       "maskable": false
     },
     {
       "file": "icon-512.png",
       "size": 512,
-      "bytes": 16405,
-      "sha256": "04b330e9f775e7b973a0d5d67aa7c841d8ed175f2feaba7874a37d35df6f5b53",
+      "bytes": 62393,
+      "sha256": "9cdd88e49536737b3b06ae980febfc62b3ca87a578436bef8b7d3c9f18df0a44",
       "maskable": false
     },
     {
       "file": "icon-maskable-192.png",
       "size": 192,
-      "bytes": 3561,
-      "sha256": "6ea3dfa7bf77eca24a1f5a5bc53bb208207f1ce12e05a14e2efc85f01d79e8f9",
+      "bytes": 17392,
+      "sha256": "dd1cdc3b2aac02ee869fc18c189f2cf4b3082b14d65477a8a896d552fa62bfbf",
       "maskable": true
     },
     {
       "file": "icon-maskable-512.png",
       "size": 512,
-      "bytes": 10835,
-      "sha256": "fab9f5502e3d87b9083db38ba83f21e044acfb83e2b8dd91f5acb87b84b2105a",
+      "bytes": 55336,
+      "sha256": "63540938b89d5e317df70c2c4f2f3328c9e0c47872d8f9a30677a05211d845f4",
       "maskable": true
     }
   ]

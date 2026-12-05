@@ -1,4 +1,4 @@
-import {UI_ICONS as ICONS,uiIcon} from './ui-icons.js';
+import {UI_ICONS as ICONS,FACTION_CREST_ICONS,uiIcon,uiVectorIcon} from './ui-icons.js';
 import {AGES,UNITS,BUILDINGS,TECHS,FACTIONS,AGE_COSTS,availableTo,costText} from './data.js';
 import {WONDER_POWERS} from './heroes.js';
 import {unitUpgradePrerequisitesMet} from './unit-upgrades.js';
@@ -47,5 +47,5 @@ export function technologyTreeMarkup(sim,faction){
     <span>${ICONS.skirmisher} <b>Skirmishers</b> → Archers</span>
     <span>${ICONS.catapult} <b>Siege</b> → Packed Armies &amp; Fortifications</span>
   </div>
-  <nav class="tree-factions" aria-label="View a civilization">${Object.entries(FACTIONS).map(([id,f])=>`<button data-tree-faction="${id}" class="${id===faction?'active':''}">${f.name}</button>`).join('')}</nav><p class="tree-note">Unlocks progress from left to right. Train or research directly when your kingdom meets the requirements. Select another civilization to compare its choices.</p><div class="technology-tree">${groups}</div>`;
+  <nav class="tree-factions" aria-label="View a civilization">${Object.entries(FACTIONS).map(([id,f])=>`<button data-tree-faction="${id}" class="${id===faction?'active':''}">${uiVectorIcon(FACTION_CREST_ICONS[id]||'crown')}<span>${f.name}</span></button>`).join('')}</nav><p class="tree-note">Unlocks progress from left to right. Train or research directly when your kingdom meets the requirements. Select another civilization to compare its choices.</p><div class="technology-tree">${groups}</div>`;
 }

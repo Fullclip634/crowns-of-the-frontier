@@ -4,7 +4,7 @@ import {CAMPAIGN_NODES} from './campaign-map-data.js';
 import {CAMPAIGN_BOSSES,CAMPAIGN_SIDE_QUESTS} from './campaign-relics.js';
 import {CAMPAIGN_SCRIPTS} from './campaigns.js';
 import {commanderPortraitSvg,commanderProfile} from './commander-portraits.js';
-import {uiIcon} from './ui-icons.js';
+import {PAINTED_ICONS,uiIcon} from './ui-icons.js';
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -366,7 +366,7 @@ export function missionLoadingMarkup(options={}){
       </div>`
     : `<div class="chronicle-map-card skirmish-card">
         <div class="chronicle-emblem-stage">
-          <span class="chronicle-crest-seal">${uiIcon(mode==='tides'?'anchor':mode==='custom'?'custom':mode==='siege'||mode==='endless'?'castle':mode==='deathmatch'?'swords':'crown')}</span>
+          <span class="chronicle-crest-seal">${uiIcon(PAINTED_ICONS[mode]?mode:'crown')}</span>
           <small>${esc(factionDef.motto)}</small>
           <strong>${esc(factionDef.name)}</strong>
           <p>${esc(factionDef.bonus)}</p>

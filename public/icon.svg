@@ -1,51 +1,77 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><metadata>ISC License
-
-Copyright (c) 2026 Lucide Icons and Contributors
-
-Permission to use, copy, modify, and/or distribute this software for any
-purpose with or without fee is hereby granted, provided that the above
-copyright notice and this permission notice appear in all copies.
-
-THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
-ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
-OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-
----
-
-The following Lucide icons are derived from the Feather project:
-
-airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
-
-The MIT License (MIT) (for the icons listed above)
-
-Copyright (c) 2013-present Cole Bemis
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-</metadata><rect width="192" height="192" rx="38" fill="#172b23"/><rect x="12" y="12" width="168" height="168" rx="28" fill="none" stroke="#d7bc81" stroke-opacity=".3"/><svg x="36" y="32" width="120" height="120" viewBox="0 0 24 24" fill="none" stroke="#dfc793" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5V3" />
-  <path d="M14 5V3" />
-  <path d="M15 21v-3a3 3 0 0 0-6 0v3" />
-  <path d="M18 3v8" />
-  <path d="M18 5H6" />
-  <path d="M22 11H2" />
-  <path d="M22 9v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9" />
-  <path d="M6 3v8" /></svg></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+  <metadata>Original royal heraldic emblem for Crowns of the Frontier.</metadata>
+  <g id="icon-bg">
+    <rect width="192" height="192" rx="38" fill="#0d2019"/>
+    <rect x="6" y="6" width="180" height="180" rx="33" fill="#132c23"/>
+    <polygon points="96,15 154,38 177,96 154,154 96,177 38,154 15,96 38,38" fill="#18372c"/>
+    <rect x="13" y="13" width="166" height="166" rx="27" fill="none" stroke="#cfa44f" stroke-width="2.2" stroke-opacity=".62"/>
+    <rect x="18" y="18" width="156" height="156" rx="23" fill="none" stroke="#f6e09e" stroke-width="1" stroke-opacity=".28"/>
+    <circle cx="29" cy="29" r="2.6" fill="#dfb965" fill-opacity=".75"/>
+    <circle cx="163" cy="29" r="2.6" fill="#dfb965" fill-opacity=".75"/>
+    <circle cx="29" cy="163" r="2.6" fill="#dfb965" fill-opacity=".75"/>
+    <circle cx="163" cy="163" r="2.6" fill="#dfb965" fill-opacity=".75"/>
+  </g>
+  <g id="icon-emblem" transform="translate(96 100) scale(0.91) translate(-96 -96)">
+    <g id="crossed-swords">
+      <polygon points="34,40 48,44 140,136 135,141" fill="#e2eaec"/>
+      <polygon points="34,40 135,141 130,146 39,53" fill="#7c8e96"/>
+      <polygon points="124,149 148,125 152,129 128,153" fill="#e6c36c"/>
+      <polygon points="137,143 142,138 152,148 147,153" fill="#5e3a1c"/>
+      <circle cx="153" cy="154" r="5.2" fill="#e9c66c" stroke="#5b3e0f" stroke-width="1.4"/>
+      <polygon points="158,40 144,44 52,136 57,141" fill="#c7d3d8"/>
+      <polygon points="158,40 57,141 62,146 153,53" fill="#64757d"/>
+      <polygon points="68,149 44,125 40,129 64,153" fill="#cca348"/>
+      <polygon points="55,143 50,138 40,148 45,153" fill="#4c2e15"/>
+      <circle cx="39" cy="154" r="5.2" fill="#d1a64a" stroke="#5b3e0f" stroke-width="1.4"/>
+    </g>
+    <path d="M42 62 L96 54 L150 62 L147 112 C145 140 122 158 96 170 C70 158 47 140 45 112 Z" fill="#06100c" fill-opacity=".62"/>
+    <path d="M41 58 L96 50 L96 165 C69 153 46 134 44 107 Z" fill="#f3d88c"/>
+    <path d="M151 58 L96 50 L96 165 C123 153 146 134 148 107 Z" fill="#b78529"/>
+    <path d="M41 58 L96 50 L151 58 L148 107 C146 134 123 153 96 165 C69 153 46 134 44 107 Z" fill="none" stroke="#472f09" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M49 65 L96 58 L96 156 C74 146 54 129 52 106 Z" fill="#194536"/>
+    <path d="M143 65 L96 58 L96 156 C118 146 138 129 140 106 Z" fill="#102e23"/>
+    <path d="M49 65 L96 58 L143 65 L140 106 C138 129 118 146 96 156 C74 146 54 129 52 106 Z" fill="none" stroke="#fae7ae" stroke-opacity=".42" stroke-width="1.1"/>
+    <g id="citadel-keep">
+      <path d="M62 84h6v5h5v-5h6v9H62z" fill="#f2d381"/>
+      <rect x="62" y="93" width="17" height="36" fill="#ecc970"/>
+      <rect x="62" y="91" width="17" height="3.2" fill="#fff0c4"/>
+      <rect x="62" y="94.2" width="17" height="2" fill="#7c5616" fill-opacity=".55"/>
+      <path d="M113 84h6v5h5v-5h6v9h-17z" fill="#b8862a"/>
+      <rect x="113" y="93" width="17" height="36" fill="#ae7d25"/>
+      <rect x="113" y="91" width="17" height="3.2" fill="#ddb457"/>
+      <rect x="113" y="94.2" width="17" height="2" fill="#5e3f0e" fill-opacity=".6"/>
+      <path d="M79 69h7v6h5.5v-6H96v11H79z" fill="#fae7b0"/>
+      <path d="M96 69h4.5v6H106v-6h7v11H96z" fill="#cf9c3c"/>
+      <rect x="79" y="80" width="17" height="58" fill="#f6dc93"/>
+      <rect x="96" y="80" width="17" height="58" fill="#c99536"/>
+      <rect x="79" y="78" width="17" height="3.6" fill="#fff3cf"/>
+      <rect x="96" y="78" width="17" height="3.6" fill="#e2ba60"/>
+      <rect x="79" y="81.6" width="34" height="2.4" fill="#6f4b12" fill-opacity=".55"/>
+      <polygon points="62,127 96,127 96,142 74,138" fill="#e4be64"/>
+      <polygon points="96,127 130,127 118,138 96,142" fill="#9f701f"/>
+      <rect x="69" y="100" width="4" height="14" rx="2" fill="#0b1a14"/>
+      <rect x="119" y="100" width="4" height="14" rx="2" fill="#091510"/>
+      <rect x="93.5" y="87" width="5" height="13" rx="2.5" fill="#0b1a14"/>
+      <path d="M84 139v-18a12 12 0 0 1 24 0v18z" fill="#0a1712" stroke="#6c4a12" stroke-width="2"/>
+      <path d="M89.5 112v26M96 109v29M102.5 112v26M85 121h22M85 129h22" stroke="#b99242" stroke-width="1.3" stroke-opacity=".68"/>
+      <path d="M62 84h6v5h5v-5h6V69h7v6h5.5v-6h9v6H106v-6h7v15h6v5h5v-5h6v43l-12 11-22 4-22-4-12-11z" fill="none" stroke="#472f09" stroke-width="1.5" stroke-linejoin="round"/>
+    </g>
+    <g id="sovereign-crown">
+      <polygon points="75,44 82,25 96,38 110,25 117,44" fill="#825a16"/>
+      <polygon points="66,46 61,27 79,37 96,19 96,46" fill="#fbe8b2"/>
+      <polygon points="126,46 131,27 113,37 96,19 96,46" fill="#d09d3b"/>
+      <rect x="66" y="42" width="30" height="9" rx="1.5" fill="#f3d47f"/>
+      <rect x="96" y="42" width="30" height="9" rx="1.5" fill="#c28e2f"/>
+      <path d="M66 51V46L61 27l18 10L96 19l17 18 18-10-5 19v5z" fill="none" stroke="#472f09" stroke-width="1.6" stroke-linejoin="round"/>
+      <circle cx="61" cy="26" r="3.2" fill="#fff2c8" stroke="#5b3e0f" stroke-width="1"/>
+      <circle cx="96" cy="18" r="3.9" fill="#fff4d2" stroke="#5b3e0f" stroke-width="1"/>
+      <circle cx="131" cy="26" r="3.2" fill="#e5bf65" stroke="#5b3e0f" stroke-width="1"/>
+      <polygon points="96,42.8 99.6,46.5 96,50.2 92.4,46.5" fill="#cf3038"/>
+      <circle cx="95.1" cy="45.6" r="1.1" fill="#ff9ea2"/>
+      <circle cx="79" cy="46.5" r="2.6" fill="#32b583"/>
+      <circle cx="78.2" cy="45.8" r=".8" fill="#aff7dc"/>
+      <circle cx="113" cy="46.5" r="2.6" fill="#27966b"/>
+      <circle cx="112.2" cy="45.8" r=".8" fill="#9deed0"/>
+    </g>
+  </g>
+</svg>
