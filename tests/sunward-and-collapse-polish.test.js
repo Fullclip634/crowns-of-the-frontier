@@ -39,6 +39,7 @@ const SUNWARD_KEYS = [
   'building:mill:sun:0',
   'building:dock:sun:0',
   'building:tower:sun:0',
+  'building:keep:sun:0',
   'building:wonder:sun:0',
   'building:towncenter:sun:0',
   'building:towncenter:sun:1',
@@ -48,7 +49,7 @@ const SUNWARD_KEYS = [
 
 const SUNWARD_TYPES = [
   'house', 'barracks', 'range', 'stable', 'workshop', 'blacksmith',
-  'market', 'monastery', 'mill', 'dock', 'tower', 'wonder', 'towncenter',
+  'market', 'monastery', 'mill', 'dock', 'tower', 'keep', 'wonder', 'towncenter',
 ];
 
 function mockAudioContext() {
@@ -284,8 +285,9 @@ test('all 16 Sunward Sultanate buildings carry authentic metadata, grounded plin
         }
       }
 
-      // Unrelated buildings remain strictly unaffected
-      assert.equal(assets.templates.get('building:keep:sun:0')?.userData.model3d?.artRevision, 'aoe2-fortress-v1', `${detail} sun keep remains untouched AoE2 fortress`);
+      // Sunward Castle is now authored as a Sultanate citadel while Alder remains untouched
+      assert.equal(assets.templates.get('building:keep:sun:0')?.userData.model3d?.artRevision, 'aoe-sultanate-v1', `${detail} sun keep uses its authored Sultanate citadel`);
+      assert.equal(assets.templates.get('building:keep:alder:0')?.userData.model3d?.artRevision, 'aoe2-fortress-v1', `${detail} alder keep remains untouched AoE2 fortress`);
       assert.notEqual(assets.templates.get('building:house:alder:0')?.userData.model3d?.artRevision, 'aoe-sultanate-v1', `${detail} alder house remains untouched`);
       assert.notEqual(assets.templates.get('building:house:raven:0')?.userData.model3d?.artRevision, 'aoe-sultanate-v1', `${detail} raven house remains untouched`);
     }
@@ -384,20 +386,30 @@ test('every civilization has pale Imperial Bombard masonry in both authored mode
   }
 });
 
-test('both Sunward Castle ages have parapets on all four sides of their roof deck',async()=>{
+test('both Sunward Castle ages carry full Sultanate battlements, gilded ogee dome, and age-accurate masonry',async()=>{
   const assets=await loadCatalogue('low');
   try{
     for(const age of [2,3]){
       const view=sunwardViewFixture(assets,'sun',age);
       const r=BUILDINGS.keep.r,entity={id:1,kind:'building',type:'keep',owner:0,r,x:0,z:0};
       const castle=buildingModel(view,entity);
-      const rails=castle.children.filter(part=>part.geometry===view.geo.box&&part.material===view.materials.stone&&
-        part.position.y>r&&part.scale.y>r*.1);
-      assert.equal(rails.length,4);
-      const [front,back]=rails.filter(part=>part.scale.x>r);
-      const [left,right]=rails.filter(part=>part.scale.z>r*.9);
-      assert.ok(front.position.z*back.position.z<0&&left.position.x*right.position.x<0);
-      for(const rail of rails)assert.ok(rail.position.y-rail.scale.y*.5<r*.965);
+      assert.equal(castle.userData.model3d.authored,true);
+      assert.equal(castle.userData.model3d.artRevision,'aoe-sultanate-v1');
+      const stoneMesh=[];
+      castle.traverse(part=>{if(part.isMesh&&part.userData.assetMaterial==='stone')stoneMesh.push(part);});
+      assert.ok(stoneMesh.length>=1,'Sunward Castle includes dressed sandstone masonry & battlements');
+      const pos=stoneMesh[0].geometry.attributes.position;
+      const sides={front:false,back:false,left:false,right:false};
+      for(let i=0;i<pos.count;i++){
+        const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+        if(y>=4.7&&y<=5.8){
+          if(z>2.2)sides.front=true;
+          if(z<-2.2)sides.back=true;
+          if(x<-2.2)sides.left=true;
+          if(x>2.2)sides.right=true;
+        }
+      }
+      assert.deepEqual(sides,{front:true,back:true,left:true,right:true},`age ${age} Sunward Castle has parapet battlements on all four roof-deck sides`);
       assert.ok(masonryTones(packBuildingModel(view,castle,entity))[age===3?'pale':'warm']>0);
     }
   }finally{clearAuthoredAssets();}
@@ -412,7 +424,11 @@ test('Sunward Castles and Mining Camps turn promoted masonry pale only at Imperi
         const entity={id:1,kind:'building',type,owner:0,r:BUILDINGS[type].r,x:0,z:0};
         const tones=masonryTones(packBuildingModel(view,buildingModel(view,entity),entity));
         if(age===2){assert.ok(tones.warm>0);assert.equal(tones.pale,0);}
-        else{assert.ok(tones.pale>0);assert.equal(tones.warm,0);}
+        else{
+          assert.ok(tones.pale>0,`${type} Imperial masonry uses pale ashlar`);
+          if(type==='mine')assert.equal(tones.warm,0);
+          else assert.ok(tones.pale>tones.warm*2,`Sunward Imperial Castle masonry is predominantly pale ashlar while keeping terracotta ablaq trim (${tones.pale} pale vs ${tones.warm} brick)`);
+        }
       }
     }
   }finally{clearAuthoredAssets();}
@@ -531,11 +547,16 @@ test('regional building fixes preserve ownership, moving geometry and age progre
       assert.equal(smith.userData.chimneyOutlet.z,1.3);
     }
     const raven=sunwardViewFixture(assets,'raven',3),sun=sunwardViewFixture(assets,'sun',3);
-    assert.equal(buildingModel(raven,entity('keep')).userData.model3d.artRevision,'raven-stave-landmarks');
+    const ravenKeep=buildingModel(raven,entity('keep'));
+    assert.equal(ravenKeep.userData.model3d.artRevision,'raven-stave-landmarks');
+    assert.equal(ravenKeep.userData.model3d.authored,true);
     assert.equal(buildingModel(raven,entity('wonder')).userData.model3d.artRevision,'raven-stave-landmarks');
     const keep=buildingModel(sun,entity('keep'));
     assert.equal(keep.userData.model3d.artRevision,'aoe-sultanate-v1');
-    assert.ok(keep.children.some(part=>part.geometry===sun.geo.dome3d));
+    assert.equal(keep.userData.model3d.authored,true);
+    let hasGoldCrown=false;
+    keep.traverse(part=>{if(part.isMesh&&part.userData.assetMaterial==='gold')hasGoldCrown=true;});
+    assert.ok(hasGoldCrown,'Sunward Castle features its sculpted golden ogee dome and crescent alem');
   }finally{
     clearEarlyAgeArtwork();
     clearIronholdArtwork();

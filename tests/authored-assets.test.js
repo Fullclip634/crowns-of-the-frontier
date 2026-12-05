@@ -122,6 +122,7 @@ test('Blender catalogues cover all civilizations, buildings, troops, resources a
           if(regional){
             assert.ok(assets.templates.has(`building:${type}:${faction}:0`));
             assert.equal(model.userData.model3d.artRevision,regional);
+            if(type==='keep')assert.equal(model.userData.model3d.authored,true,`${faction} ${type} is loaded from Blender`);
           }else assert.equal(model.userData.model3d.authored,true,`${type} is loaded from Blender`);
           solid(model);view.mergeModel(model);solid(model);
         }

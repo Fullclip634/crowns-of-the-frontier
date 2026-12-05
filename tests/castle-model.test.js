@@ -10,8 +10,32 @@ import {buildingModel} from '../src/models-3d.js';
 import {registerAuthoredAssets, clearAuthoredAssets} from '../src/authored-assets.js';
 import {packBuildingModel} from '../src/structure-palette.js';
 
-const KEEP_KEYS = ['building:keep:alder:0', 'building:keep:sun:0', 'building:keep:raven:0'];
-const EXPECTED_ROLES = ['stone', 'stoneDark', 'wood', 'darkwood', 'iron', 'team', 'snow', 'glass', 'glow', 'leaf', 'leafDark', 'gold'];
+const KEEP_SPECS = [
+  {
+    key: 'building:keep:alder:0',
+    faction: 'alder',
+    revision: 'aoe2-fortress-v1',
+    roles: ['stone', 'stoneDark', 'wood', 'darkwood', 'iron', 'team', 'snow', 'glass', 'glow', 'leaf', 'leafDark', 'gold'],
+    maxLowTris: 5500,
+    maxHighTris: 7800,
+  },
+  {
+    key: 'building:keep:sun:0',
+    faction: 'sun',
+    revision: 'aoe-sultanate-v1',
+    roles: ['stone', 'stoneDark', 'plaster', 'brick', 'wood', 'darkwood', 'canvas', 'team', 'teamRoof', 'gold', 'iron', 'glass', 'glow', 'snow'],
+    maxLowTris: 5500,
+    maxHighTris: 7800,
+  },
+  {
+    key: 'building:keep:raven:0',
+    faction: 'raven',
+    revision: 'raven-stave-landmarks',
+    roles: ['stone', 'stoneDark', 'wood', 'darkwood', 'iron', 'steel', 'gold', 'team', 'teamRoof', 'glass', 'glow', 'snow', 'leaf', 'leafDark'],
+    maxLowTris: 5500,
+    maxHighTris: 7800,
+  },
+];
 
 async function loadCatalogue(detail) {
   const file = detail === 'high' ? 'near' : detail === 'medium' ? 'balanced' : detail;
@@ -59,18 +83,19 @@ function meshTriangles(root) {
   return Math.round(count);
 }
 
-test('AoE2 castle models preserve rich fortress materials, grounded plinth, animated flag and low-lag budgets', async () => {
+test('AoE2 castle models preserve rich faction architecture, grounded plinth, animated flag and low-lag budgets', async () => {
   try {
     const stats = {};
     for (const detail of ['low', 'medium', 'high']) {
       const assets = await loadCatalogue(detail);
-      const uniqueGeos = new Set();
-      for (const key of KEEP_KEYS) {
-        const root = assets.templates.get(key);
-        assert.ok(root, `${detail} missing ${key}`);
-        assert.equal(root.userData.model3d?.artRevision, 'aoe2-fortress-v1', `${detail} ${key} carries castle revision`);
+      stats[detail] = {};
+      for (const spec of KEEP_SPECS) {
+        const root = assets.templates.get(spec.key);
+        assert.ok(root, `${detail} missing ${spec.key}`);
+        assert.equal(root.userData.model3d?.artRevision, spec.revision, `${detail} ${spec.key} carries castle revision`);
 
         const roles = new Set();
+        const uniqueGeos = new Set();
         let flags = 0;
         root.traverse(part => {
           if (!part.isMesh) return;
@@ -78,27 +103,29 @@ test('AoE2 castle models preserve rich fortress materials, grounded plinth, anim
           uniqueGeos.add(part.geometry);
           if (part.userData.flag) flags++;
         });
-        for (const role of EXPECTED_ROLES) {
-          assert.ok(roles.has(role), `${detail} ${key} includes ${role} surface`);
+        for (const role of spec.roles) {
+          assert.ok(roles.has(role), `${detail} ${spec.key} includes ${role} surface`);
         }
-        assert.equal(flags, 1, `${detail} ${key} keeps one animated fluttering flag`);
+        assert.equal(flags, 1, `${detail} ${spec.key} keeps one animated fluttering flag`);
 
         root.updateMatrixWorld(true);
         const bounds = new THREE.Box3().setFromObject(root);
-        assert.ok(bounds.min.y <= -0.35, `${detail} ${key} grounds its plinth below -0.35 (${bounds.min.y.toFixed(2)})`);
-        assert.ok(bounds.max.z >= 3.8, `${detail} ${key} extends its front drawbridge along +Z`);
-        assert.ok(bounds.max.x >= 3.8 && bounds.min.z <= -3.3, `${detail} ${key} carries the projecting (+X, -Z) round corner tower`);
-        assert.ok(bounds.max.y >= 8.5, `${detail} ${key} retains its elevated rear turret and flagpole skyline`);
+        assert.ok(bounds.min.y <= -0.35, `${detail} ${spec.key} grounds its plinth below -0.35 (${bounds.min.y.toFixed(2)})`);
+        assert.ok(bounds.max.z >= 3.8, `${detail} ${spec.key} extends its front entrance causeway along +Z (${bounds.max.z.toFixed(2)})`);
+        assert.ok(bounds.max.x >= 3.6 && bounds.min.z <= -3.2, `${detail} ${spec.key} carries the projecting (+X, -Z) corner tower`);
+        assert.ok(bounds.max.y >= 8.5, `${detail} ${spec.key} retains its elevated skyline and flagpole (${bounds.max.y.toFixed(2)})`);
+
+        stats[detail][spec.faction] = {tris: meshTriangles(root), geoCount: uniqueGeos.size};
       }
 
-      const tris = meshTriangles(assets.templates.get(KEEP_KEYS[0]));
-      stats[detail] = {tris, sharedGeoCount: uniqueGeos.size};
-
       // Verify runtime packing stays 1 static opaque surface + 1 flag = 2 draws with zero generic ageFortification boxes
-      for (const faction of ['alder', 'sun', 'raven']) {
+      for (const spec of KEEP_SPECS) {
+        const {faction} = spec;
         const view = fixture(assets, faction, 2);
         const entity = {kind: 'building', type: 'keep', owner: 0, r: BUILDINGS.keep.r, x: 0, z: 0};
         const raw = buildingModel(view, entity);
+        assert.equal(raw.userData.model3d?.authored, true, `${detail} ${faction} castle uses its authored Blender model`);
+        assert.equal(raw.userData.model3d?.artRevision, spec.revision, `${detail} ${faction} castle preserves cultural artRevision`);
         let genericClippers = 0;
         raw.traverse(part => { if (part.userData.ageFortification) genericClippers++; });
         assert.equal(genericClippers, 0, `${detail} ${faction} castle adds no generic clipping corner boxes`);
@@ -109,17 +136,21 @@ test('AoE2 castle models preserve rich fortress materials, grounded plinth, anim
         assert.equal(meshes.length, 2, `${detail} ${faction} renders in exactly 2 draw calls (static fortress + animated flag)`);
         const scaledBounds = new THREE.Box3().setFromObject(packed);
         const scaledSize = scaledBounds.getSize(new THREE.Vector3());
-        const [width,height]=faction==='alder'?[10.2,13.5]:[9,10];
-        assert.ok(scaledSize.x >= width && scaledBounds.max.y >= height, `${detail} ${faction} Castle Age fortress has monumental scale (${scaledSize.x.toFixed(2)}m wide, ${scaledBounds.max.y.toFixed(2)}m high)`);
+        assert.ok(scaledSize.x >= 10.0 && scaledBounds.max.y >= 13.5, `${detail} ${faction} Castle Age fortress has monumental scale (${scaledSize.x.toFixed(2)}m wide, ${scaledBounds.max.y.toFixed(2)}m high)`);
       }
     }
 
-    assert.ok(stats.low.tris <= 5500, `Low castle stays ultra-lean for phones (${stats.low.tris} tris)`);
-    assert.ok(stats.high.tris <= 7800, `High castle stays >25% below previous 10,588-tri keep (${stats.high.tris} tris)`);
-    assert.ok(stats.low.tris < stats.high.tris * 0.78, `Low (${stats.low.tris}) is meaningfully lighter than High (${stats.high.tris})`);
-    assert.equal(stats.medium.tris, stats.high.tris, 'Balanced receives the full High castle architecture');
-    assert.equal(stats.low.sharedGeoCount, 13, 'All three factions share the 13 castle mesh datablocks on Low');
-    assert.equal(stats.high.sharedGeoCount, 13, 'All three factions share the 13 castle mesh datablocks on High');
+    for (const spec of KEEP_SPECS) {
+      const low = stats.low[spec.faction];
+      const med = stats.medium[spec.faction];
+      const high = stats.high[spec.faction];
+      assert.ok(low.tris <= spec.maxLowTris, `${spec.faction} Low castle stays ultra-lean for phones (${low.tris} tris)`);
+      assert.ok(high.tris <= spec.maxHighTris, `${spec.faction} High castle stays within budget (${high.tris} tris)`);
+      assert.ok(low.tris < high.tris * 0.82, `${spec.faction} Low (${low.tris}) is meaningfully lighter than High (${high.tris})`);
+      assert.equal(med.tris, high.tris, `${spec.faction} Balanced receives the full High castle architecture`);
+    }
+    assert.equal(stats.low.alder.geoCount, 13, 'Alder keeps its 13 castle mesh datablocks on Low');
+    assert.equal(stats.high.alder.geoCount, 13, 'Alder keeps its 13 castle mesh datablocks on High');
   } finally {
     clearAuthoredAssets();
   }

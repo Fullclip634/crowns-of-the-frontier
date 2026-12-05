@@ -506,9 +506,9 @@
     }
   ],
   "sizes": {
-    "near": 11426848,
-    "low": 4525156,
-    "balanced": 9117612
+    "near": 11738320,
+    "low": 4758196,
+    "balanced": 9461892
   },
   "stage": "full",
   "completeCatalogue": true,
@@ -534,23 +534,23 @@
   "balancedPrecision": {
     "passed": true,
     "models": 126,
-    "meshes": 1452,
-    "visibleTriangles": 477482,
+    "meshes": 1456,
+    "visibleTriangles": 476958,
     "exactTrianglePositionsAndWinding": true,
     "normalLimitDegrees": 0.05,
     "maxNormalDegrees": 0.004284129732609737,
     "maxUVError": 0,
     "maxColorError": 0,
-    "referenceBytes": 11921528,
-    "candidateBytes": 9117612,
-    "referenceDecodedBufferBytes": 25109744,
-    "candidateDecodedBufferBytes": 22696876,
-    "referenceSHA256": "0cac4c042c3cec9c0973de18a37f3aa861c2678d9ce21ab00cda2eba0bf88b8d",
-    "candidateSHA256": "cb4154e34f02dea9b4c9140d48811d437a7b6225a62dfd4bd2239179805799b0"
+    "referenceBytes": 12344456,
+    "candidateBytes": 9461892,
+    "referenceDecodedBufferBytes": 26116376,
+    "candidateDecodedBufferBytes": 23601156,
+    "referenceSHA256": "0183784345a97c67ea9fdc06ed53769ba454369e9e38900c6ee200b916253552",
+    "candidateSHA256": "4645c14ff8b748509caf2e14652a459b722b92b0fe69cedc6038d9a9be8dcfce"
   },
   "balancedSourceHashes": {
-    "near": "1cb3d10056a61d23c4543ab70721051686268f7008115675e9b752cf5a752b74",
-    "low": "74f8ba5e530ac2e31e2f0e00c4253be8775da66ed59cdf9f7338dc4bb380c910",
+    "near": "a2cc7c7a97f739b76d7dfae50d914d8f46777c08483108b2238a6cc91d693ad5",
+    "low": "b8a3d9c9da2d0b5b01c98fd6e79c898a6f5a59dfab6231a06cab660c15f0a78c",
     "foliage": "ed53993fc578cc5c2d4d1d74aea046812b422a87081cceac9d8d9ce644f244c0"
   },
   "sharedTrees": {
@@ -585,5 +585,10 @@
   "castleRevision": "aoe2-fortress-v1",
   "castleSourceSHA256": "4100152d23a04082583236e41af7eba907cf7351f3048effdbf922107c5459ac",
   "sunwardRevision": "aoe-sultanate-v1",
-  "sunwardSourceSHA256": "9b524c56123e84696af0b57c6bcbf7dda13777bd0e5148c4fd530ac694d30a0e"
+  "sunwardSourceSHA256": "9b524c56123e84696af0b57c6bcbf7dda13777bd0e5148c4fd530ac694d30a0e",
+  "regionalCastlesRevision": {
+    "building:keep:sun:0": "aoe-sultanate-v1",
+    "building:keep:raven:0": "raven-stave-landmarks"
+  },
+  "regionalCastlesSourceSHA256": "b2cd04f41d65da134b9ba3df88db89f73190e761a63ed627430a8e9cf99102cd"
 }

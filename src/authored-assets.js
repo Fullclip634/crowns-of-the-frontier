@@ -349,7 +349,7 @@ export function authoredBuilding(view,e){
   const isBombard=e.type==='bombard';
   const modelType=isBombard?'tower':e.type;
   const playerAge=isBombard?3:architectureAge(view.sim,e);
-  if(!view.exportingOriginalCatalogue){
+  if(!view.exportingOriginalCatalogue&&!(e.type==='keep'&&active?.templates?.has(`building:keep:${rawFaction}:0`))){
     const landmark=makeRegionalLandmark(view,e,rawFaction,playerAge);
     if(landmark)return landmark;
   }
