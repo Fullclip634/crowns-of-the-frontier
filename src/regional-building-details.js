@@ -81,6 +81,17 @@ export function addJadeDockPier(view,root){
   for(let x=1.74;x<4.6;x+=.34)block(m.darkwood,x,.654,0,.035,.026,1.68);
 }
 
+export function addJadeCastleBanner(view,root,owner){
+  const team=view.teamMaterials[owner],{cloth3d,cylinder}=view.geo;
+  if(!team||!cloth3d||!cylinder)return;
+
+  // Extend the authored gold finial on the front-left pagoda tower.
+  const x=-3.45,z=3.45,base=5.84,top=6.85,width=1.12,height=.62;
+  piece(root,cylinder,view.materials.gold,x,(base+top)*.5,z,.045,top-base,.045);
+  const banner=piece(root,cloth3d,team,x+width*.47,top-height*.55,z,width,height,1);
+  banner.userData.flag=true;
+}
+
 export function supportIronholdOreCart(view,root){
   const {block,round}=shapes(view,root),m=view.materials;
   for(const z of [.84,1.86]){

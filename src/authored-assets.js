@@ -20,7 +20,7 @@ import {readAssetResponse} from './load-progress.js';
 import {loadStartupGraphics} from './offline-registration.js';
 import {UNITS} from './data.js';
 import {fitCharacterDress} from './character-dress.js';
-import {addJadeDockPier,addRegionalBanners,makeRegionalLandmark,matchRegionalAgeHeight,rebuildRegionalMill,supportIronholdOreCart,useAuthoredSmithChimney} from './regional-building-details.js';
+import {addJadeCastleBanner,addJadeDockPier,addRegionalBanners,makeRegionalLandmark,matchRegionalAgeHeight,rebuildRegionalMill,supportIronholdOreCart,useAuthoredSmithChimney} from './regional-building-details.js';
 
 const LATE_JADE_HEIGHTS=new Set(['house','mill','camp','mine','range','stable','workshop','blacksmith','market','monastery']);
 const LATE_IRON_HEIGHTS=new Set(['house','camp','mine','barracks','range','stable','blacksmith','market']);
@@ -383,6 +383,7 @@ export function authoredBuilding(view,e){
     if(polish&&LATE_JADE_HEIGHTS.has(e.type))matchRegionalAgeHeight(root,jadeBuildingTemplate(modelType,1));
     if(polish)addRegionalBanners(view,root,e);
     if(!polish||!['wonder','monastery'].includes(e.type))foundation(view,root,e,styledAge);
+    if(polish&&e.type==='keep')addJadeCastleBanner(view,root,e.owner);
     if(e.type==='dock')orientDockPier(view,root,e);
     if(e.type==='blacksmith')root.userData.chimneyOutlet=new THREE.Vector3(-1.58,5.48,.05);
     else if(e.type==='workshop')root.userData.chimneyOutlet=new THREE.Vector3(2.15,5.98,-1.35);

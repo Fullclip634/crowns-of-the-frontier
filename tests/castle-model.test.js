@@ -9,6 +9,8 @@ import {BUILDINGS} from '../src/data.js';
 import {buildingModel} from '../src/models-3d.js';
 import {registerAuthoredAssets, clearAuthoredAssets} from '../src/authored-assets.js';
 import {packBuildingModel} from '../src/structure-palette.js';
+import {registerJadeHeroesArtwork, clearJadeHeroesArtwork} from '../src/jade-heroes-art.js';
+import {animateSceneDecorations} from '../src/scene-animation.js';
 
 const KEEP_SPECS = [
   {
@@ -152,6 +154,43 @@ test('AoE2 castle models preserve rich faction architecture, grounded plinth, an
     assert.equal(stats.low.alder.geoCount, 13, 'Alder keeps its 13 castle mesh datablocks on Low');
     assert.equal(stats.high.alder.geoCount, 13, 'Alder keeps its 13 castle mesh datablocks on High');
   } finally {
+    clearAuthoredAssets();
+  }
+});
+
+
+test('Jade Castle draws its static fortress and one animated team banner at every quality', async () => {
+  const jade = await fs.readFile(new URL('../src/assets3d/frontier-jade-heroes.glb', import.meta.url));
+  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+    .parseAsync(jade.buffer.slice(jade.byteOffset, jade.byteOffset + jade.byteLength), '');
+  const artwork = registerJadeHeroesArtwork(gltf.scene);
+  try {
+    for (const detail of ['low', 'medium', 'high']) {
+      const catalogue = await loadCatalogue(detail);
+      const templates = new Map([...catalogue.templates, ...artwork.templates]);
+      for (const age of [2, 3]) {
+        const view = fixture({detail, templates}, 'jade', age);
+        const entity = {id: 7, kind: 'building', type: 'keep', owner: 1, r: BUILDINGS.keep.r, x: 0, z: 0};
+        const model = packBuildingModel(view, buildingModel(view, entity), entity);
+        assert.equal(model.userData.model3d.detail, 'jade-heroes');
+        const meshes = [];
+        model.traverse(node => { if (node.isMesh) meshes.push(node); });
+        assert.equal(meshes.length, 2, `${detail} age ${age}`);
+        assert.equal(meshes.filter(mesh => mesh.userData.structureSurface).length, 1);
+        const banner = meshes.find(mesh => mesh.userData.flag);
+        assert.ok(banner);
+        assert.equal(banner.material, view.teamMaterials[entity.owner]);
+        assert.equal(Array.isArray(banner.material), false);
+        view.clock = 1;
+        animateSceneDecorations(view, model, entity);
+        const yaw = banner.rotation.y;
+        view.clock = 2;
+        animateSceneDecorations(view, model, entity);
+        assert.notEqual(banner.rotation.y, yaw);
+      }
+    }
+  } finally {
+    clearJadeHeroesArtwork();
     clearAuthoredAssets();
   }
 });
