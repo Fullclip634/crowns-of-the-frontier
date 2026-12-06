@@ -6,6 +6,7 @@ import {normalizePersonality} from './ai-personalities.js';
 import {plantStartingForests,reservedStartingLand} from './starting-forests.js';
 import {groupFieldForests} from './field-forests.js';
 import {bridgeFootprint} from './bridge-layout.js';
+import {landBank,waterChannels} from './map-water.js';
 import {seedArchipelagoFish,seedWaterwayFish} from './ai-waterways.js';
 import {seedDeerHerds,seedCountrysideLivestock} from './wildlife.js';
 import {releaseHeldRelics,seedSacredRelics} from './medieval-mechanics.js';
@@ -95,7 +96,8 @@ function spawnGroundClear(context,x,z,half=SPAWN_HALF_EXTENT){
   }
   return true;
 }
-function nearestGroundSpawn(context,point,taken,team=null,idealSpacing=SPAWN_SEPARATION){
+function nearestGroundSpawn(context,point,taken,team=null,idealSpacing=SPAWN_SEPARATION,requiredBank=null){
+  const map=context.options?.map;
   const tiers=[
     [Math.max(SPAWN_SEPARATION,idealSpacing*.9),Math.max(SPAWN_SEPARATION,idealSpacing*.72)],
     [Math.max(SPAWN_SEPARATION,idealSpacing*.74),Math.max(SPAWN_SEPARATION,idealSpacing*.6)],
@@ -108,6 +110,7 @@ function nearestGroundSpawn(context,point,taken,team=null,idealSpacing=SPAWN_SEP
         const radius=ring*8,steps=Math.max(1,ring*8);
         for(let i=0;i<steps;i++){
           const angle=i*Math.PI*2/steps,x=point.x+Math.cos(angle)*radius,z=point.z+Math.sin(angle)*radius;
+          if(requiredBank!==null&&landBank(map,x,z)!==requiredBank)continue;
           if(!spawnGroundClear(context,x,z,half))continue;
           if(taken.some(other=>Math.hypot(other.x-x,other.z-z)<(team!==null&&other.team!==undefined&&other.team!==team?enemySep:allySep)))continue;
           return {x,z};
@@ -120,6 +123,7 @@ function nearestGroundSpawn(context,point,taken,team=null,idealSpacing=SPAWN_SEP
       const radius=ring*8,steps=Math.max(1,ring*8);
       for(let i=0;i<steps;i++){
         const angle=i*Math.PI*2/steps,x=point.x+Math.cos(angle)*radius,z=point.z+Math.sin(angle)*radius;
+        if(requiredBank!==null&&landBank(map,x,z)!==requiredBank)continue;
         if(!spawnGroundClear(context,x,z,half))continue;
         if(taken.some(other=>Math.hypot(other.x-x,other.z-z)<SPAWN_SEPARATION))continue;
         return {x,z};
@@ -128,12 +132,70 @@ function nearestGroundSpawn(context,point,taken,team=null,idealSpacing=SPAWN_SEP
   }
   return null;
 }
-// Starting positions must never sit in a river, lake or coastal channel. The
-// whole formation is rotated first, because a rotation keeps every kingdom
-// equidistant from its neighbours and therefore stays fair; only if no rotation
-// fits does the ring shrink, and only as a last resort does a kingdom move
-// independently to the nearest patch of dry land.
+// Keep two-team custom matches united on opposite outer banks of river and sea
+// maps instead of letting a circular ring strand one ally on the enemy shore.
+function twoTeamWaterSpawns(context,slots,worldSize){
+  const map=context.options?.map,channels=waterChannels(map);
+  if(!channels.length)return null;
+  const ordered=slots.map((slot,i)=>({team:slot.team,slotNumber:slot.slotNumber||i+1,i})).sort((a,b)=>a.team-b.team||a.slotNumber-b.slotNumber);
+  const teams=[...new Set(ordered.map(slot=>slot.team))];
+  if(teams.length!==2)return null;
+  const sortedChannels=[...channels].sort((a,b)=>a.center-b.center);
+  const westChannel=sortedChannels[0],eastChannel=sortedChannels[sortedChannels.length-1];
+  const half=worldSize/2,zMargin=Math.max(SPAWN_HALF_EXTENT+4,Math.min(48,worldSize*.13)),zSpan=Math.max(0,half-zMargin);
+  const result=new Array(slots.length),taken=[];
+  for(let sideIndex=0;sideIndex<2;sideIndex++){
+    const team=teams[sideIndex],members=ordered.filter(slot=>slot.team===team);
+    const isWest=sideIndex===0,targetBank=isWest?0:sortedChannels.length,channel=isWest?westChannel:eastChannel;
+    const count=members.length,staggerColumns=count>=5;
+    const bankSpacing=count>1?Math.min(2*zSpan/(count-1),worldSize*.28):SPAWN_SEPARATION;
+    for(let m=0;m<count;m++){
+      const slot=members[m];
+      const frac=count===1?0:(m/(count-1))*2-1;
+      const z=count===1?(isWest?Math.min(zSpan,worldSize*.18):-Math.min(zSpan,worldSize*.18)):(isWest?-frac:frac)*zSpan;
+      const riverCenter=channel.center+Math.sin(z*channel.frequency)*channel.bend;
+      const inner=isWest?riverCenter-channel.width-SPAWN_HALF_EXTENT-2:riverCenter+channel.width+SPAWN_HALF_EXTENT+2;
+      const outer=isWest?-half+SPAWN_HALF_EXTENT+2:half-SPAWN_HALF_EXTENT-2;
+      const minX=Math.min(inner,outer),maxX=Math.max(inner,outer),depth=maxX-minX;
+      let t=count<=2?.50:.34+(1-frac*frac)*.32;
+      if(staggerColumns&&depth>=42)t=m%2===0?.24:.76;
+      const candidateX=depth>0?(isWest?inner-depth*t:inner+depth*t):(inner+outer)*.5;
+      const candidate={x:candidateX,z};
+      const placed=spawnGroundClear(context,candidate.x,candidate.z)&&landBank(map,candidate.x,candidate.z)===targetBank&&!taken.some(other=>Math.hypot(other.x-candidate.x,other.z-candidate.z)<SPAWN_SEPARATION)
+        ?candidate
+        :nearestGroundSpawn(context,candidate,taken,team,Math.max(SPAWN_SEPARATION,bankSpacing),targetBank);
+      if(!placed)return null;
+      result[slot.i]=placed;
+      taken.push({...placed,team});
+    }
+  }
+  return result;
+}
+function pickCoastDockZ(sim,sign,preferredZ,placed){
+  const limit=sim.halfWorld-14,clampZ=v=>Math.max(-limit,Math.min(limit,v));
+  const dockClear=(z,minGap)=>{
+    const x=Math.sin(z*.03)*2+sign*17.5;
+    return !placed.some(other=>Math.hypot(other.x-x,other.z-z)<minGap);
+  };
+  const base=clampZ(preferredZ);
+  for(const minGap of [12,BUILDINGS.dock.r*2+1.2]){
+    if(dockClear(base,minGap))return base;
+    for(let step=1;step<=Math.ceil(sim.worldSize/4);step++){
+      for(const dir of [-1,1]){
+        const z=base+dir*step*4;
+        if(Math.abs(z)<=limit&&dockClear(z,minGap))return z;
+      }
+    }
+  }
+  return base;
+}
+// Starting positions must never sit in a river, lake or coastal channel. Two-team
+// water matches start on opposite outer banks so teammates stay connected; multi-team
+// and dry battles rotate the ring first to keep every kingdom equidistant, shrinking
+// or moving individually only when no rotation fits.
 export function landBattleSpawns(context,slots,worldSize){
+  const banked=twoTeamWaterSpawns(context,slots,worldSize);
+  if(banked)return banked;
   const base=battleSpawns(slots,worldSize),fits=points=>points.every(point=>spawnGroundClear(context,point.x,point.z));
   for(let step=0;step<24;step++){
     const angle=step*Math.PI/12,cos=Math.cos(angle),sin=Math.sin(angle);
@@ -194,9 +256,14 @@ function initializeBattle(sim){
       if(!sim.owned(owner,'building','keep').length)sim.addBuilding('keep',owner,x+12,z-13,true);
     }
   });
-  if(sim.options.map==='coast')kingdoms.forEach(({player,owner})=>{const z=player.start.z,sign=Math.sign(player.start.x),mid=Math.sin(z*.03)*2;
-    sim.addBuilding('dock',owner,mid+sign*17.5,z,true);sim.addUnit('fishingboat',owner,mid+sign*8,z+5);if(player.age>=1)sim.addUnit('galley',owner,mid+sign*8,z-6);sim.addUnit('transport',owner,mid+sign*8,z+14);
-  });
+  if(sim.options.map==='coast'){
+    const placedDocks=[];
+    kingdoms.forEach(({player,owner})=>{
+      const sign=Math.sign(player.start.x)||-1,z=pickCoastDockZ(sim,sign,player.start.z,placedDocks),mid=Math.sin(z*.03)*2,dockX=mid+sign*17.5;
+      placedDocks.push({x:dockX,z});
+      sim.addBuilding('dock',owner,dockX,z,true);sim.addUnit('fishingboat',owner,mid+sign*8,z+5);if(player.age>=1)sim.addUnit('galley',owner,mid+sign*8,z-6);sim.addUnit('transport',owner,mid+sign*8,z+14);
+    });
+  }
   if(sim.battlefieldLayout>=1)spaceStartingBuildings(sim);
   kingdoms.forEach(({player,owner})=>{
     // Each settlement receives the same seeded local deposits, independent of difficulty.

@@ -84,3 +84,31 @@ test('crowd separation cannot push a unit out through the bridge parapet',()=>{
   assert.ok(unit.z<=bridgeRoadHalfWidth,'the unit remains on the deck side');
   assert.ok(bridgeStepClear('valley',before.x,before.z,unit.x,unit.z,bridgeUnitClearance(unit)));
 });
+
+test('southern timber bridges admit heavy siege engines across the 2m navigation grid',()=>{
+  const cases=[
+    {label:'waterfallgorge',options:{mode:'skirmish',map:'waterfallgorge',mapSize:'large',worldSize:320,seed:2026}},
+    {label:'frostfallsiege',options:{mode:'skirmish',map:'frostfallsiege',mapSize:'large',worldSize:320,seed:2026}},
+    {label:'templelagoon',options:{mode:'skirmish',map:'templelagoon',mapSize:'large',worldSize:320,seed:2026}},
+    {label:'campaign17',options:{mode:'campaign17',seed:4317}},
+  ];
+  for(const {label,options} of cases){
+    const sim=new Simulation(options),span=bridgeSpans(sim.options.map).find(s=>s.style==='timber');
+    assert.ok(span,`${label} has a timber bridge`);
+    const baseGrid=sim.grid(0),cx=sim.cell(span.center,span.z).x;
+    for(const type of ['ram','catapult','trebuchet']){
+      const startX=span.center-span.halfLength-6,endX=span.center+span.halfLength+6;
+      const unit=sim.addUnit(type,0,startX,span.z);
+      const nav=bridgeNavigationGrid(sim,unit,baseGrid);
+      const openRows=[];
+      for(let z=0;z<sim.gridSize;z++){
+        const wz=z*2-sim.halfWorld+1;
+        if(Math.abs(wz-span.z)<=4&&nav[z*sim.gridSize+cx]===0)openRows.push(wz);
+      }
+      assert.ok(openRows.length>=2,`${label} ${type} needs passable timber bridge rows (got ${openRows.join(',')})`);
+      const route=sim.pathTo(unit,{x:endX,z:span.z});
+      assert.ok(route.length>0&&route.every(pt=>Math.abs(pt.z-span.z)<=10),`${label} ${type} should cross the southern bridge without detouring north (z range: ${route.map(p=>Math.round(p.z)).join(',')})`);
+      unit.hp=0;
+    }
+  }
+});

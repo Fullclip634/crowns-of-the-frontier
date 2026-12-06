@@ -20,7 +20,7 @@ const styles={
   // minimap and the ground read as a different place from the first frame.
   arid:{ground:['#cfa666','#ebd096','#9b7745'],grassTint:0xe2c282,grass:[0xc8a66a,0xe2c388,0xa3854e],map:'#c8a264',plaza:0xd0b688,cliff:0xc09056,sand:true},
   tundra:{ground:['#d6e5ee','#f2f8fc','#9fb9c8'],grassTint:0xebf5fb,grass:[0xc1d5dc,0xdfedf2,0x99b3be],map:'#c2d6e0',plaza:0xbdcdd6,cliff:0x7e95a4,snow:true},
-  volcanic:{ground:['#2b2b30','#434045','#17171a'],grassTint:0x64646b,grass:[0x48464c,0x605c62,0x2a292e],map:'#2e2d32',plaza:0x44444a,cliff:0x323137,ash:true},
+  volcanic:{ground:['#4a494f','#646068','#2f2e34'],grassTint:0x9b9ba4,grass:[0x58555c,0x706c73,0x3b3940],map:'#46454c',plaza:0x62616a,cliff:0x7a7982,ash:true},
   highland:{ground:['#84917b','#a8b299','#5d6b5b'],grassTint:0xa8b899,grass:[0x859674,0xa2ae8b,0x687762],map:'#7d8c73',plaza:0x96988e,cliff:0x787b72,rocky:true},
   woodland:{ground:['#3c6540','#5b8250','#26492d'],grassTint:0x79b46c,grass:[0x4a7641,0x699052,0x355934],map:'#3c6238',plaza:0x8d8c7e,cliff:0x6e7368,dense:true},
   riverland:{ground:['#548e88','#83b3a0','#376e68'],grassTint:0x8fc6b4,grass:[0x568e84,0x7fae99,0x3c7067],map:'#568c84',plaza:0x929e98,cliff:0x6d7f7a,lush:true},
@@ -33,7 +33,7 @@ const styles={
   sunderedpass:{ground:['#628056','#87a174','#436140'],grassTint:0x95b884,grass:[0x608450,0x83a16c,0x47683e],map:'#5b7950',plaza:0x98968b,cliff:0x73766e,rocky:true},
   oakhold:{ground:['#45723c','#6d9652','#2c532e'],grassTint:0x86bc73,grass:[0x4f7e3d,0x739c54,0x396132],map:'#3f6a37',plaza:0x929081,cliff:0x6d7369,dense:true},
   threecrowns:{ground:['#558650','#7ba569','#3c6b41'],grassTint:0x92c48c,grass:[0x5a8c4b,0x7da761,0x467640],map:'#4d7d4d',plaza:0x99988d,cliff:0x7c8078,lush:true},
-  emberroad:{ground:['#28282d','#403d42','#151518'],grassTint:0x606067,grass:[0x454349,0x5d595f,0x27262b],map:'#2b2a2f',plaza:0x424248,cliff:0x2f2e34,ash:true},
+  emberroad:{ground:['#46454b','#605c64','#2c2b31'],grassTint:0x96969f,grass:[0x545158,0x6c686f,0x38363d],map:'#424148',plaza:0x5e5d66,cliff:0x75747d,ash:true},
   frostvale:{ground:['#d4e4ee','#f0f7fb','#9ab6c6'],grassTint:0xe9f4fa,grass:[0xbed2da,0xdcebf0,0x95b1bc],map:'#bed4de',plaza:0xbbcdd6,cliff:0x7b92a1,snow:true},
   // Epic Frontier maps — sunlit AoE:DE emerald meadows, glacial gorges, forest ravines, coral jungle lagoon & Ironfall Pass.
   waterfallgorge:{ground:['#5d9642','#92c25c','#396c30'],grassTint:0x9ed47e,grass:[0x649d44,0x92c25e,0x457c35],map:'#528b3e',plaza:0xaca490,cliff:0x84887c,lush:true,waterfall:true},

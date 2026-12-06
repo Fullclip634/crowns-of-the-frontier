@@ -30,8 +30,10 @@ export const bridgeRoadHalfWidth=6.8;
 export const bridgeWidthScale=bridgeRoadHalfWidth/artwork.roadHalfWidth;
 export const bridgeOuterHalfWidth=11.2*bridgeWidthScale;
 export const spanZ=span=>span?.z||0;
-export const spanRoadHalfWidth=span=>span?.style==='timber'?3.6:bridgeRoadHalfWidth;
-export const spanOuterHalfWidth=span=>span?.style==='timber'?4.8:bridgeOuterHalfWidth;
+// Timber bridges stay narrower than the 13.6 m stone causeway (9.6 m deck)
+// while keeping two full 2 m navigation rows clear for heavy siege engines.
+export const spanRoadHalfWidth=span=>span?.style==='timber'?4.8:bridgeRoadHalfWidth;
+export const spanOuterHalfWidth=span=>span?.style==='timber'?6.0:bridgeOuterHalfWidth;
 export function bridgeDeckHeight(span,x){
   return artwork.baseHeight+artwork.crownHeight*Math.cos(Math.min(1,Math.abs(x-span.center)/span.halfLength)*Math.PI/2)**2;
 }

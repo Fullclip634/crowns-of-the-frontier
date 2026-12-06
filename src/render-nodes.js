@@ -235,7 +235,7 @@ export function terrain(material,u){
     const ashDrift=sin(worldPos.x.mul(.48).sub(worldPos.z.mul(.36)).add(sin(worldPos.z.mul(.22)).mul(1.6)));
     const basaltGrit=sin(worldPos.x.mul(4.8).add(worldPos.z.mul(3.9))).mul(cos(worldPos.z.mul(4.3).sub(worldPos.x.mul(5.1))));
     const basaltMono=mix(vec3(dot(grassSample,lumaWeights)),grassSample,.38);
-    grassCol=mix(basaltMono,soilSample.mul(.58),.14).mul(value(u.grassTint,'color')).mul(mix(vec3(.46,.48,.53),vec3(.84,.82,.86),smoothstep(-.52,.52,ashDrift))).mul(float(.94).add(basaltGrit.mul(.08))).mul(macro);
+    grassCol=mix(basaltMono,soilSample.mul(.72),.14).mul(value(u.grassTint,'color')).mul(mix(vec3(.76,.78,.83),vec3(1.16,1.14,1.18),smoothstep(-.52,.52,ashDrift))).mul(float(.94).add(basaltGrit.mul(.08))).mul(macro);
   }else if(isLimestoneVale){
     // Chapter XX exclusive AoE2:DE painterly ground (100% WebGPU/WebGL2 parity)
     const cloverDapple=sin(worldPos.x.mul(.34).add(worldPos.z.mul(.28))).mul(cos(worldPos.x.mul(.24).sub(worldPos.z.mul(.40))));
@@ -293,7 +293,7 @@ export function terrain(material,u){
     const coreHot=smoothstep(.64,.95,crevice).mul(emberMask);
     const lavaGlow=vec3(1.85,.36,.04).mul(emberMask).mul(.82).add(vec3(2.30,1.18,.30).mul(coreHot).mul(.80));
     const obsidianRock=mix(vec3(dot(rockSample,lumaWeights)),rockSample,.35);
-    rawRock=obsidianRock.mul(value(u.cliffTint,'color')).mul(strata).mul(float(1).sub(crevice.mul(.48))).mul(vec3(.56,.58,.64)).add(lavaGlow);
+    rawRock=obsidianRock.mul(value(u.cliffTint,'color')).mul(strata).mul(float(1).sub(crevice.mul(.48))).mul(vec3(.86,.88,.94)).add(lavaGlow);
   }else{
     const creviceA=smoothstep(.34,.88,abs(sin(worldPos.x.mul(1.65).sub(worldPos.y.mul(2.8))).mul(cos(worldPos.z.mul(1.65).add(worldPos.y.mul(2.5))))));
     const vertFissure=float(1).sub(smoothstep(.05,.34,abs(sin(worldPos.x.mul(1.15).add(worldPos.z.mul(.95)).add(sin(worldPos.y.mul(1.2)).mul(.45))))));

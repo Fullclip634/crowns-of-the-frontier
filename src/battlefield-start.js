@@ -163,6 +163,9 @@ export function ensureStartingSupplies(sim){
     const radii=sim.battlefieldLayout>=2?[24,21,27,18,30,15,34,38,12,10,8]:[24,21,27,18,30,15,34,38];
     for(const [type,standardAmount,customAmount,r] of startingSupply){
       if(supplied.has(type))continue;
+      const trapped=!fortified&&sim.options.mode==='custom'&&type!=='wood'
+        ? obstacles.find(e=>e.startDeposit===capital.owner&&e.type===type&&e.hp>0)
+        : null;
       let location=null;
       for(const radius of radii){
         for(let i=0;i<32;i++){
@@ -174,7 +177,7 @@ export function ensureStartingSupplies(sim){
             [[shoreRoom,0],[-shoreRoom,0],[0,shoreRoom],[0,-shoreRoom]].some(([x,z])=>sim.isWater(point.x+x,point.z+z))||
             grid.pathRegions[cellIndex(sim,point)]!==region||
             gates.some(gate=>gateApproach(gate,point,r+.7))||
-            obstacles.some(e=>near(e,point,e.r+r+1))||
+            obstacles.some(e=>e!==trapped&&near(e,point,trapped&&e.kind==='building'?Math.max(e.r+r+1,e.r+3.05):e.r+r+1))||
             !supplyApproach(sim,grid,region,point,true))continue;
           location=point;
           break;
@@ -182,11 +185,16 @@ export function ensureStartingSupplies(sim){
         if(location)break;
       }
       if(location){
-        const amount=sim.options.mode==='custom'?customAmount:standardAmount;
-        const deposit=sim.addNaturalResource(type,location.x,location.z,amount);
-        if(type==='wood')deposit.startForest=capital.owner;
-        else deposit.startDeposit=capital.owner;
-        obstacles.push(deposit);
+        if(trapped){
+          trapped.x=location.x;trapped.z=location.z;
+          sim.revision++;sim.grids={};
+        }else{
+          const amount=sim.options.mode==='custom'?customAmount:standardAmount;
+          const deposit=sim.addNaturalResource(type,location.x,location.z,amount);
+          if(type==='wood')deposit.startForest=capital.owner;
+          else deposit.startDeposit=capital.owner;
+          obstacles.push(deposit);
+        }
       }
     }
   }

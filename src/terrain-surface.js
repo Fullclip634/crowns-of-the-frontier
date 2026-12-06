@@ -72,8 +72,8 @@ export function applyTerrainShading(material,land,quality,surfaces,dimensions,at
     grassNormal:{value:normal||null},soilNormal:{value:normal?(soil.normal||grass.normal):null},rockNormal:{value:normal?(rock.normal||grass.normal):null},
     grassArm:{value:quality==='high'?grass.arm||null:null},soilArm:{value:quality==='high'?soil.arm||grass.arm||null:null},rockArm:{value:quality==='high'?rock.arm||grass.arm||null:null},
     scale:{value:new THREE.Vector3(land.renderSize/(dimensions.grass||2),land.renderSize/(dimensions.soil||1.3),land.renderSize/(dimensions.rock||90))},
-    amount:{value:amount},tint:{value:new THREE.Color(snow?0xf8fbff:volcanic?0xc8ced8:arid?0xf6e6c8:rocky?0xe5e7df:limestoneVale?0xf2f0dc:0xe8edd8)},grassTint:{value:new THREE.Color(biome.grassTint)},
-    soilTint:{value:new THREE.Color(snow?0xdbe6ec:volcanic?0x3a3b42:arid?0xd6ae72:limestoneVale?0xe2be7c:shore?0xdecb9c:0xc6b89a)},
+    amount:{value:amount},tint:{value:new THREE.Color(snow?0xf8fbff:volcanic?0xdce0e8:arid?0xf6e6c8:rocky?0xe5e7df:limestoneVale?0xf2f0dc:0xe8edd8)},grassTint:{value:new THREE.Color(biome.grassTint)},
+    soilTint:{value:new THREE.Color(snow?0xdbe6ec:volcanic?0x78767d:arid?0xd6ae72:limestoneVale?0xe2be7c:shore?0xdecb9c:0xc6b89a)},
     macroReference:{value:new THREE.Color(biome.ground[0])},macroStrength:{value:snow?.38:1},
     cliffTint:{value:new THREE.Color(biome.cliff||0x86847c)},
     plazaTint:{value:new THREE.Color(biome.plaza||0x9d998c)},
@@ -106,11 +106,11 @@ export function applyTerrainShading(material,land,quality,surfaces,dimensions,at
       vec3 duneShade = mix(vec3(0.88, 0.74, 0.54), vec3(1.14, 1.02, 0.80), smoothstep(-0.68, 0.68, sandRipple * 0.68 + duneCrest * 0.42));
       vec3 lushGrass = grassSample * mix(vec3(1.0), frontierTerraingrassTint * 1.20, 0.52) * duneShade * terrainMacro;`
     : volcanic ? `
-      // Real CC0 charred rock_face_03 dark obsidian basalt crust with cool volcanic ash & soot.
+      // Real CC0 weathered rock_face_03 charcoal basalt crust & wind-swept ash with readable daylight value separation.
       float ashDrift = sin(vTerrainWorldPos.x * 0.48 - vTerrainWorldPos.z * 0.36 + sin(vTerrainWorldPos.z * 0.22) * 1.6);
       float basaltGrit = sin(vTerrainWorldPos.x * 4.8 + vTerrainWorldPos.z * 3.9) * cos(vTerrainWorldPos.z * 4.3 - vTerrainWorldPos.x * 5.1);
       vec3 basaltMono = mix(vec3(dot(grassSample, vec3(0.3, 0.59, 0.11))), grassSample, 0.38);
-      vec3 lushGrass = mix(basaltMono, soilSample * 0.58, 0.14) * frontierTerraingrassTint * mix(vec3(0.46, 0.48, 0.53), vec3(0.84, 0.82, 0.86), smoothstep(-0.52, 0.52, ashDrift)) * (0.94 + 0.08 * basaltGrit) * terrainMacro;`
+      vec3 lushGrass = mix(basaltMono, soilSample * 0.72, 0.14) * frontierTerraingrassTint * mix(vec3(0.76, 0.78, 0.83), vec3(1.16, 1.14, 1.18), smoothstep(-0.52, 0.52, ashDrift)) * (0.94 + 0.08 * basaltGrit) * terrainMacro;`
     : limestoneVale ? `
       // Chapter XX exclusive AoE2:DE painterly ground: vibrant sunlit emerald-lime glades organically
       // interwoven with warm golden-ochre worn dirt clearings and crisp ragged grass-tuft borders.
@@ -146,8 +146,8 @@ export function applyTerrainShading(material,land,quality,surfaces,dimensions,at
       float ledgeDust = smoothstep(0.66, 0.91, vTerrainNormalY);
       vec3 obsidianRock = mix(vec3(dot(rockSample, vec3(0.3, 0.59, 0.11))), rockSample, 0.35);
       vec3 rawRock = obsidianRock * frontierTerraincliffTint * strata * (1.0 - crevice * 0.48);
-      // Deep obsidian-slate basalt with localized molten magma veins concentrated strictly along rocky slopes & volcanic fissures.
-      rawRock *= vec3(0.56, 0.58, 0.64);
+      // Sculpted charcoal-slate basalt with localized molten magma veins along rocky slopes & volcanic fissures.
+      rawRock *= vec3(0.86, 0.88, 0.94);
       float slopeCrag = 1.0 - smoothstep(0.80, 0.96, vTerrainNormalY);
       float emberMask = smoothstep(0.36, 0.88, crevice) * smoothstep(0.46, 0.84, terrainBlend.z) * (0.06 + 0.94 * slopeCrag);
       float coreHot = smoothstep(0.64, 0.95, crevice) * emberMask;

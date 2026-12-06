@@ -168,3 +168,36 @@ test('custom AI health scales starting and newly created assets and never scales
   const reloaded=Simulation.restore(JSON.parse(JSON.stringify(sim.serialize())));
   assert.equal(reloaded.maxHP(reloaded.get(trained.id)),trained.maxHp);
 });
+
+test('two-team custom water matches unite teammates on opposite outer banks with non-overlapping coast docks',async()=>{
+  const {landBank,waterChannels}=await import('../src/map-water.js');
+  const maps=['coast','rivers','archipelago','waterfallgorge','frostfallsiege','ironfall','templelagoon'];
+  for(const map of maps){
+    const channels=waterChannels(map);
+    for(const mapSize of ['spacious','large','vast','epic']){
+      for(const preset of ['2v2','3v3','4v4','1v3']){
+        const sim=make({map,mapSize,seed:2026,slots:battlePreset(preset)});
+        const teamBanks=new Map();
+        sim.players.forEach((player,owner)=>{
+          const team=sim.options.slots[owner].team;
+          const bank=landBank(map,player.start.x,player.start.z);
+          if(!teamBanks.has(team))teamBanks.set(team,new Set());
+          teamBanks.get(team).add(bank);
+        });
+        assert.deepEqual([...teamBanks.get(1)],[0],`${preset} ${mapSize} ${map}: team 1 stays united on west outer bank`);
+        assert.deepEqual([...teamBanks.get(2)],[channels.length],`${preset} ${mapSize} ${map}: team 2 stays united on east outer bank`);
+        if(map==='coast'){
+          const docks=sim.entities.filter(e=>e.kind==='building'&&e.type==='dock');
+          assert.equal(docks.length,sim.players.length);
+          for(let i=0;i<docks.length;i++)for(let j=i+1;j<docks.length;j++){
+            const d=Math.hypot(docks[i].x-docks[j].x,docks[i].z-docks[j].z);
+            assert.ok(d>=docks[i].r+docks[j].r,`${preset} ${mapSize} coast docks ${i}/${j} overlap (${d.toFixed(2)}m)`);
+          }
+        }
+      }
+    }
+  }
+  // Changing the human player slot on a water map preserves authored physical starts.
+  const slots=battlePreset('4v4'),a=make({map:'coast',mapSize:'vast',seed:2026,slots}),b=make({map:'coast',mapSize:'vast',seed:2026,slots,playerSlot:5});
+  assert.deepEqual(b.players[0].start,a.spawnPositions[4]);
+});

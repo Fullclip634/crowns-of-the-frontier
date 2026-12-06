@@ -286,3 +286,24 @@ test('the enlarged map data contains the generated cliffs, woodlines and mineral
   assert.ok(detail.resources.some(resource=>resource.type==='wood'));
   assert.notDeepEqual(customMapTerrain({...options,seed:513}).resources,detail.resources);
 });
+
+test('volcanic and emberroad palettes stay dark charcoal without crushing linear reflectance to pitch black',()=>{
+  const fs=globalThis.process?.getBuiltinModule?.('node:fs');
+  for(const map of ['volcanic','emberroad']){
+    const style=terrainBiome(map);
+    const ground=hex(style.ground[0]),tint=hex(style.grassTint),cliff=hex(style.cliff);
+    const luma=c=>0.2126*c.r+0.7152*c.g+0.0722*c.b;
+    assert.ok(luma(ground)>=0.05&&luma(ground)<=0.16,`${map} base ground stays readable dark charcoal (got ${luma(ground).toFixed(4)})`);
+    assert.ok(luma(tint)>=0.25&&luma(tint)<=0.48,`${map} grassTint avoids crushing PBR basalt texture (got ${luma(tint).toFixed(4)})`);
+    assert.ok(luma(cliff)>=0.14&&luma(cliff)<=0.32,`${map} cliff tint preserves rock slope relief (got ${luma(cliff).toFixed(4)})`);
+    assert.ok(!(ground.g>ground.r&&ground.g>ground.b),`${map} stays cool charcoal instead of green`);
+  }
+  if(fs){
+    const glsl=fs.readFileSync(new URL('../src/terrain-surface.js',import.meta.url),'utf8');
+    const tsl=fs.readFileSync(new URL('../src/render-nodes.js',import.meta.url),'utf8');
+    assert.match(glsl,/mix\(vec3\(0\.76,\s*0\.78,\s*0\.83\),\s*vec3\(1\.16,\s*1\.14,\s*1\.18\)/,'WebGL2 volcanic ash drift avoids black crush');
+    assert.match(glsl,/rawRock \*= vec3\(0\.86,\s*0\.88,\s*0\.94\)/,'WebGL2 volcanic rock keeps slope detail');
+    assert.match(tsl,/mix\(vec3\(\.76,\.78,\.83\),vec3\(1\.16,1\.14,1\.18\)/,'WebGPU volcanic ash drift matches WebGL2');
+    assert.match(tsl,/mul\(vec3\(\.86,\.88,\.94\)\)/,'WebGPU volcanic rock matches WebGL2');
+  }
+});
