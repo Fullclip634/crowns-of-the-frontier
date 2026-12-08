@@ -20,11 +20,11 @@ test('partial previews and invalid options fail before any output can overwrite 
 test('rebuild-atlas preserves every shipped catalogue revision, existing script, and synchronized LOD',()=>{
   const project=path.resolve('.'),plan=rebuildAtlasPlan();
   const ids=plan.steps.map(step=>step.id);
-  for(const required of ['base','worker-tools','figure-forms','bows','horse-legs','mounted-forms','siege-naval','castle','sunward','regional-castles','shared-trees','balanced','lod']){
+  for(const required of ['base','worker-tools','figure-forms','bows','horse-legs','mounted-forms','siege-naval','castle','sunward','regional-castles','regional-wonders','shared-trees','balanced','lod']){
     assert.ok(ids.includes(required),`canonical rebuild plan includes ${required}`);
   }
-  assert.ok(ids.indexOf('castle')<ids.indexOf('sunward')&&ids.indexOf('sunward')<ids.indexOf('regional-castles'));
-  assert.ok(ids.indexOf('regional-castles')<ids.indexOf('lod'));
+  assert.ok(ids.indexOf('castle')<ids.indexOf('sunward')&&ids.indexOf('sunward')<ids.indexOf('regional-castles')&&ids.indexOf('regional-castles')<ids.indexOf('regional-wonders'));
+  assert.ok(ids.indexOf('regional-wonders')<ids.indexOf('lod'));
   for(const step of plan.steps){
     assert.ok(fs.existsSync(path.join(project,step.script)),`stage script exists: ${step.script}`);
   }

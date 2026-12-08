@@ -349,7 +349,7 @@ export function authoredBuilding(view,e){
   const isBombard=e.type==='bombard';
   const modelType=isBombard?'tower':e.type;
   const playerAge=isBombard?3:architectureAge(view.sim,e);
-  if(!view.exportingOriginalCatalogue&&!(e.type==='keep'&&active?.templates?.has(`building:keep:${rawFaction}:0`))){
+  if(!view.exportingOriginalCatalogue&&!(['keep','wonder'].includes(e.type)&&active?.templates?.has(`building:${e.type}:${rawFaction}:0`))){
     const landmark=makeRegionalLandmark(view,e,rawFaction,playerAge);
     if(landmark)return landmark;
   }
@@ -546,7 +546,7 @@ function foundation(view,root,e,age=0){
   // already authored. A mill keeps a plinth but one that does not protrude at
   // all, because its blades sweep close to the front wall.
   if(['farm','dock','wall','gate','tower','bombard'].includes(e.type))return;
-  const overhang=['mill','keep'].includes(e.type)?1:1.12;
+  const overhang=['mill','keep','wonder'].includes(e.type)?1:1.12;
   root.updateMatrixWorld(true);
   // Measure the building only. A rotor or a moving gate sits outside the walls
   // and would otherwise inflate the plinth until it clipped the blades.
@@ -564,8 +564,8 @@ function foundation(view,root,e,age=0){
   // Divide the measured world size by that scale to keep the plinth flush with
   // the walls instead of overshooting them at higher ages.
   const sx=root.scale.x||1,sy=root.scale.y||1,sz=root.scale.z||1;
-  const slabH=e.type==='keep'?.14:e.type==='mill'?.46:.46+Math.max(0,Math.min(3,age))*.08;
-  const slabY=e.type==='keep'?bounds.min.y+slabH*.5:bounds.min.y+.10+(slabH-.46)*.5;
+  const slabH=e.type==='keep'||e.type==='wonder'?.14:e.type==='mill'?.46:.46+Math.max(0,Math.min(3,age))*.08;
+  const slabY=e.type==='keep'||e.type==='wonder'?bounds.min.y+slabH*.5:bounds.min.y+.10+(slabH-.46)*.5;
   const slab=new THREE.Mesh(view.geo.box,body);
   slab.position.set((bounds.min.x+bounds.max.x)/2/sx,slabY/sy,(bounds.min.z+bounds.max.z)/2/sz);
   slab.scale.set(size.x*overhang/sx,slabH/sy,size.z*overhang/sz);

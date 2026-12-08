@@ -506,9 +506,9 @@
     }
   ],
   "sizes": {
-    "near": 11738320,
-    "low": 4758196,
-    "balanced": 9461892
+    "near": 12146812,
+    "low": 4952220,
+    "balanced": 9776680
   },
   "stage": "full",
   "completeCatalogue": true,
@@ -534,23 +534,23 @@
   "balancedPrecision": {
     "passed": true,
     "models": 126,
-    "meshes": 1456,
-    "visibleTriangles": 476958,
+    "meshes": 1477,
+    "visibleTriangles": 483392,
     "exactTrianglePositionsAndWinding": true,
     "normalLimitDegrees": 0.05,
     "maxNormalDegrees": 0.004284129732609737,
     "maxUVError": 0,
     "maxColorError": 0,
-    "referenceBytes": 12344456,
-    "candidateBytes": 9461892,
-    "referenceDecodedBufferBytes": 26116376,
-    "candidateDecodedBufferBytes": 23601156,
-    "referenceSHA256": "0183784345a97c67ea9fdc06ed53769ba454369e9e38900c6ee200b916253552",
-    "candidateSHA256": "4645c14ff8b748509caf2e14652a459b722b92b0fe69cedc6038d9a9be8dcfce"
+    "referenceBytes": 12727004,
+    "candidateBytes": 9776680,
+    "referenceDecodedBufferBytes": 26889512,
+    "candidateDecodedBufferBytes": 24293156,
+    "referenceSHA256": "3f78e8738b7c327693aa6cc50b57adf6bef8a6dd80060478440dac15449c9dbd",
+    "candidateSHA256": "746edc48bb8f57541704ba57f9a84835eb2722309bf5011606e62dc21088c399"
   },
   "balancedSourceHashes": {
-    "near": "a2cc7c7a97f739b76d7dfae50d914d8f46777c08483108b2238a6cc91d693ad5",
-    "low": "b8a3d9c9da2d0b5b01c98fd6e79c898a6f5a59dfab6231a06cab660c15f0a78c",
+    "near": "3adbc18a1dc36707c67c2209a871da7e8d78a41e8fc272afe129edd2ce23e9fa",
+    "low": "16b88c9b71181faa5e9269e4ccb7ee30e71ab42dee24b944d4568a0cc2733e17",
     "foliage": "ed53993fc578cc5c2d4d1d74aea046812b422a87081cceac9d8d9ce644f244c0"
   },
   "sharedTrees": {
@@ -590,5 +590,11 @@
     "building:keep:sun:0": "aoe-sultanate-v1",
     "building:keep:raven:0": "raven-stave-landmarks"
   },
-  "regionalCastlesSourceSHA256": "b2cd04f41d65da134b9ba3df88db89f73190e761a63ed627430a8e9cf99102cd"
+  "regionalCastlesSourceSHA256": "b2cd04f41d65da134b9ba3df88db89f73190e761a63ed627430a8e9cf99102cd",
+  "regionalWondersRevision": {
+    "building:wonder:alder:0": "aoe-cathedral-v1",
+    "building:wonder:sun:0": "aoe-sultanate-v1",
+    "building:wonder:raven:0": "raven-stave-landmarks"
+  },
+  "regionalWondersSourceSHA256": "c194f7566dc31a5dcdf41c6a2d990706f0ba49991f6122b53a1f3615e37a2152"
 }

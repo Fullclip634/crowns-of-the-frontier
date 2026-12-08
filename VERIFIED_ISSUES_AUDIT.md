@@ -10,14 +10,14 @@
 
 | Category | Count | Type |
 |---|---:|---|
-| **Already Fixed in `0b6a6e2`** | **5** | Resolved P0s & regressions (excluded from open backlog) |
+| **Already Fixed in `0b6a6e2` & Wonder Overhaul** | **7** | Resolved P0s & landmark overhaul (excluded from open backlog) |
 | **A. Live Gameplay, Map & Fairness Bugs** | **17** | Open defects affecting live matches |
 | **B. Live Terrain, Water, Shader & WebGPU Parity Bugs** | **13** | Open rendering / shader / UI defects |
-| **C. Live 3D Asset, Scale & Animation Bugs** | **14** | Open model, scale & animation defects |
-| **D. Raw Blender `.py` / `.glb` Source Defects** | **8** | Broken source assets currently masked by runtime patches |
+| **C. Live 3D Asset, Scale & Animation Bugs** | **12** | Open model, scale & animation defects (`#31`, `#32` resolved) |
+| **D. Raw Blender `.py` / `.glb` Source Defects** | **8** | Broken source assets currently masked by runtime patches (Jade Wonder resolved inside `#46`, `#47`) |
 | **E. Pipeline, Performance, Dead Data & Doc Issues** | **11** | Build hygiene, bundle bloat & outdated documentation |
 | **F. Missing World-Class AAA Features** | **12** | Enhancement roadmap (not broken code) |
-| **Total Open Items** | **75** | **63 defects / cleanup + 12 AAA features** |
+| **Total Open Items** | **73** | **61 defects / cleanup + 12 AAA features** |
 
 ---
 
@@ -113,17 +113,18 @@ These critical issues were already resolved, tested, committed, and pushed to `m
 
 ---
 
-## C. Live 3D Asset, Scale & Animation Bugs (14)
+## C. Live 3D Asset, Scale & Animation Bugs (12 open, 2 resolved)
 
-- [ ] **31. Keeps are taller than Wonders on all 5 civilizations**  
-  Blind `1.25× / 1.28×` scale boost ([src/authored-assets.js](src/authored-assets.js#L382), [L421](src/authored-assets.js#L421), [L475](src/authored-assets.js#L475)) inverts landmark hierarchy (live Imperial `buildingModel()` `maxY`):
-  - **Raven:** Keep `17.52 m` >> procedural Wonder `10.53 m` (House `10.48 m` and Workshop `11.56 m` also exceed TC `10.46 m`)
-  - **Ironhold:** Keep `15.81 m` > Wonder `13.05 m` (TC `11.50 m`)
-  - **Jade:** Keep `17.02 m` > Wonder `15.25 m` (TC `10.45 m`)
-  - **Sunward:** Keep `18.00 m` > Wonder `17.28 m` (TC `9.81 m`)
-  - **Alder:** Keep `16.60 m` > Wonder `16.56 m` (Workshop `10.56 m` exceeds TC `10.46 m`)
-- [ ] **32. Raven Wonder is ~20 primitive Three.js blocks**  
-  `makeRegionalLandmark()` ([src/regional-building-details.js](src/regional-building-details.js#L189-L278)) builds Raven's Wonder from basic box/cylinder/cone primitives (and retains dead `sun`/`raven` `keep` branches).
+- [x] **31. Keeps are taller than Wonders on all 5 civilizations** *(Resolved via Blender 4.5 LTS 5-Wonder overhaul)*  
+  All 5 Wonders now tower **`+4.42` to `+6.34 m` above their own Imperial Keeps** (within a `0.50 m` cross-civ spread, without shrinking Keeps) with BVH Vertex AO, `0` degenerate tris, native 360° `team` color, `1` animated fluttering `flag` mesh, and `2` packed draw calls each (`tests/wonder-models.test.js`):
+  - **Alder (*Cathedral of the Dawn*, `aoe-cathedral-v1`):** `22.25 m` vs Keep `16.60 m` (**`+5.65 m`**, `5,564` hi / `2,688` lo raw tris, `5,576` live)
+  - **Sunward (*Golden Sun Spire*, `aoe-sultanate-v1`):** `22.42 m` vs Keep `18.00 m` (**`+4.42 m`**, `6,300` hi / `2,532` lo raw tris, `6,312` live)
+  - **Raven (*Obsidian War Obelisk*, `raven-stave-landmarks`):** `22.25 m` vs Keep `17.52 m` (**`+4.73 m`**, `5,332` hi / `1,836` lo raw tris, `5,344` live)
+  - **Ironhold (*Colossus of the Forge*, `aoe-ironhold-wonder-v1`):** `22.15 m` vs Keep `15.81 m` (**`+6.34 m`**, `5,292` raw/live tris)
+  - **Jade (*Heavenly Dragon Pagoda*, `aoe-jade-wonder-v1`):** `22.65 m` vs Keep `17.02 m` (**`+5.63 m`**, `13,688` raw / `13,832` live tris)
+  *(Note: secondary House/Workshop vs TC heights on Alder/Raven remain part of general scale polish.)*
+- [x] **32. Raven Wonder is ~20 primitive Three.js blocks** *(Resolved via Blender 4.5 LTS `regional-wonders` pipeline)*  
+  [src/authored-assets.js](src/authored-assets.js#L352) now loads the bespoke Blender `building:wonder:raven:0` (*Obsidian War Obelisk*, `5,332` Near / `1,836` Low tris) authored in [scripts/blender/author-regional-wonders.py](scripts/blender/author-regional-wonders.py) and built by `npm run art:wonders` / `rebuild-atlas.mjs`. *(Dead `sun`/`raven` branches inside `makeRegionalLandmark()` in [src/regional-building-details.js](src/regional-building-details.js#L189-L278) remain unused fallback code.)*
 - [ ] **33. Feudal → Castle (`Age 1 → Age 2`) buildings shrink slightly in height**  
   Live `buildingModel()` shrinks on `dock:alder` (`5.18 → 5.00 m`), `mine:alder` (`3.77 → 3.59 m`), `camp:sun` (`4.63 → 4.60 m`), `dock:raven` (`5.55 → 5.27 m`), `mine:raven` (`3.87 → 3.59 m`), `mill:iron` (`8.14 → 7.74 m`), and `dock:jade` (`4.85 → 4.47 m`). *(Also `monastery:jade` `10.70 → 7.85 m`, `workshop:jade` `6.76 → 6.16 m`, and `wonder:raven` `11.76 → 10.53 m` if evaluated at Age 1.)*
 - [ ] **34. Zero Castle → Imperial geometric growth on 15 Ironhold & 15 Jade buildings**  
@@ -158,10 +159,10 @@ These critical issues were already resolved, tested, committed, and pushed to `m
 
 - [ ] **45. `steepenRoof()` global-lowest-eave latent trap**  
   [src/architecture-age.js](src/architecture-age.js#L53-L78) scales all roof vertices around one lowest `eave`, lifting a `+3.2 m` upper roof by `+1.216 m`. Bypassed on `monastery:{alder,raven}:0` ([src/authored-assets.js](src/authored-assets.js#L470)) and `keep:{raven,sun}:0` / `monastery:sun:0`; legacy `tower:{alder,raven}:0` still shifts `0.092 m`.
-- [ ] **46. Jade GLB has `0` team tris on 10 / 16 Castle/Imperial buildings**  
-  `house`, `workshop`, `blacksmith`, `monastery`, `mill`, `camp`, `mine`, `tower`, `wonder`, and `dock` in [scripts/blender/author-jade-heroes.py](scripts/blender/author-jade-heroes.py#L774-L930) / `frontier-jade-heroes.glb`. Masked only on `±Z` faces by static box banners (`addRegionalBanners`, [src/regional-building-details.js](src/regional-building-details.js#L137-L155)); `±X` flanks stay un-bannered.
-- [ ] **47. Jade has `0` animated flags in GLB (28 / 29 live models)**  
-  Only `keep:jade:0` gets 1 runtime `cloth3d` banner ([src/regional-building-details.js](src/regional-building-details.js#L84-L93)).
+- [ ] **46. Jade GLB has `0` team tris on 9 / 16 Castle/Imperial buildings** *(was 10/16; `wonder:jade:0` fixed with `400` native 360° `team` tris)*  
+  `house`, `workshop`, `blacksmith`, `monastery`, `mill`, `camp`, `mine`, `tower`, and `dock` in [scripts/blender/author-jade-heroes.py](scripts/blender/author-jade-heroes.py#L774-L930) / `frontier-jade-heroes.glb`. Masked only on `±Z` faces by static box banners (`addRegionalBanners`, [src/regional-building-details.js](src/regional-building-details.js#L137-L155)); `±X` flanks stay un-bannered.
+- [ ] **47. Jade has `0` animated flags in GLB (27 / 29 live models)** *(was 28/29; `wonder:jade:0` now exports 1 native animated `flag` mesh)*  
+  Only `keep:jade:0` (runtime `cloth3d` banner in [src/regional-building-details.js](src/regional-building-details.js#L84-L93)) and `wonder:jade:0` (native GLB flag) animate flags.
 - [ ] **48. Ironhold Mill GLB sails are unrotated**  
   Both `mill:iron:1` and `mill:iron:0` in [scripts/blender/author-ironhold.py](scripts/blender/author-ironhold.py#L1007-L1032) have axis-aligned rotor canvas normals; replaced at runtime by primitive box/cylinder sails in `rebuildRegionalMill()` ([src/regional-building-details.js](src/regional-building-details.js#L40-L64)).
 - [ ] **49. Jade Mill GLB cross clips into its own roof**  
@@ -178,7 +179,7 @@ These critical issues were already resolved, tested, committed, and pushed to `m
 ## E. Pipeline, Performance, Dead Data & Documentation Issues (11)
 
 - [ ] **53. 22.3%–28.2% dead / shadowed triangles shipped in all 4 base GLBs**  
-  6 shadowed Age 0/1 TCs + 24 overridden trees (`frontier-trees.glb`) + shadowed `unit:catapult` + shadowed `wonder:raven:0` + bare `unit:villager`:
+  6 shadowed Age 0/1 TCs + 24 overridden trees (`frontier-trees.glb`) + shadowed `unit:catapult` + bare `unit:villager` *(note: `wonder:raven:0` is no longer shadowed as of the Wonder overhaul)*:
   - `frontier-near.glb`: **`115,340` / `517,438` (`22.3%`)**
   - `frontier-balanced.glb`: **`110,634` / `477,026` (`23.2%`)**
   - `frontier-low.glb`: **`64,412` / `244,376` (`26.4%`)**
@@ -231,7 +232,7 @@ These critical issues were already resolved, tested, committed, and pushed to `m
 - [ ] **69. Automatic dynamic town roads & persistent battle decals**  
   Only starting plazas get cobblestone; player-built expansions spawn no dirt roads/yards, and battle craters use tiny `64×64` transient textures ([src/battle-effects.js](src/battle-effects.js#L881)).
 - [ ] **70. True regional architecture & clone cleanup**  
-  `wall` (`352` tris), `gate` (`3,960` tris), and `mine` (`3,610` tris) are **identical triangle/vertex clones** across `alder`/`raven`/`sun`; Raven's `camp`/`tower`/`wonder` are exact Alder clones and its other non-keep buildings are Alder meshes plus ~130–400 tris of bolted-on trim. `building:bombard` (`2,016` tris) is shared European across all 5 civs.
+  `wall` (`352` tris), `gate` (`3,960` tris), and `mine` (`3,610` tris) are **identical triangle/vertex clones** across `alder`/`raven`/`sun`; Raven's `camp`/`tower` are exact Alder clones (`wonder:raven:0` is now bespoke *Obsidian War Obelisk*) and its other non-keep buildings are Alder meshes plus ~130–400 tris of bolted-on trim. `building:bombard` (`2,016` tris) is shared European across all 5 civs.
 - [ ] **71. True continuous skinned meshes, regional units & leg-animated wildlife**  
   All human/mounted units are detached rigid parts ([art/figures/character-lineup.png](art/figures/character-lineup.png)); shared units and mounts have no civ silhouettes (no camels/elephants); only 4 land wildlife models (`sheep`, `boar`, `deer`, `doe`) with **0 leg animation joints** (`motions: []`), and no wolves/predators/3D birds.
 - [ ] **72. Expanded siege & naval roster**  

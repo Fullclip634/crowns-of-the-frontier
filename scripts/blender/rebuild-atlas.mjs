@@ -51,6 +51,7 @@ export const BLEND_PATCH_STAGES = Object.freeze([
   {id: 'castle', script: 'scripts/blender/build-castle.mjs', extraArgs: ['--no-promote-blend']},
   {id: 'sunward', script: 'scripts/blender/build-sunward.mjs', extraArgs: ['--no-promote-blend']},
   {id: 'regional-castles', script: 'scripts/blender/build-regional-castles.mjs', extraArgs: ['--no-promote-blend']},
+  {id: 'regional-wonders', script: 'scripts/blender/build-regional-wonders.mjs', extraArgs: ['--no-promote-blend']},
 ]);
 
 export const REQUIRED_CATALOGUE_REVISIONS = Object.freeze([
@@ -67,12 +68,19 @@ export const REQUIRED_CATALOGUE_REVISIONS = Object.freeze([
   'castleRevision',
   'sunwardRevision',
   'regionalCastlesRevision',
+  'regionalWondersRevision',
   'sharedTrees',
 ]);
 
 export const REQUIRED_REGIONAL_CASTLE_KEYS = Object.freeze([
   'building:keep:sun:0',
   'building:keep:raven:0',
+]);
+
+export const REQUIRED_REGIONAL_WONDER_KEYS = Object.freeze([
+  'building:wonder:alder:0',
+  'building:wonder:sun:0',
+  'building:wonder:raven:0',
 ]);
 
 export function rebuildAtlasPlan({packOnly = false} = {}) {
@@ -163,6 +171,11 @@ export function validateRebuiltCatalogue(directory) {
   for (const castleKey of REQUIRED_REGIONAL_CASTLE_KEYS) {
     if (!manifest.regionalCastlesRevision?.[castleKey]) {
       throw new Error(`catalogue.regionalCastlesRevision is missing ${castleKey}`);
+    }
+  }
+  for (const wonderKey of REQUIRED_REGIONAL_WONDER_KEYS) {
+    if (!manifest.regionalWondersRevision?.[wonderKey]) {
+      throw new Error(`catalogue.regionalWondersRevision is missing ${wonderKey}`);
     }
   }
   const lowPath = path.join(directory, 'frontier-low.glb');

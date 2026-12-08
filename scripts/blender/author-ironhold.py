@@ -1447,39 +1447,318 @@ def build_castle_iron_monastery(mats, col):
     return root, tris + ftris
 
 
+def _bake_iron_wonder_bvh_ao(root):
+    """Apply 16-ray BVH hemisphere Vertex AO + masonry course depth to Ironhold's Wonder."""
+    meshes = [o for o in root.children if o.type == "MESH" and not o.get("flag")]
+    occ_verts, occ_tris = [], []
+    for o in meshes:
+        if o.get("assetMaterial") == "glow":
+            continue
+        m = o.data
+        base = len(occ_verts)
+        for v in m.vertices:
+            occ_verts.append(v.co + o.location)
+        for p in m.polygons:
+            if len(p.vertices) >= 3:
+                for k in range(1, len(p.vertices) - 1):
+                    occ_tris.append((base + p.vertices[0], base + p.vertices[k], base + p.vertices[k + 1]))
+    if not occ_tris:
+        return
+    bvh = BVHTree.FromPolygons(occ_verts, occ_tris)
+    n_rays = 16
+    golden = math.pi * (3.0 - math.sqrt(5.0))
+    dirs = []
+    for i in range(n_rays):
+        z = 0.14 + 0.84 * (i + 0.5) / n_rays
+        r = math.sqrt(max(0.0, 1.0 - z * z))
+        phi = i * golden
+        dirs.append(Vector((math.cos(phi) * r, math.sin(phi) * r, z)))
+    zs = [v.z for v in occ_verts]
+    z_min, z_span = min(zs), max(1.0, max(zs) - min(zs))
+    for o in meshes:
+        role = o.get("assetMaterial")
+        if role == "glow":
+            continue
+        m = o.data
+        col_attr = m.color_attributes.active_color
+        if col_attr is None:
+            continue
+        vert_ao = []
+        for v in m.vertices:
+            wp = v.co + o.location
+            wn = v.normal.normalized()
+            if wn.length < 1e-4:
+                wn = Vector((0.0, 0.0, 1.0))
+            up = Vector((0.0, 0.0, 1.0)) if abs(wn.z) < 0.92 else Vector((1.0, 0.0, 0.0))
+            tx = wn.cross(up).normalized()
+            ty = wn.cross(tx).normalized()
+            occ = 0.0
+            for d in dirs:
+                rd = (tx * d.x + ty * d.y + wn * d.z).normalized()
+                hit, _, _, dist = bvh.ray_cast(wp + wn * 0.035, rd, 2.8)
+                if hit is not None:
+                    occ += 1.0 - (dist / 2.8) * 0.45
+            ao = 1.0 - 0.30 * (occ / n_rays)
+            h_lift = 0.86 + 0.18 * math.pow(max(0.0, min(1.0, (wp.z - z_min) / z_span)), 0.65)
+            course = 0.968 + 0.032 * math.sin(wp.z * 4.2 + (wp.x + wp.y) * 1.8) if role in ("stone", "stoneDark", "brick") else 1.0
+            sky = 0.96 + 0.07 * max(0.0, wn.z)
+            vert_ao.append(max(0.48, min(1.14, ao * h_lift * course * sky)))
+        if col_attr.domain == "CORNER":
+            for li, loop in enumerate(m.loops):
+                f = vert_ao[loop.vertex_index]
+                c = col_attr.data[li].color
+                col_attr.data[li].color = (min(1.0, c[0] * f), min(1.0, c[1] * f), min(1.0, c[2] * f), 1.0)
+        else:
+            for vi, f in enumerate(vert_ao):
+                c = col_attr.data[vi].color
+                col_attr.data[vi].color = (min(1.0, c[0] * f), min(1.0, c[1] * f), min(1.0, c[2] * f), 1.0)
+
+
+def _add_iron_rippled_flag(root, mats, col, origin, width=2.25, height=1.18):
+    """Add a single sculpted, closed-manifold fluttering team flag mesh (flag=True -> 1 draw)."""
+    cols_n, rows_n, thick = 5, 2, 0.055
+    bm = bmesh.new()
+    uv_l = bm.loops.layers.uv.verify()
+    vc_l = bm.loops.layers.color.verify()
+    front, back = [], []
+    for r in range(rows_n + 1):
+        v = r / rows_n
+        zf = (v - 0.5) * height
+        frow, brow = [], []
+        for c in range(cols_n + 1):
+            u = c / cols_n
+            taper = 1.0 - 0.22 * u
+            xf = u * width
+            yf = -(math.sin(u * math.tau * 1.15) * 0.13 * u + math.sin(v * math.pi) * 0.035) * width
+            frow.append(bm.verts.new((xf, yf - thick * 0.5, zf * taper)))
+            brow.append(bm.verts.new((xf, yf + thick * 0.5, zf * taper)))
+        front.append(frow)
+        back.append(brow)
+    for r in range(rows_n):
+        for c in range(cols_n):
+            bm.faces.new((front[r][c], front[r][c + 1], front[r + 1][c + 1], front[r + 1][c]))
+            bm.faces.new((back[r][c], back[r + 1][c], back[r + 1][c + 1], back[r][c + 1]))
+    for c in range(cols_n):
+        bm.faces.new((front[0][c], back[0][c], back[0][c + 1], front[0][c + 1]))
+        bm.faces.new((front[rows_n][c], front[rows_n][c + 1], back[rows_n][c + 1], back[rows_n][c]))
+    for r in range(rows_n):
+        bm.faces.new((front[r][0], front[r + 1][0], back[r + 1][0], back[r][0]))
+        bm.faces.new((front[r][cols_n], back[r][cols_n], back[r + 1][cols_n], front[r + 1][cols_n]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    for f in bm.faces:
+        f.smooth = True
+        for loop in f.loops:
+            loop[uv_l].uv = (loop.vert.co.x * 0.45, loop.vert.co.z * 0.45)
+            loop[vc_l] = (1.0, 1.0, 1.0, 1.0)
+    mesh = bpy.data.meshes.new("building:wonder:iron:0:flag")
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.materials.append(mats["team"])
+    obj = bpy.data.objects.new("building:wonder:iron:0:flag", mesh)
+    obj.location = Vector(origin)
+    obj["assetMaterial"] = "team"
+    obj["flag"] = True
+    obj.parent = root
+    col.objects.link(obj)
+    return len(mesh.polygons)
+
+
+def _add_cogwheel(b, cx, cy, cz, normal_axis, radius=1.22, thick=0.22, teeth=10):
+    """Sculpted toothed steel foundry cogwheel with iron rim & gilded hub."""
+    for role, r_in, tk in (("iron", radius * 0.86, thick * 0.86), ("steel", radius * 0.62, thick * 1.04), ("gold", radius * 0.28, thick * 1.28)):
+        bm = b._bm(role)
+        rot = Matrix.Rotation(math.pi * 0.5, 4, "X" if normal_axis == "y" else "Y")
+        res = bmesh.ops.create_cone(
+            bm, cap_ends=True, cap_tris=False, segments=teeth,
+            radius1=r_in, radius2=r_in, depth=tk,
+            matrix=Matrix.Translation((cx, cy, cz)) @ rot,
+        )
+        verts = set(res["verts"])
+        faces = [f for f in bm.faces if all(v in verts for v in f.verts)]
+        b._paint_faces(bm, faces, (0.95, 0.97, 1.0) if role == "steel" else (1.0, 0.94, 0.74) if role == "gold" else (0.76, 0.78, 0.84))
+    for i in range(teeth):
+        a = i * math.tau / teeth
+        tr = radius * 0.96
+        if normal_axis == "y":
+            tx, ty, tz = cx + math.cos(a) * tr, cy, cz + math.sin(a) * tr
+            mat = Matrix.Translation((tx, ty, tz)) @ Matrix.Rotation(-a, 4, "Y") @ Matrix.Diagonal((0.34, thick * 0.92, 0.24, 1.0))
+        else:
+            tx, ty, tz = cx, cy + math.cos(a) * tr, cz + math.sin(a) * tr
+            mat = Matrix.Translation((tx, ty, tz)) @ Matrix.Rotation(a, 4, "X") @ Matrix.Diagonal((thick * 0.92, 0.34, 0.24, 1.0))
+        bm = b._bm("steel")
+        res = bmesh.ops.create_cube(bm, size=1.0, matrix=mat)
+        verts = set(res["verts"])
+        faces = [f for f in bm.faces if all(v in verts for v in f.verts)]
+        b._paint_faces(bm, faces, (0.94, 0.97, 1.0))
+
+
 def build_castle_iron_wonder(mats, col):
-    """THE GREAT FORGE MONUMENT — Colossal Mountain-Crown Eternal Forge Spire (~10.4m × 12.8m)."""
+    """COLOSSUS OF THE FORGE — Monumental Mountain Foundry Citadel & Great Anvil-Hammer (~12.4m x 22.15m)."""
     key = "building:wonder:iron:0"
     b = PartBuilder(key, mats)
-    # 3-tiered octagonal basalt ziggurat plinth
-    b.cylinder("stoneDark", 0.0, 0.0, -0.46, 1.15, 5.45, 5.05, segs=8)
-    b.cylinder("stone", 0.0, 0.0, 1.10, 2.45, 4.55, 4.15, segs=8)
-    b.cylinder("iron", 0.0, 0.0, 2.40, 2.68, 4.25, 4.25, segs=8)
-    b.cylinder("stone", 0.0, 0.0, 2.65, 5.65, 3.45, 2.95, segs=8, z_grad=0.14)
-    # 4 monumental corner brazier bastion pillars + sweeping iron flying buttresses
+    oct_rot = math.pi / 8.0
+
+    # 1. Massive 3-tier battered octagonal granite bastion ziggurat (minY = -0.82m, width ~12.4m)
+    b.cylinder("stoneDark", 0.0, 0.0, -0.82, 1.45, 6.22, 5.78, segs=8, rot_z=oct_rot, z_grad=0.20)
+    b.cylinder("iron", 0.0, 0.0, 1.38, 1.66, 5.86, 5.84, segs=8, rot_z=oct_rot)
+    b.cylinder("stone", 0.0, 0.0, 1.60, 3.35, 5.22, 4.78, segs=8, rot_z=oct_rot, z_grad=0.16)
+    b.cylinder("brick", 0.0, 0.0, 3.25, 3.55, 4.86, 4.86, segs=8, rot_z=oct_rot)
+    b.cylinder("iron", 0.0, 0.0, 3.50, 3.82, 4.96, 4.94, segs=8, rot_z=oct_rot)
+
+    # 4 Grand axial stairways (-Y front, +Y rear, +/-X haul-ramps) + flanking molten slag channels!
+    for i in range(4):
+        z0, z1 = -0.78 + i * 0.62, 0.85 + i * 0.62
+        dist = 5.65 - i * 0.36
+        span = 3.20 - i * 0.22
+        for s in (-1.0, 1.0):
+            b.box_z("stoneDark", 0.0, s * dist, z0, z1, span, 0.48)
+            b.box_z("stoneDark", s * dist, 0.0, z0, z1, 0.48, span)
+            # Riveted iron ramp curbs + blazing furnace braziers on front/rear stairs
+            if i == 0:
+                for side in (-1.75, 1.75):
+                    b.tapered_box("iron", side, s * 5.25, -0.78, 2.25, 0.48, 1.65, 0.38, 1.15)
+                    b.brazier(side, s * 5.55, 2.22, h=1.02, r=0.34)
+    # 4 Glowing molten-metal slag troughs cascading down the cardinal upper terraces!
+    for s in (-1.0, 1.0):
+        b.box_z("iron", 0.0, s * 4.55, 1.55, 3.65, 0.92, 0.62)
+        b.box_z("glow", 0.0, s * 4.78, 1.62, 3.58, 0.46, 0.28)
+        b.box_z("iron", s * 4.55, 0.0, 1.55, 3.65, 0.62, 0.92)
+        b.box_z("glow", s * 4.78, 0.0, 1.62, 3.58, 0.28, 0.46)
+
+    # 2. Heavy Armored Main Foundry Hall Drum (z = 3.75 -> 9.65m) with riveted ribs & arched furnace portals
+    b.cylinder("stone", 0.0, 0.0, 3.75, 9.55, 4.18, 3.72, segs=8, rot_z=oct_rot, z_grad=0.14)
+    b.cylinder("iron", 0.0, 0.0, 6.45, 6.82, 4.06, 4.04, segs=8, rot_z=oct_rot)
+    b.cylinder("gold", 0.0, 0.0, 9.25, 9.62, 3.92, 3.92, segs=8, rot_z=oct_rot)
+    # 8 radial battered steel-strapped buttress ribs clamping the hall
+    for i in range(8):
+        a = i * math.pi * 0.25 + oct_rot
+        bx, by = math.cos(a) * 4.02, math.sin(a) * 4.02
+        b.tapered_box("stoneDark", bx, by, 3.55, 9.45, 0.62, 0.72, 0.44, 0.54, rot_z=a + math.pi * 0.5)
+        b.box_z("iron", bx * 1.02, by * 1.02, 3.65, 9.55, 0.22, 0.58, rot_z=a)
+    # 4 Grand Cardinal Glowing Blast-Furnace Gate Arches + Vertical Grate Bars + Side Team Banners!
+    for face, (gx, gy), along_y in (("-y", (0.0, -3.72), True), ("+y", (0.0, 3.72), True), ("+x", (3.72, 0.0), False), ("-x", (-3.72, 0.0), False)):
+        s = -1.0 if face in ("-y", "-x") else 1.0
+        b.box_z("stoneDark", gx, gy, 3.75, 7.65, 2.75 if along_y else 0.78, 0.78 if along_y else 2.75)
+        b.box_z("iron", gx + (0 if along_y else s * 0.24), gy + (s * 0.24 if along_y else 0), 3.75, 7.25, 2.15 if along_y else 0.42, 0.42 if along_y else 2.15)
+        b.box_z("glow", gx + (0 if along_y else s * 0.36), gy + (s * 0.36 if along_y else 0), 3.95, 6.75, 1.56 if along_y else 0.26, 0.26 if along_y else 1.56)
+        # Iron furnace portcullis bars across the molten arch
+        for bar in (-0.48, 0.0, 0.48):
+            b.box_z("iron", gx + (bar if along_y else s * 0.46), gy + (s * 0.46 if along_y else bar), 3.90, 6.80, 0.11, 0.11)
+        b.box_z("gold", gx + (0 if along_y else s * 0.34), gy + (s * 0.34 if along_y else 0), 7.22, 7.46, 2.55 if along_y else 0.34, 0.34 if along_y else 2.55)
+        # Flared sloped armored teamRoof hood sheltering each furnace portal!
+        b.gable_prism("teamRoof", gx + (0 if along_y else s * 0.18), gy + (s * 0.18 if along_y else 0), 7.58, 3.05 if along_y else 1.45, 1.45 if along_y else 3.05, 1.15, along_y=along_y)
+        # Twin heraldic hanging team banners + forged iron shield on each cardinal face (rich 360 deg team color!)
+        b.iron_shield(gx + (0 if along_y else s * 0.44), gy + (s * 0.44 if along_y else 0), 8.22, face=face, scale=1.45)
+        for side in (-1.38, 1.38):
+            px = gx + (side if along_y else s * 0.42)
+            py = gy + (s * 0.42 if along_y else side)
+            b.box("gold", px, py, 6.88, 0.72 if along_y else 0.14, 0.14 if along_y else 0.72, 0.12)
+            b.box_z("team", px, py, 4.78, 6.84, 0.62 if along_y else 0.12, 0.12 if along_y else 0.62)
+            b.box("gold", px, py, 4.86, 0.66 if along_y else 0.16, 0.16 if along_y else 0.66, 0.11)
+
+    # 3. Four Towering Diagonal Blast-Furnace Smokestack Bastions (z = 1.40 -> 14.35m) + Sweeping Truss Girders!
     for i in range(4):
         a = i * math.pi * 0.5 + math.pi * 0.25
-        cx, cy = math.cos(a) * 3.55, math.sin(a) * 3.55
-        ironhold_turret(b, cx, cy, 1.05, 6.25, r=0.92, roof_h=0.0, crenellated=True, gold_trim=True)
-        b.brazier(cx, cy, 6.65, h=1.05, r=0.42)
-        b.rod("iron", (cx * 0.85, cy * 0.85, 6.35), (cx * 0.35, cy * 0.35, 9.25), 0.22, segs=6)
-        b.rod("gold", (cx * 0.82, cy * 0.82, 6.55), (cx * 0.32, cy * 0.32, 9.35), 0.09, segs=6)
-    # Upper sanctuary drum with blazing eternal forge hearth windows
-    b.cylinder("stoneDark", 0.0, 0.0, 5.55, 8.65, 2.35, 2.05, segs=8)
+        cx, cy = math.cos(a) * 4.35, math.sin(a) * 4.35
+        b.cylinder("stoneDark", cx, cy, 1.35, 6.65, 1.34, 1.18, segs=8, z_grad=0.16)
+        b.cylinder("iron", cx, cy, 6.45, 6.92, 1.28, 1.32, segs=8)
+        b.cylinder("stone", cx, cy, 6.88, 10.65, 1.12, 0.98, segs=8, z_grad=0.12)
+        b.cylinder("brick", cx, cy, 10.55, 12.15, 0.94, 0.86, segs=8)
+        b.cylinder("iron", cx, cy, 12.05, 12.75, 1.12, 1.18, segs=8)
+        b.cylinder("gold", cx, cy, 12.68, 12.92, 1.22, 1.22, segs=8)
+        # Crenellated iron flue teeth crowning each blast stack
+        for m in range(6):
+            ma = m * math.tau / 6.0
+            b.box_z("iron", cx + math.cos(ma) * 1.02, cy + math.sin(ma) * 1.02, 12.88, 13.45, 0.34, 0.34, rot_z=ma)
+        # Blazing forge cauldron flame roaring inside each smokestack crown!
+        b.cylinder("glow", cx, cy, 12.65, 13.88, 0.72, 0.28, segs=8)
+        # Diagonal hanging team banner facing outward
+        ox, oy = math.cos(a) * 5.45, math.sin(a) * 5.45
+        b.box("team", ox, oy, 8.65, 0.14, 0.88, 2.35, rot_z=a)
+        b.box("gold", ox, oy, 9.85, 0.18, 0.98, 0.14, rot_z=a)
+        # Double sweeping steel & iron flying truss arches clamping into the upper Crucible Drum!
+        b.rod("iron", (cx * 0.80, cy * 0.80, 9.65), (cx * 0.44, cy * 0.44, 13.65), 0.26, segs=6)
+        b.rod("steel", (cx * 0.78, cy * 0.78, 10.05), (cx * 0.42, cy * 0.42, 14.05), 0.14, segs=6)
+        b.rod("gold", (cx * 0.82, cy * 0.82, 11.95), (cx * 0.46, cy * 0.46, 15.15), 0.16, segs=6)
+
+    # 4. Upper Crucible Sanctuary Drum (z = 9.55 -> 15.15m) + 4 Giant Toothed Industrial Steel Cogwheels!
+    b.cylinder("teamRoof", 0.0, 0.0, 9.52, 11.18, 4.18, 2.98, segs=8, rot_z=oct_rot, z_grad=0.14)
+    b.cylinder("stoneDark", 0.0, 0.0, 10.95, 14.85, 2.88, 2.58, segs=8, rot_z=oct_rot, z_grad=0.14)
+    b.cylinder("team", 0.0, 0.0, 14.22, 14.68, 2.74, 2.74, segs=8, rot_z=oct_rot)
+    b.cylinder("gold", 0.0, 0.0, 14.66, 15.05, 2.92, 2.96, segs=8, rot_z=oct_rot)
+    # 4 Giant Toothed Steel Cogwheels flanking glowing molten furnace windows!
+    _add_cogwheel(b, 0.0, -2.78, 12.75, "y", radius=1.22, thick=0.24, teeth=10)
+    _add_cogwheel(b, 0.0, 2.78, 12.75, "y", radius=1.22, thick=0.24, teeth=10)
+    _add_cogwheel(b, 2.78, 0.0, 12.75, "x", radius=1.22, thick=0.24, teeth=10)
+    _add_cogwheel(b, -2.78, 0.0, 12.75, "x", radius=1.22, thick=0.24, teeth=10)
+    # Glowing molten glass clerestory windows on the 4 diagonal drum faces
     for i in range(4):
-        a = i * math.pi * 0.5
-        b.box("glow", math.cos(a) * 2.18, math.sin(a) * 2.18, 7.05, 0.85 if i % 2 else 0.18, 0.18 if i % 2 else 0.85, 1.85)
-    b.cylinder("gold", 0.0, 0.0, 8.55, 8.95, 2.25, 2.25, segs=8)
-    # Soaring Iron-and-Gold Crown Spire
-    b.cone("teamRoof", 0.0, 0.0, 8.90, 12.15, 2.18, segs=8)
+        a = i * math.pi * 0.5 + math.pi * 0.25
+        wx, wy = math.cos(a) * 2.66, math.sin(a) * 2.66
+        b.box("iron", wx, wy, 12.75, 0.24, 1.12, 1.95, rot_z=a)
+        b.box("glass", wx * 1.02, wy * 1.02, 12.75, 0.14, 0.84, 1.62, rot_z=a)
+        b.box("glow", wx * 1.04, wy * 1.04, 12.75, 0.09, 0.52, 1.24, rot_z=a)
+
+    # Open Blazing Eternal Forge Bowl atop the Crucible (z = 14.95 -> 16.05m)
+    b.cylinder("iron", 0.0, 0.0, 14.95, 15.85, 2.78, 2.48, segs=8, rot_z=oct_rot)
+    b.cylinder("glow", 0.0, 0.0, 15.65, 16.15, 2.15, 1.85, segs=8, rot_z=oct_rot)
     for i in range(8):
         a = i * math.pi * 0.25
-        b.rod("gold", (math.cos(a) * 2.16, math.sin(a) * 2.16, 8.90), (0.0, 0.0, 12.20), 0.08, segs=5)
-    b.cylinder("gold", 0.0, 0.0, 11.95, 13.05, 0.24, 0.04, segs=8)
-    # Grand front stone staircase
-    b.tapered_box("stoneDark", 0.0, -4.35, -0.46, 2.45, 3.15, 2.05, 2.55, 0.85)
-    ftris = b.banner_pole(0.0, -3.55, 2.45, 5.25, flag_w=1.35, flag_h=0.68, col=col)
-    root, tris = b.finalize(col)
+        b.tapered_box("gold", math.cos(a) * 2.52, math.sin(a) * 2.52, 15.55, 16.65, 0.42, 0.36, 0.12, 0.14, rot_z=a)
+
+    # 5. THE COLOSSUS SUMMIT — Horned Great Anvil + Colossal Skyward Siege Warhammer & Forged Crown Arch (z -> 22.15m!)
+    # Sculpted Great Horned Iron Anvil resting above the glowing crucible (horns tucked cleanly inside the crown arch!)
+    b.tapered_box("iron", 0.0, 0.0, 15.80, 16.85, 2.55, 1.55, 1.58, 1.15)
+    b.tapered_box("steel", 0.0, 0.0, 16.80, 17.65, 2.02, 1.25, 3.25, 1.48)
+    b.box_z("gold", 0.0, 0.0, 17.55, 17.78, 3.32, 1.54)
+    # Tapered twin projecting anvil horns along +/-X with crisp clearance inside the sweeping arch
+    for sx in (-1.0, 1.0):
+        b.rod("steel", (sx * 1.52, 0.0, 17.30), (sx * 2.38, 0.0, 17.52), 0.30, segs=6)
+        b.rod("gold", (sx * 2.26, 0.0, 17.50), (sx * 2.62, 0.0, 17.58), 0.13, segs=6)
+    # Colossal Sweeping 3-Segment Forged Steel Forge-Crown Rib Arches framing anvil & connecting solidly to hammer shoulders
+    for sx in (-1.0, 1.0):
+        b.box_z("iron", sx * 2.56, 0.0, 15.35, 16.25, 0.62, 0.78)
+        b.box_z("gold", sx * 2.56, 0.0, 16.18, 16.34, 0.68, 0.84)
+        b.rod("iron", (sx * 2.58, 0.0, 16.20), (sx * 3.26, 0.0, 17.75), 0.28, segs=6)
+        b.rod("iron", (sx * 3.26, 0.0, 17.75), (sx * 2.94, 0.0, 19.65), 0.26, segs=6)
+        b.rod("iron", (sx * 2.94, 0.0, 19.65), (sx * 1.58, 0.0, 20.52), 0.24, segs=6)
+        b.rod("gold", (sx * 3.06, 0.0, 17.75), (sx * 2.74, 0.0, 19.60), 0.10, segs=6)
+        b.rod("gold", (sx * 2.74, 0.0, 19.60), (sx * 1.56, 0.0, 20.32), 0.09, segs=6)
+    # Monumental Upright Ironhold Great Warhammer deeply driven into the Eternal Anvil!
+    b.cylinder("iron", 0.0, 0.0, 17.70, 18.26, 0.62, 0.42, segs=8)
+    b.cylinder("gold", 0.0, 0.0, 18.22, 18.42, 0.46, 0.44, segs=8)
+    b.cylinder("darkwood", 0.0, 0.0, 18.25, 21.40, 0.34, 0.28, segs=8)
+    for hz in (18.75, 19.22):
+        b.cylinder("gold", 0.0, 0.0, hz, hz + 0.18, 0.38, 0.38, segs=8)
+    # Massive beveled steel-and-gold Warhammer Head (z = 19.35 -> 20.88)
+    b.box_z("iron", 0.0, 0.0, 19.35, 20.88, 3.16, 1.44)
+    b.box_z("steel", -1.58, 0.0, 19.20, 21.02, 0.46, 1.62)
+    b.box_z("steel", 1.58, 0.0, 19.20, 21.02, 0.46, 1.62)
+    b.box_z("gold", 0.0, 0.0, 19.86, 20.36, 3.28, 1.54)
+    b.box("glow", 0.0, -0.74, 20.11, 1.48, 0.14, 0.58)
+    b.box("glow", 0.0, 0.74, 20.11, 1.48, 0.14, 0.58)
+    # Soaring Gilded Forge Crown Finial Spear reaching z = 22.15m!
+    b.cylinder("gold", 0.0, 0.0, 20.85, 22.15, 0.36, 0.04, segs=8)
+    b.cylinder("glow", 0.0, 0.0, 21.15, 21.62, 0.44, 0.32, segs=8)
+
+    # 6. Tall front pole + sculpted rippled animated team cloth flag mesh (flag=True -> 2 total draws!)
+    b.cylinder("iron", 0.0, -4.125, 7.65, 11.5, 0.085, 0.062, segs=6)
+    b.cylinder("gold", 0.0, -4.125, 11.45, 11.875, 0.13, 0.03, segs=6)
+
+    root, tris = b.finalize(col, extra_props={
+        "model3d": {
+            "kind": "building",
+            "type": "wonder",
+            "volumetric": True,
+            "artRevision": "aoe-ironhold-wonder-v1",
+            "preserveRoofSilhouette": True,
+            "skipGenericFortification": True,
+            "wallTier": "stone",
+        }
+    })
+    _bake_iron_wonder_bvh_ao(root)
+    ftris = _add_iron_rippled_flag(root, mats, col, (0.0, -4.125, 11.0), width=2.25, height=1.18)
     return root, tris + ftris
 
 

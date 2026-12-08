@@ -878,35 +878,295 @@ def build_jade_keep(mats):
     return b.finalize()
 
 
+def _bake_jade_wonder_bvh_ao(root):
+    """Apply 16-ray BVH hemisphere Vertex AO to Jade's Heavenly Dragon Pagoda."""
+    from mathutils.bvhtree import BVHTree
+    meshes = [o for o in root.children if o.type == "MESH" and not o.get("flag")]
+    occ_verts, occ_tris = [], []
+    for o in meshes:
+        if o.get("assetMaterial") == "glow":
+            continue
+        m = o.data
+        base = len(occ_verts)
+        for v in m.vertices:
+            occ_verts.append(v.co + o.location)
+        for p in m.polygons:
+            if len(p.vertices) >= 3:
+                for k in range(1, len(p.vertices) - 1):
+                    occ_tris.append((base + p.vertices[0], base + p.vertices[k], base + p.vertices[k + 1]))
+    if not occ_tris:
+        return
+    bvh = BVHTree.FromPolygons(occ_verts, occ_tris)
+    n_rays = 16
+    golden = math.pi * (3.0 - math.sqrt(5.0))
+    dirs = []
+    for i in range(n_rays):
+        z = 0.14 + 0.84 * (i + 0.5) / n_rays
+        r = math.sqrt(max(0.0, 1.0 - z * z))
+        phi = i * golden
+        dirs.append(Vector((math.cos(phi) * r, math.sin(phi) * r, z)))
+    for o in meshes:
+        if o.get("assetMaterial") == "glow":
+            continue
+        m = o.data
+        col_attr = m.color_attributes.active_color
+        if col_attr is None:
+            continue
+        vert_ao = []
+        for v in m.vertices:
+            wp = v.co + o.location
+            wn = v.normal.normalized()
+            if wn.length < 1e-4:
+                wn = Vector((0.0, 0.0, 1.0))
+            up = Vector((0.0, 0.0, 1.0)) if abs(wn.z) < 0.92 else Vector((1.0, 0.0, 0.0))
+            tx = wn.cross(up).normalized()
+            ty = wn.cross(tx).normalized()
+            occ = 0.0
+            for d in dirs:
+                rd = (tx * d.x + ty * d.y + wn * d.z).normalized()
+                hit, _, _, dist = bvh.ray_cast(wp + wn * 0.035, rd, 2.8)
+                if hit is not None:
+                    occ += 1.0 - (dist / 2.8) * 0.45
+            vert_ao.append(clamp(1.0 - 0.28 * (occ / n_rays), 0.62, 1.06))
+        for li, loop in enumerate(m.loops):
+            f = vert_ao[loop.vertex_index]
+            c = col_attr.data[li].color
+            col_attr.data[li].color = (clamp(c[0] * f), clamp(c[1] * f), clamp(c[2] * f), 1.0)
+
+
+def _add_jade_rippled_flag(root, mats, origin, width=2.25, height=1.18):
+    """Single closed-manifold fluttering imperial dynasty flag mesh (flag=True -> 1 animated draw)."""
+    cols_n, rows_n, thick = 5, 2, 0.055
+    bm = bmesh.new()
+    front, back = [], []
+    for r in range(rows_n + 1):
+        v = r / rows_n
+        zf = (v - 0.5) * height
+        frow, brow = [], []
+        for c in range(cols_n + 1):
+            u = c / cols_n
+            taper = 1.0 - 0.20 * u
+            xf = u * width
+            yf = -(math.sin(u * math.tau * 1.15) * 0.13 * u + math.sin(v * math.pi) * 0.035) * width
+            frow.append(bm.verts.new((xf, yf - thick * 0.5, zf * taper)))
+            brow.append(bm.verts.new((xf, yf + thick * 0.5, zf * taper)))
+        front.append(frow)
+        back.append(brow)
+    for r in range(rows_n):
+        for c in range(cols_n):
+            bm.faces.new((front[r][c], front[r][c + 1], front[r + 1][c + 1], front[r + 1][c]))
+            bm.faces.new((back[r][c], back[r + 1][c], back[r + 1][c + 1], back[r][c + 1]))
+    for c in range(cols_n):
+        bm.faces.new((front[0][c], back[0][c], back[0][c + 1], front[0][c + 1]))
+        bm.faces.new((front[rows_n][c], front[rows_n][c + 1], back[rows_n][c + 1], back[rows_n][c]))
+    for r in range(rows_n):
+        bm.faces.new((front[r][0], front[r + 1][0], back[r + 1][0], back[r][0]))
+        bm.faces.new((front[r][cols_n], back[r][cols_n], back[r + 1][cols_n], front[r + 1][cols_n]))
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    obj = finish_part(root, "building_wonder_jade_0_flag", bm, "team", mats, height_ref=4.0, smooth=True, extra={"flag": True})
+    obj.location = Vector(origin)
+    return obj
+
+
+def _add_oct_balustrade(b, z0, rad, h=0.48, skip_cardinals=True):
+    """Carved white-marble octagonal terrace railing with gold-capped newel posts."""
+    for s in range(8):
+        a0 = (s / 8.0) * math.tau + math.pi / 8.0
+        a1 = ((s + 1) / 8.0) * math.tau + math.pi / 8.0
+        p0 = (math.cos(a0) * rad, math.sin(a0) * rad)
+        p1 = (math.cos(a1) * rad, math.sin(a1) * rad)
+        # Newel post at each octagon vertex
+        b.box_z("stone", p0[0], p0[1], z0, z0 + h + 0.14, 0.22, 0.22, rot_z=a0)
+        b.sphere("gold", (p0[0], p0[1], z0 + h + 0.20), (0.09, 0.09, 0.09), subdiv=0)
+        # Skip the 4 cardinal stair openings (s = 1:+Y, 3:-X, 5:-Y, 7:+X)
+        if skip_cardinals and s in (1, 3, 5, 7):
+            continue
+        mx, my = (p0[0] + p1[0]) * 0.5, (p0[1] + p1[1]) * 0.5
+        seg_len = math.hypot(p1[0] - p0[0], p1[1] - p0[1]) - 0.16
+        ang = math.atan2(p1[1] - p0[1], p1[0] - p0[0])
+        b.box_z("plaster", mx, my, z0, z0 + h * 0.82, seg_len, 0.11, rot_z=ang)
+        b.box("stone", mx, my, z0 + h, seg_len + 0.08, 0.18, 0.09, rot=(0.0, 0.0, ang))
+
+
+def _add_oct_drum(b, role, z0, z1, r0, r1=None):
+    """Closed-manifold octagonal drum whose flat faces align flush with +/-X and +/-Y stairs."""
+    if r1 is None:
+        r1 = r0
+    bm = b.bm(role)
+    ring0, ring1 = [], []
+    for i in range(8):
+        a = (i / 8.0) * math.tau + math.pi / 8.0
+        ca, sa = math.cos(a), math.sin(a)
+        ring0.append(bm.verts.new((ca * r0, sa * r0, z0)))
+        ring1.append(bm.verts.new((ca * r1, sa * r1, z1)))
+    for i in range(8):
+        ni = (i + 1) % 8
+        bm.faces.new((ring0[i], ring0[ni], ring1[ni], ring1[i]))
+    bm.faces.new(list(reversed(ring0)))
+    bm.faces.new(ring1)
+
+
 def build_jade_wonder(mats):
-    b = JadeBuilder("building:wonder:jade:0", mats, height_ref=15.0)
-    # Monumental 5-tier Heavenly Jade Pagoda on grand two-step octagonal stone altar!
-    b.cyl("stoneDark", (0, 0, -0.48), (0, 0, 0.88), 5.8, 5.2, segs=8)
-    b.cyl("stone", (0, 0, 0.84), (0, 0, 1.56), 4.75, 4.45, segs=8)
-    for sx in (-1.45, 1.45):
-        b.box_z("stoneDark", sx, -5.05, -0.46, 0.96, 0.28, 1.35)
-    b.box_z("stone", 0, -5.12, -0.46, 0.72, 2.6, 1.2)
-    tiers = [
-        (1.56, 3.35, 2.15, 4.55, 1.25),
-        (4.15, 2.75, 1.85, 3.85, 1.15),
-        (6.45, 2.20, 1.65, 3.20, 1.05),
-        (8.45, 1.70, 1.45, 2.60, 0.98),
-        (10.20, 1.25, 1.25, 2.05, 1.15),
-    ]
-    for z0, wr, wh, rr, rh in tiers:
-        b.cyl("plaster", (0, 0, z0), (0, 0, z0 + wh), wr, wr * 0.96, segs=8)
-        for i in range(8):
-            a = (i / 8.0) * math.tau
-            b.cyl("lacquer", (math.cos(a) * (wr + 0.14), math.sin(a) * (wr + 0.14), z0), (math.cos(a) * (wr + 0.14), math.sin(a) * (wr + 0.14), z0 + wh), 0.12, 0.10, segs=6)
-            b.box("glass", math.cos(a + math.pi / 8) * (wr - 0.04), math.sin(a + math.pi / 8) * (wr - 0.04), z0 + wh * 0.52, 0.46, 0.46, wh * 0.45, rot=(0, 0, a + math.pi / 8))
-        b.oct_roof(0, 0, z0 + wh - 0.12, rr, rh, flare=0.26)
-    b.cyl("gold", (0, 0, 12.45), (0, 0, 15.25), 0.22, 0.04, segs=8)
-    for sz in (13.1, 13.7, 14.3):
-        b.sphere("gold", (0, 0, sz), (0.40 - (sz - 13.0) * 0.11, 0.40 - (sz - 13.0) * 0.11, 0.26), subdiv=1)
+    """HEAVENLY DRAGON PAGODA — Temple-of-Heaven Triple Marble Altar & 5-Tier Imperial Pagoda (~12.4m x 22.65m)."""
+    b = JadeBuilder("building:wonder:jade:0", mats, height_ref=22.5)
+    oct_off = math.pi / 8.0
+
+    # 1. TRIPLE-TIERED WHITE MARBLE ALTAR OF HEAVEN (minY = -0.82m, outer width ~12.4m)
+    _add_oct_drum(b, "stoneDark", -0.82, 0.85, 6.25, 5.95)
+    _add_oct_drum(b, "stone", 0.80, 1.06, 6.04, 6.04)
+    _add_oct_balustrade(b, 1.04, 5.76, h=0.46, skip_cardinals=True)
+
+    _add_oct_drum(b, "stone", 1.02, 1.88, 5.20, 4.98)
+    _add_oct_drum(b, "plaster", 1.82, 2.02, 5.06, 5.06)
+    _add_oct_balustrade(b, 2.00, 4.82, h=0.44, skip_cardinals=True)
+
+    _add_oct_drum(b, "stoneDark", 1.98, 2.72, 4.38, 4.22)
+    _add_oct_drum(b, "stone", 2.66, 2.86, 4.30, 4.30)
+    _add_oct_balustrade(b, 2.84, 4.10, h=0.42, skip_cardinals=True)
+
+    # 4 Grand Axial Imperial Stairways (-Y, +Y, -X, +X) with carved gilded dragon-ramp (danbi) center slabs!
+    for step in range(4):
+        sz0, sz1 = -0.78 + step * 0.62, 0.72 + step * 0.62
+        dist = 5.72 - step * 0.42
+        sw = 2.45 - step * 0.14
+        for s in (-1.0, 1.0):
+            b.box_z("stone", 0.0, s * dist, sz0, sz1, sw, 0.46)
+            b.box_z("stone", s * dist, 0.0, sz0, sz1, 0.46, sw)
+            b.box_z("gold", 0.0, s * dist, sz1 - 0.06, sz1 + 0.05, 0.62, 0.44)
+            b.box_z("gold", s * dist, 0.0, sz1 - 0.06, sz1 + 0.05, 0.44, 0.62)
+    for s in (-1.0, 1.0):
+        for side in (-1.34, 1.34):
+            b.tapered("stone", side, s * 5.15, -0.78, 2.45, 0.28, 1.85, 0.24, 1.05)
+            b.tapered("stone", s * 5.15, side, -0.78, 2.45, 1.85, 0.28, 1.05, 0.24)
+            b.sphere("gold", (side, s * 5.82, 1.48), (0.14, 0.14, 0.14), subdiv=0)
+            b.sphere("gold", (s * 5.82, side, 1.48), (0.14, 0.14, 0.14), subdiv=0)
+
+    # 4 Diagonal Corner Courtyard Spirit-Lantern Pavilions framing the broad base altar!
     for i in range(4):
         a = i * math.pi * 0.5 + math.pi * 0.25
-        b.lantern(math.cos(a) * 4.2, math.sin(a) * 4.2, 2.85, s=0.95)
-    return b.finalize()
+        px, py = math.cos(a) * 4.92, math.sin(a) * 4.92
+        b.box_z("stoneDark", px, py, 1.02, 1.68, 1.45, 1.45, rot_z=a)
+        for cx_o in (-0.48, 0.48):
+            for cy_o in (-0.48, 0.48):
+                rx = cx_o * math.cos(a) - cy_o * math.sin(a)
+                ry = cx_o * math.sin(a) + cy_o * math.cos(a)
+                b.cyl("lacquer", (px + rx, py + ry, 1.65), (px + rx, py + ry, 3.45), 0.10, 0.09, segs=6)
+        b.lantern(px, py, 2.58, s=1.35)
+        b.oct_roof(px, py, 3.42, 1.24, 0.96, flare=0.28)
+        b.cyl("gold", (px, py, 4.35), (px, py, 4.98), 0.09, 0.025, segs=6)
+
+    # 2. Grand Front (-Y) & Rear (+Y) Projecting Imperial Portico Gates at Tier 1
+    for s in (-1.0, 1.0):
+        gy = s * 3.68
+        b.box_z("lacquer", 0.0, gy, 2.84, 5.45, 2.35, 0.92)
+        b.box_z("gold", 0.0, gy + s * 0.44, 2.84, 4.88, 1.28, 0.14)
+        b.box_z("darkwood", 0.0, gy + s * 0.46, 2.84, 4.72, 1.08, 0.12)
+        for kx in (-0.24, 0.24):
+            b.sphere("gold", (kx, gy + s * 0.54, 3.82), (0.10, 0.07, 0.10), subdiv=0)
+        b.pagoda_roof(0.0, gy + s * 0.12, 5.42, 3.45, 1.85, 1.12, flare=0.34, ornate=True)
+        for lx in (-1.28, 1.28):
+            b.lantern(lx, gy + s * 0.52, 4.68, s=1.08)
+
+    # 3. SOARING 5-TIER OCTAGONAL IMPERIAL PAGODA (z = 2.84 -> 18.25m) with rich 360-deg native team banners!
+    tiers = [
+        # (z0, wall_r, wall_h, roof_r, roof_h, flare, has_balcony, banner_tier)
+        (2.84, 3.68, 2.95, 5.45, 1.62, 0.52, False, True),
+        (6.48, 3.06, 2.55, 4.65, 1.46, 0.46, True, True),
+        (9.62, 2.48, 2.28, 3.92, 1.32, 0.42, True, True),
+        (12.42, 1.96, 2.02, 3.22, 1.20, 0.38, True, False),
+        (14.95, 1.48, 1.82, 2.68, 1.56, 0.40, True, False),
+    ]
+    for ti, (z0, wr, wh, rr, rh, flare, has_balc, has_banners) in enumerate(tiers):
+        # Inner cream painted plaster drum + warm darkwood base plinth (faces aligned with columns & windows!)
+        _add_oct_drum(b, "darkwood", z0 - 0.12, z0 + 0.24, wr + 0.10, wr + 0.08)
+        _add_oct_drum(b, "plaster", z0, z0 + wh, wr, wr * 0.97)
+        # Team-colored glazed collar frieze below each eave!
+        _add_oct_drum(b, "team", z0 + wh - 0.36, z0 + wh - 0.08, wr + 0.08, wr + 0.08)
+        # Carved vermilion lacquer veranda balustrade walkway around upper tiers
+        if has_balc:
+            _add_oct_drum(b, "wood", z0 - 0.14, z0 + 0.06, wr + 0.56, wr + 0.56)
+            for s in range(8):
+                a0 = (s / 8.0) * math.tau + oct_off
+                a1 = ((s + 1) / 8.0) * math.tau + oct_off
+                rx0, ry0 = math.cos(a0) * (wr + 0.48), math.sin(a0) * (wr + 0.48)
+                rx1, ry1 = math.cos(a1) * (wr + 0.48), math.sin(a1) * (wr + 0.48)
+                mx, my = (rx0 + rx1) * 0.5, (ry0 + ry1) * 0.5
+                ang = math.atan2(ry1 - ry0, rx1 - rx0)
+                slen = math.hypot(rx1 - rx0, ry1 - ry0)
+                b.box("lacquer", mx, my, z0 + 0.42, slen, 0.09, 0.12, rot=(0.0, 0.0, ang))
+                b.box_z("lacquer", rx0, ry0, z0, z0 + 0.54, 0.13, 0.13, rot_z=a0)
+        # 8 outer vermilion lacquer columns + dougong bracket clusters + warm glowing clerestory windows
+        for i in range(8):
+            a = (i / 8.0) * math.tau + oct_off
+            cx_c, cy_c = math.cos(a) * (wr + 0.18), math.sin(a) * (wr + 0.18)
+            b.cyl("lacquer", (cx_c, cy_c, z0), (cx_c, cy_c, z0 + wh), 0.14 - ti * 0.012, 0.12 - ti * 0.010, segs=6)
+            # Interlocking dougong bracket cluster directly under eave hip!
+            b.box("gold", cx_c * 1.05, cy_c * 1.05, z0 + wh - 0.12, 0.34, 0.34, 0.18, rot=(0.0, 0.0, a))
+            b.box("lacquer", cx_c * 1.11, cy_c * 1.11, z0 + wh - 0.02, 0.44, 0.24, 0.14, rot=(0.0, 0.0, a))
+            # Mid-facet glowing paper-screen lattice window
+            fa = a + math.pi / 8.0
+            fx, fy = math.cos(fa) * (wr * 0.93), math.sin(fa) * (wr * 0.93)
+            b.box("darkwood", fx, fy, z0 + wh * 0.50, 0.18, 0.78 - ti * 0.08, wh * 0.56, rot=(0.0, 0.0, fa))
+            b.box("glass", math.cos(fa) * (wr * 0.95), math.sin(fa) * (wr * 0.95), z0 + wh * 0.50, 0.12, 0.58 - ti * 0.06, wh * 0.46, rot=(0.0, 0.0, fa))
+            b.box("glow", math.cos(fa) * (wr * 0.97), math.sin(fa) * (wr * 0.97), z0 + wh * 0.50, 0.08, 0.34 - ti * 0.04, wh * 0.34, rot=(0.0, 0.0, fa))
+            # Rich 360-degree native imperial TEAM silk banners hung on all 4 cardinal & 4 diagonal eaves!
+            if has_banners and (i % 2 == 0 or ti == 0):
+                ba = fa
+                br = wr + (0.44 if has_balc else 0.32)
+                bx, by = math.cos(ba) * br, math.sin(ba) * br
+                bh = 1.48 - ti * 0.22
+                bw = 0.62 - ti * 0.08
+                b.box("gold", bx, by, z0 + wh - 0.22, 0.12, bw + 0.14, 0.09, rot=(0.0, 0.0, ba))
+                b.box_z("team", bx, by, z0 + wh - 0.26 - bh, z0 + wh - 0.24, 0.09, bw, rot_z=ba)
+                b.box("gold", bx, by, z0 + wh - 0.22 - bh, 0.12, bw * 0.92, 0.09, rot=(0.0, 0.0, ba))
+            # Hanging glowing golden palace lanterns / wind-bells at the 8 upturned eave tips!
+            if ti in (0, 2, 4):
+                lx, ly = math.cos(a) * (rr - 0.12), math.sin(a) * (rr - 0.12)
+                if ti < 4:
+                    b.lantern(lx, ly, z0 + wh - 0.26, s=0.82 - ti * 0.10)
+                else:
+                    b.cyl("gold", (lx, ly, z0 + wh - 0.36), (lx, ly, z0 + wh - 0.04), 0.10, 0.05, segs=5)
+        # Wide sweeping upturned Imperial Jade-Glazed Octagonal Roof!
+        b.oct_roof(0, 0, z0 + wh - 0.14, rr, rh, flare=flare, feudal=False)
+        # Golden upturned dragon-tail ridge crest on every eave tip
+        for i in range(8):
+            a = (i / 8.0) * math.tau + oct_off
+            tx, ty = math.cos(a) * (rr + 0.08), math.sin(a) * (rr + 0.08)
+            tz = z0 + wh - 0.14 + flare + 0.14
+            b.cyl("gold", (tx, ty, tz), (math.cos(a) * (rr + 0.26), math.sin(a) * (rr + 0.26), tz + 0.38 - ti * 0.03), 0.09, 0.025, segs=5)
+
+    # 4. HEAVENLY GILDED XIANGLUN FINIAL SPIRE (z = 18.0 -> 22.65m!)
+    b.cyl("stoneDark", (0, 0, 17.85), (0, 0, 18.42), 0.92, 0.72, segs=8)
+    b.cyl("gold", (0, 0, 18.38), (0, 0, 18.78), 0.84, 0.56, segs=8)
+    b.cyl("gold", (0, 0, 18.65), (0, 0, 22.65), 0.24, 0.035, segs=8)
+    # 7 sacred stacked golden Xianglun rings ascending the spire
+    for ri in range(7):
+        rz = 19.02 + ri * 0.34
+        rr_disc = 0.62 - ri * 0.055
+        b.cyl("gold", (0, 0, rz), (0, 0, rz + 0.12), rr_disc, rr_disc * 0.96, segs=8)
+    b.sphere("gold", (0, 0, 21.62), (0.42, 0.42, 0.32), subdiv=1)
+    b.sphere("glow", (0, 0, 22.04), (0.28, 0.28, 0.28), subdiv=1)
+    b.sphere("gold", (0, 0, 22.40), (0.18, 0.18, 0.16), subdiv=1)
+
+    # 5. Tall Gilded Courtyard Standard Pole on outer marble altar edge (clear of tier-0 roof eave, flag=True -> 2 draws!)
+    b.box_z("stoneDark", 2.0, -5.25, 0.96, 1.72, 0.48, 0.48)
+    b.box_z("gold", 2.0, -5.25, 1.70, 1.84, 0.54, 0.54)
+    b.cyl("lacquer", (2.0, -5.25, 1.82), (2.0, -5.25, 8.875), 0.085, 0.06, segs=6)
+    b.cyl("gold", (2.0, -5.25, 8.8125), (2.0, -5.25, 9.25), 0.13, 0.028, segs=6)
+
+    root = b.finalize()
+    root["model3d"] = {
+        "kind": "building",
+        "type": "wonder",
+        "volumetric": True,
+        "artRevision": "aoe-jade-wonder-v1",
+        "preserveRoofSilhouette": True,
+        "skipGenericFortification": True,
+        "wallTier": "stone",
+    }
+    _bake_jade_wonder_bvh_ao(root)
+    _add_jade_rippled_flag(root, mats, (2.0, -5.25, 8.25), width=2.25, height=1.18)
+    return root
 
 
 def build_jade_dock(mats):
