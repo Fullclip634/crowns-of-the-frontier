@@ -58,7 +58,7 @@ const SUPP_WONDER_SPECS = [
     revision: 'aoe-jade-wonder-v1',
     roles: ['stone', 'stoneDark', 'plaster', 'wood', 'darkwood', 'lacquer', 'jadeRoof', 'gold', 'team', 'glass', 'glow'],
     minTris: 4500,
-    maxTris: 16000,
+    maxTris: 8000,
   },
 ];
 

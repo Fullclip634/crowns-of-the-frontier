@@ -121,7 +121,7 @@ These critical issues were already resolved, tested, committed, and pushed to `m
   - **Sunward (*Golden Sun Spire*, `aoe-sultanate-v1`):** `22.42 m` vs Keep `18.00 m` (**`+4.42 m`**, `6,300` hi / `2,532` lo raw tris, `6,312` live)
   - **Raven (*Obsidian War Obelisk*, `raven-stave-landmarks`):** `22.25 m` vs Keep `17.52 m` (**`+4.73 m`**, `5,332` hi / `1,836` lo raw tris, `5,344` live)
   - **Ironhold (*Colossus of the Forge*, `aoe-ironhold-wonder-v1`):** `22.15 m` vs Keep `15.81 m` (**`+6.34 m`**, `5,292` raw/live tris)
-  - **Jade (*Heavenly Dragon Pagoda*, `aoe-jade-wonder-v1`):** `22.65 m` vs Keep `17.02 m` (**`+5.63 m`**, `13,688` raw / `13,832` live tris)
+  - **Jade (*Heavenly Dragon Pagoda*, `aoe-jade-wonder-v1`):** `22.65 m` vs Keep `17.02 m` (**`+5.63 m`**, `7,670` raw / `7,814` live tris)
   *(Note: secondary House/Workshop vs TC heights on Alder/Raven remain part of general scale polish.)*
 - [x] **32. Raven Wonder is ~20 primitive Three.js blocks** *(Resolved via Blender 4.5 LTS `regional-wonders` pipeline)*  
   [src/authored-assets.js](src/authored-assets.js#L352) now loads the bespoke Blender `building:wonder:raven:0` (*Obsidian War Obelisk*, `5,332` Near / `1,836` Low tris) authored in [scripts/blender/author-regional-wonders.py](scripts/blender/author-regional-wonders.py) and built by `npm run art:wonders` / `rebuild-atlas.mjs`. *(Dead `sun`/`raven` branches inside `makeRegionalLandmark()` in [src/regional-building-details.js](src/regional-building-details.js#L189-L278) remain unused fallback code.)*
