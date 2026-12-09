@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Simulation} from '../src/simulation.js';
+import {GATE_ARCH_RULES_VERSION} from '../src/replay.js';
 import {MinHeap,navigationRegions} from '../src/navigation.js';
 import {battlePreset} from '../src/custom-battle.js';
 const advance=(s,t)=>{for(let i=0;i<t*10;i++)s.tick(.1);};
@@ -51,3 +52,16 @@ test('classic multiplayer leaves the second human transport under player control
 });
 test('unworked foundations do not reveal unexplored territory',()=>{const s=new Simulation({mode:'sandbox'}),site=s.addBuilding('house',0,65,65);s.updateFog();assert.equal(s.isVisible(65,65),false);assert.equal(s.canSee(0,{x:65,z:65,r:0}),false);site.progress=.1;s.updateFog();assert.equal(s.isVisible(65,65),true);});
 test('healers cannot damage enemies through an explicit attack order',()=>{const s=new Simulation({mode:'sandbox'}),healer=s.addUnit('monk',0,0,0),enemy=s.addUnit('spearman',1,1,0);enemy.stance='hold';s.command([healer.id],{type:'attack',target:enemy.id});advance(s,2);assert.equal(enemy.hp,enemy.maxHp);});
+
+
+test('Coast Endless Siege starts with the player harbor and no stray enemy fleet',()=>{
+  const options={mode:'endless',map:'coast',seed:2026,mapSize:'large'};
+  const fleet=(sim,owner)=>sim.entities.filter(e=>e.owner===owner&&e.hp>0&&
+    ['dock','fishingboat','galley','transport'].includes(e.type)).map(e=>e.type).sort();
+  const current=new Simulation(options);
+  assert.deepEqual(fleet(current,0),['dock','fishingboat','galley','transport']);
+  assert.deepEqual(fleet(current,1),[]);
+  assert.deepEqual(fleet(new Simulation({...options,mode:'tides'}),1),['dock','fishingboat','galley','transport']);
+  const replay=new Simulation({...options,replay:true,simulationRules:GATE_ARCH_RULES_VERSION});
+  assert.deepEqual(fleet(replay,1),['dock','fishingboat','galley','transport']);
+});

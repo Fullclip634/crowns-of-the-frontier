@@ -1,3 +1,4 @@
+import {GATE_ARCH_RULES_VERSION} from '../src/replay.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Simulation} from '../src/simulation.js';
@@ -207,4 +208,23 @@ test('campaigns store shared cliffs once while preserving the actual checkpoint 
   const changed=JSON.parse(JSON.stringify(sim.serialize()));
   assert.deepEqual(changed.campaignCheckpoint.barriers,sim.campaignCheckpoint.barriers);
   assert.deepEqual(Simulation.restore(changed).campaignCheckpoint.barriers,sim.campaignCheckpoint.barriers);
+});
+
+test('Highlands Skirmish replaces blocked veins without changing old replay starting stone',()=>{
+  const options={mode:'skirmish',map:'highlands',seed:2026,mapSize:'large'};
+  const nearbyStone=sim=>sim.spawnPositions.map(start=>sim.entities.filter(e=>
+    e.hp>0&&e.kind==='resource'&&e.type==='stone'&&Math.hypot(e.x-start.x,e.z-start.z)<=42
+  ).reduce((sum,e)=>sum+e.amount,0));
+  const current=new Simulation(options);
+  assert.deepEqual(nearbyStone(current),[18000,18000]);
+  for(const owner of [0,1]){
+    const worker=current.owned(owner,'unit','villager')[0];
+    for(const vein of current.entities.filter(e=>e.hp>0&&e.type==='stone'&&e.startDeposit===owner)){
+      assert.ok(current.pathTo(worker,vein,gatheringPathRange(worker,vein)).length);
+      assert.equal(worker.pathStatus,'ready');
+    }
+  }
+  assert.deepEqual(nearbyStone(new Simulation({...options,seed:2024})),[18000,18000]);
+  const replay=new Simulation({...options,replay:true,simulationRules:GATE_ARCH_RULES_VERSION});
+  assert.deepEqual(nearbyStone(replay),[18000,10800]);
 });

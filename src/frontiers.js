@@ -6,7 +6,7 @@ import {bridgeFootprint} from './bridge-layout.js';
 import {navigationRegions} from './navigation.js';
 import {takeFromResource} from './resource-vision.js';
 import {seedArchipelagoFish,seedWaterwayFish,waterwayRegion} from './ai-waterways.js';
-import {MEDIEVAL_EXPANSION_RULES_VERSION} from './replay.js';
+import {MEDIEVAL_EXPANSION_RULES_VERSION,STARTING_SETTLEMENT_RULES_VERSION} from './replay.js';
 import {navalSpawnPoint,dockPierCenter,DOCK_PIER_RADIUS} from './naval-spacing.js';
 import {formationSlot} from './tactics.js';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -51,8 +51,9 @@ export function installFrontiers(Simulation){
         player.resources.wood+=350;
         player.resources.gold+=180;
       }
+      const endless=this.options.mode==='endless'&&this.simulationRules>=STARTING_SETTLEMENT_RULES_VERSION;
       for(const owner of [0,1]){
-        if(owner===1&&(['sandbox','tutorial','survival'].includes(this.options.mode)||this.mission?.survival))continue;
+        if(owner===1&&(endless||['sandbox','tutorial','survival'].includes(this.options.mode)||this.mission?.survival))continue;
         const sign=owner===0?-1:1,tc=this.owned(owner,'building','towncenter')[0],dockZ=this.mission?(this.worldSize>=300?(owner===0?58:-58):(owner===0?25:-25)):(tc?tc.z+(owner===0?-5:9):(owner===0?25:-25));
         const mid=Math.sin(dockZ*.03)*2;
         this.addBuilding('dock',owner,mid+sign*17.5,dockZ,true);

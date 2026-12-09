@@ -1,6 +1,6 @@
 import {LIMESTONE_VALE,LEGACY_VALE,LEGACY_VALE_SIZE,isLimestoneVale,valeCliffAt,valeBuildBlocked} from './limestone-vale.js';
 import {buildLimestoneScenario} from './limestone-scenario.js';
-import {EPIC_TERRAIN_RULES_VERSION,MEDIEVAL_EXPANSION_RULES_VERSION,IMPERIAL_UPGRADES_RULES_VERSION,SIMULATION_RULES_VERSION} from './replay.js';
+import {EPIC_TERRAIN_RULES_VERSION,MEDIEVAL_EXPANSION_RULES_VERSION,IMPERIAL_UPGRADES_RULES_VERSION,STARTING_SETTLEMENT_RULES_VERSION,SIMULATION_RULES_VERSION} from './replay.js';
 import {isUnitUpgradeTech,unitUpgradePrerequisitesMet,unitUpgradeSpec} from './unit-upgrades.js';
 import {setupEndlessCitadel,spawnEndlessWave} from './endless-siege.js';
 import {retireDeadUnits} from './dead-unit-cleanup.js';
@@ -42,7 +42,7 @@ import {installMedievalMechanics,seedSacredRelics} from './medieval-mechanics.js
 import {tickHeroesAndWonders,awardHeroExperience,wonderPowerFor,HERO_DEFS,isHeroUnit,triggerHeroSkill,heroAttackMultiplier,heroArmorBonus} from './heroes.js';
 import {closestCandidates} from './closest-candidates.js';
 import {navalPairClearance,separationUnitVector,resolveNavalSpacing,navalDestinationOccupied} from './naval-spacing.js';
-import {BATTLEFIELD_LAYOUT_VERSION,spaceStartingBuildings} from './battlefield-start.js';
+import {BATTLEFIELD_LAYOUT_VERSION,replaceSkirmishStone,spaceStartingBuildings} from './battlefield-start.js';
 import {unitAttackRange,ensureGuardPost,applyRallyOrder,alertNearbyDefenders,pickCombatTarget,pickBuildingTarget} from './combat-targeting.js';
 
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -278,12 +278,18 @@ export class Simulation {
     // Mirrored resources give both starting settlements the same opportunities.
     const clusters=[[-57,15,'wood',20,true],[-13,49,'wood',22,true],[-53,51,'food',7,true],[-24,15,'gold',5,true],[-57,30,'stone',5,true],[-58,-32,'wood',25,false],[-25,-40,'gold',7,false],[-16,-16,'stone',6,false],[-14,13,'food',7,false],[-65,64,'wood',18,false]];
     const edgeLimit=this.halfWorld-5;
+    const equalizeStone=!mission&&m==='skirmish'&&this.simulationRules>=STARTING_SETTLEMENT_RULES_VERSION;
+    const plannedVeins=[];
     for(const [x,z,type,count,local]of clusters)for(const sign of [1,-1])for(let i=0;i<count;i++){
       const bx=local?x*sign+(sign===1?dx0:dx1):x*sign*mapScale,bz=local?z*sign+(sign===1?dz0:dz1):z*sign*mapScale;
       const nx=clamp(bx+(this.rng()-.5)*(type==='wood'?18:7),-edgeLimit,edgeLimit),nz=clamp(bz+(this.rng()-.5)*(type==='wood'?18:7),-edgeLimit,edgeLimit);
       if(type==='wood'&&reservedStartingLand(this,nx,nz))continue;
-      if(this.entities.some(e=>e.kind==='building'&&distance(e,{x:nx,z:nz})<e.r+3)||this.isWater(nx,nz)||this.startClearing(nx,nz))continue;
-      this.addNaturalResource(type,nx,nz,type==='wood'?220:type==='food'?350:1800);
+      const point={x:nx,z:nz};
+      const vein=equalizeStone&&local&&type==='stone'?{owner:sign===1?0:1,point}:null;
+      if(vein)plannedVeins.push(vein);
+      if(this.entities.some(e=>e.kind==='building'&&distance(e,point)<e.r+3)||this.isWater(nx,nz)||this.startClearing(nx,nz))continue;
+      const resource=this.addNaturalResource(type,nx,nz,type==='wood'?220:type==='food'?350:1800);
+      if(vein){vein.deposit=resource;resource.startDeposit=vein.owner;}
     }
     const span=145*mapScale;
     for(let i=0;i<28;i++){const x=(this.rng()-.5)*span,z=(this.rng()-.5)*span;if(!this.isWater(x,z)&&!reservedStartingLand(this,x,z)&&!this.startClearing(x,z)&&!this.entities.some(e=>e.kind==='building'&&distance(e,{x,z})<e.r+5))this.addNaturalResource('wood',x,z,240);}
@@ -315,6 +321,7 @@ export class Simulation {
     plantStartingForests(this);
     groupFieldForests(this);
     if(!mission)applyMapGeography(this);
+    if(plannedVeins.length)replaceSkirmishStone(this,plannedVeins);
     const legacyDeerMaps=[...EPIC_FRONTIER_MAPS,'timbervale','oakhold','threecrowns','frostvale','ironring','sunderedpass'];
     const livingDeerMaps=[...legacyDeerMaps,'highlands','valley','desert','winter','rivers','woodland','riverland','blackwood','bastion'];
     if(!mission&&m!=='tutorial'&&(legacyDeerMaps.includes(this.options.map)||(this.simulationRules>=MEDIEVAL_EXPANSION_RULES_VERSION&&livingDeerMaps.includes(this.options.map))))seedDeerHerds(this);

@@ -1,5 +1,5 @@
 import {bridgeFootprint} from './bridge-layout.js';
-import {fordAt} from './map-water.js';
+import {dryBankFootprint,fordAt,landBank} from './map-water.js';
 import {navigationRegions} from './navigation.js';
 import {bridgePointClear,bridgeUnitClearance} from './bridge-navigation.js';
 import {gatheringPathRange} from './work-ranges.js';
@@ -197,6 +197,33 @@ export function ensureStartingSupplies(sim){
         }
       }
     }
+  }
+}
+
+// Retain each planned opening vein that workers can reach. Replace blocked
+// ones close to their intended site on the same bank as the settlement.
+export function replaceSkirmishStone(sim,plannedVeins){
+  const {map}=sim.options;
+  for(const {owner,point,deposit} of plannedVeins){
+    const start=sim.spawnPositions[owner],bank=landBank(map,start.x,start.z);
+    const grid=sim.grid(owner),region=settlementRegion(sim,grid,start);
+    if(!region||deposit?.hp>0&&supplyApproach(sim,grid,region,deposit))continue;
+
+    const r=1.7;
+    const reserve=nearbyPoint(point,42,1.5,candidate=>{
+      if(!near(candidate,start,42)||!dryFootprint(sim,candidate,r)||
+        !dryBankFootprint(map,candidate.x,candidate.z,r,bank)||sim.startClearing(candidate.x,candidate.z)||
+        grid.pathRegions[cellIndex(sim,candidate)]!==region||
+        sim.barriers.some(barrier=>near(barrier,candidate,barrier.r+r+.5))||
+        sim.entities.some(e=>e!==deposit&&e.hp>0&&((solidBuilding(e)&&near(e,candidate,e.r+3))||
+          (solidResource(e)&&near(e,candidate,e.r+r+1)))))return false;
+      return supplyApproach(sim,grid,region,{...candidate,kind:'resource',type:'stone',r},true);
+    });
+    if(!reserve)continue;
+    if(deposit?.hp>0){
+      Object.assign(deposit,reserve);
+      sim.revision++;
+    }else sim.addNaturalResource('stone',reserve.x,reserve.z,1800).startDeposit=owner;
   }
 }
 

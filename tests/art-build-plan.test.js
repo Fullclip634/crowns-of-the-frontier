@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import {publishCatalogueFiles} from '../scripts/blender/catalogue-publication.mjs';
 import path from 'node:path';
 import {artBuildPlan} from '../scripts/blender/build-plan.mjs';
 import {rebuildAtlasPlan,validateRebuiltCatalogue,REQUIRED_CATALOGUE_REVISIONS,PROMOTABLE_CATALOGUE_FILES} from '../scripts/blender/rebuild-atlas.mjs';
@@ -33,4 +35,30 @@ test('rebuild-atlas preserves every shipped catalogue revision, existing script,
   const summary=validateRebuiltCatalogue(path.join(project,'src','assets3d'));
   assert.equal(summary.models,126);
   for(const key of REQUIRED_CATALOGUE_REVISIONS)assert.ok(summary.revisions[key],`live catalogue records ${key}`);
+});
+
+test('catalogue publication restores quality tiers if a later promotion fails',()=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'frontier-wonders-'));
+  try{
+    const files=['low','near','balanced','far','manifest'].map(tier=>({
+      source:path.join(root,`${tier}.next`),target:path.join(root,tier),
+    }));
+    for(const [index,{source,target}] of files.entries()){
+      fs.writeFileSync(source,'updated');
+      if(index!==1)fs.writeFileSync(target,'original');
+    }
+    const backup=path.join(root,'backup');
+    assert.throws(()=>publishCatalogueFiles(files,backup,(from,to)=>{
+      if(from===files[3].source)throw new Error('simulated Far promotion failure');
+      fs.renameSync(from,to);
+    }),/simulated Far promotion failure/);
+    for(const [index,{target}] of files.entries()){
+      if(index===1)assert.equal(fs.existsSync(target),false);
+      else assert.equal(fs.readFileSync(target,'utf8'),'original');
+    }
+
+    for(const {source} of files)fs.writeFileSync(source,'updated');
+    publishCatalogueFiles(files,backup);
+    for(const {target} of files)assert.equal(fs.readFileSync(target,'utf8'),'updated');
+  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });

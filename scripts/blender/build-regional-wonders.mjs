@@ -7,6 +7,9 @@ import {createHash} from 'node:crypto';
 import {replaceModelPatch} from './model-patch.mjs';
 import {validateMeshPrecision} from './validate-mesh-precision.mjs';
 import {LOW_CATALOGUE_BUDGET} from './content-budget.mjs';
+import {buildLod} from './build-lod.mjs';
+import {BASE_CATALOGUE_FILES} from './rebuild-atlas.mjs';
+import {publishCatalogueFiles} from './catalogue-publication.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const args = process.argv.slice(2);
@@ -134,32 +137,47 @@ const nearBytes = results.find(([d]) => d === 'near')[1];
 const lowBytes = results.find(([d]) => d === 'low')[1];
 assert.ok(lowBytes.length < nearBytes.length * 0.5, `Low (${lowBytes.length}) must stay below 50% of High (${nearBytes.length})`);
 
-for (const [detail, bytes] of results) {
-  fs.writeFileSync(path.join(directory, `frontier-${detail}.glb`), bytes);
-  manifest.sizes[detail] = bytes.length;
-}
-
 const candidateBlend = path.join(rawDir, 'frontier-assets.blend');
 const blendHash = createHash('sha256').update(fs.readFileSync(candidateBlend)).digest('hex');
 manifest.regionalWondersRevision = report.revisions;
 manifest.regionalWondersSourceSHA256 = blendHash;
 manifest.lowContentBudgetBytes = LOW_CATALOGUE_BUDGET;
-fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
 
-if (promoteEditable && !options['--directory']) {
-  const backupDir = path.join(root, '.tools/art-backup/pre-regional-wonders');
-  const backupBlend = path.join(backupDir, 'frontier-assets.blend');
-  if (!fs.existsSync(backupBlend) && fs.existsSync(source)) {
-    fs.mkdirSync(backupDir, {recursive: true});
-    fs.copyFileSync(source, backupBlend);
+const stagedCatalogue = fs.mkdtempSync(path.join(stage, 'catalogue-'));
+let preserveStage = false;
+try {
+  for (const [detail, bytes] of results) {
+    fs.writeFileSync(path.join(stagedCatalogue, `frontier-${detail}.glb`), bytes);
+    manifest.sizes[detail] = bytes.length;
   }
-  fs.copyFileSync(candidateBlend, path.join(root, '.tools/art-refined/frontier-assets.blend'));
-}
+  fs.copyFileSync(path.join(directory, 'frontier-foliage.glb'), path.join(stagedCatalogue, 'frontier-foliage.glb'));
+  fs.writeFileSync(path.join(stagedCatalogue, 'catalogue.json'), JSON.stringify(manifest, null, 2) + '\n');
+  await run(process.execPath, ['scripts/blender/build-balanced.mjs', '--directory', path.relative(root, stagedCatalogue)], path.join(stage, 'balanced.log'));
+  buildLod({directory: stagedCatalogue});
 
-const dirRel = path.relative(root, directory);
-await run(process.execPath, ['scripts/blender/build-balanced.mjs', '--directory', dirRel], path.join(stage, 'balanced.log'));
-if (!options['--directory']) {
-  await run(process.execPath, ['scripts/blender/build-lod.mjs'], path.join(stage, 'lod.log'));
+  const files = BASE_CATALOGUE_FILES.map(file => ({
+    source: path.join(stagedCatalogue, file),
+    target: path.join(directory, file),
+  }));
+  if (promoteEditable && !options['--directory']) {
+    const backupDir = path.join(root, '.tools/art-backup/pre-regional-wonders');
+    const backupBlend = path.join(backupDir, 'frontier-assets.blend');
+    if (!fs.existsSync(backupBlend) && fs.existsSync(source)) {
+      fs.mkdirSync(backupDir, {recursive: true});
+      fs.copyFileSync(source, backupBlend);
+    }
+    const stagedBlend = path.join(stagedCatalogue, 'frontier-assets.blend');
+    const refinedBlend = path.join(root, '.tools/art-refined/frontier-assets.blend');
+    fs.mkdirSync(path.dirname(refinedBlend), {recursive: true});
+    fs.copyFileSync(candidateBlend, stagedBlend);
+    files.push({source: stagedBlend, target: refinedBlend});
+  }
+  publishCatalogueFiles(files, path.join(stagedCatalogue, 'previous'));
+} catch (error) {
+  preserveStage = error instanceof AggregateError;
+  throw error;
+} finally {
+  if (!preserveStage) fs.rmSync(stagedCatalogue, {recursive: true, force: true});
 }
 
 fs.writeFileSync(path.join(stage, 'composition-validation.json'), JSON.stringify({passed: true, ...report, checks}, null, 2) + '\n');
