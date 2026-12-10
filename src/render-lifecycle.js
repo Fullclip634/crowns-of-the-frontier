@@ -7,6 +7,7 @@ export function releaseRenderers(view){
   if(!view||view.renderingReleased)return false;
   view.renderingReleased=true;
   view.releaseRendererWatch?.();
+  if(view.resize)globalThis.window?.removeEventListener('resize',view.resize);
   view.gpuTimer?.dispose();
   disposeRuntimePrograms(view);
   view.impactEffects?.dispose();
@@ -28,6 +29,9 @@ export function releaseRenderers(view){
   view.environmentTarget?.dispose();
   view.environmentTarget=null;
   const renderers=new Set([view.renderer,view.modelPortrait?.renderer].filter(Boolean));
-  for(const renderer of renderers){renderer.dispose();renderer.forceContextLoss?.();}
+  for(const renderer of renderers){
+    try{renderer.dispose()?.catch?.(()=>{});}catch{}
+    try{renderer.forceContextLoss?.();}catch{}
+  }
   return true;
 }

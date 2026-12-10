@@ -58,8 +58,8 @@ test('an uncaptured native error during quality preparation blocks further quali
   let prepared=false;assert.equal(await transitionRendererQuality(view,'low',async()=>{prepared=true;},()=>{}),false);assert.equal(prepared,false);
 });
 
-test('native backend recovery offers compatible reload without exposing raw driver details or retry',()=>{
-  for(const network of [false,true]){const html=graphicsRecoveryMarkup({playing:true,network,saved:false,backendError:true});assert.match(html,/compatible graphics/);assert.match(html,/data-action="reload-battlefield"/);assert.doesNotMatch(html,/data-action="retry-battlefield"/);assert.match(html,network?/never saved as a local game/:/until your kingdom can be saved/);}
+test('native backend recovery retries in place and offers a reload as a fallback',()=>{
+  for(const network of [false,true]){const html=graphicsRecoveryMarkup({playing:true,network,saved:false,backendError:true});assert.match(html,/keep your session open/);assert.match(html,/data-action="reload-battlefield"/);assert.match(html,/primary full" data-action="retry-battlefield"/);assert.match(html,network?/never saved as a local game/:/until graphics recover or your kingdom can be saved/);}
 });
 
 test('a quality warm-up cannot revive a lost device or rebuild through recovery',async()=>{
@@ -75,9 +75,9 @@ test('a quality warm-up cannot revive a lost device or rebuild through recovery'
   releasePreparedPrograms(view);
 });
 
-test('a disconnected device offers reload instead of retrying the same renderer',()=>{
+test('a disconnected device offers a retry and reports a saved kingdom',()=>{
   const html=graphicsRecoveryMarkup({playing:true,network:false,saved:true,deviceLost:true});
-  assert.match(html,/graphics device disconnected/);assert.match(html,/data-action="reload-battlefield"/);assert.doesNotMatch(html,/data-action="retry-battlefield"/);assert.match(html,/saved on this device/);
+  assert.match(html,/graphics renderer stopped/);assert.match(html,/data-action="reload-battlefield"/);assert.match(html,/primary full" data-action="retry-battlefield"/);assert.match(html,/saved on this device/);
 });
 
 test('a failed downgrade keeps a node-renderer shadow target alive for its cached bindings',async()=>{
@@ -112,4 +112,18 @@ test('createWorldRenderer falls back to a lightweight non-MSAA context and WebGL
   assert.equal(view.graphicsFatal,null,'restored WebGL context clears the recovery lock automatically');
   assert.equal(view.graphicsSceneValid,true);
   release();
+});
+
+test('in-page device recovery offers a fresh renderer before a reload',()=>{
+  const html=graphicsRecoveryMarkup({playing:true,network:true,nearbyHost:true,deviceLost:true});
+  assert.match(html,/primary full" data-action="retry-battlefield"/);
+  assert.match(html,/Reload and end room/);
+  assert.match(html,/keeping the room open/);
+});
+
+test('a compatibility replacement starts without multisampling or a high-power request',()=>{
+  const attempts=[];
+  class FakeRenderer{constructor(options){attempts.push(options);}}
+  createWorldRenderer(FakeRenderer,{compatible:true});
+  assert.deepEqual(attempts,[{antialias:false,alpha:false,powerPreference:'default',failIfMajorPerformanceCaveat:false}]);
 });

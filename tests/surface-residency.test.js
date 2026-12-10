@@ -29,3 +29,18 @@ test('quality switches preserve exactly the required surface roles and all activ
   assert.equal(cache.trim(surfaceKeys('low',roles)).evicted,10);assert.equal(cache.textures().size,7);assert.equal(disposed,14);
   for(const key of surfaceKeys('high',roles))await cache.load(key,()=>new THREE.Texture());assert.equal(cache.textures().size,21);cache.trim(new Set());
 });
+
+test('a replaced renderer cannot restore pending textures from the old device',async()=>{
+  const loaded=[],cache=new SurfaceResidency({loaded:(key,texture)=>loaded.push([key,texture])});
+  const old=new THREE.Texture(),replacement=new THREE.Texture();let disposed=false,finish;
+  old.addEventListener('dispose',()=>{disposed=true;});
+  const pending=cache.load('grass:color',()=>new Promise(resolve=>{finish=resolve;}));
+  await Promise.resolve();
+  cache.clear();
+  await cache.load('grass:color',()=>replacement);
+  finish(old);
+  await pending;
+  assert.equal(disposed,true);
+  assert.deepEqual(loaded,[['grass:color',replacement]]);
+  assert.deepEqual([...cache.textures()],[replacement]);
+});

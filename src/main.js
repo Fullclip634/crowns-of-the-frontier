@@ -52,7 +52,7 @@ import {loadSkeletalRigs,skeletalRigDiagnostics} from './skeletal-skinning.js';
 import {unitLineDisplayName,unitUpgradePrerequisitesMet} from './unit-upgrades.js';
 import {endlessObjectiveSummary,readEndlessRecord,recordEndlessResult} from './endless-siege.js';
 import {HERO_DEFS,isHeroUnit,triggerHeroSkill,wonderPowerFor} from './heroes.js';
-import {loadSurfaceAssets} from './surface-assets.js';
+import {loadSurfaceAssets,resetSurfaceAssets} from './surface-assets.js';
 import {AudioEngine} from './audio.js';
 import {isHumanVoiceUnit,formatAttackAlertText} from './voice-system.js';
 import {wallTier,wallBuildCost,wallDisplayName} from './fortified-walls.js';
@@ -78,12 +78,12 @@ import {registerOfflineGame} from './offline-registration.js';
 import {graphicsSelection,applyGraphicsChoice,rendererStatus} from './graphics-settings.js';
 import {graphicsFailureMessage,graphicsRecoveryMarkup} from './graphics-recovery-ui.js';
 import {graphicsNeedsReload} from './graphics-failure.js';
-import {preferredRenderer,detectRecommendedQuality,compatibleGraphicsURL,startupCompatibilityURL} from './graphics-compatibility.js';
+import {preferredRenderer,detectRecommendedQuality,compatibleGraphicsURL,rememberCompatibleGraphics} from './graphics-compatibility.js';
 import {graphicsReport,rememberGraphicsFailure,readGraphicsFailure,graphicsSupportMarkup,copyGraphicsReport} from './graphics-reports.js';
 import {touchUnitAt} from './touch-selection.js';
 import {shelterControls} from './garrison-ui.js';
 import {releaseRenderers} from './render-lifecycle.js';
-import {initializeWorldRenderer,rendererBackend,watchRendererDevice} from './render-context.js';
+import {initializeWorldRenderer,rendererBackend,watchRendererDevice,reportRenderFailure} from './render-context.js';
 import {projectileImpactSound} from './combat-audio.js';
 import {releaseSurfaceCodec} from './surface-codecs.js';
 import {renderHealthBars} from './health-layer.js';
@@ -163,7 +163,7 @@ let pointer=null,hover=null,keys=new Set(),touches=new Map(),pinch=null,portrait
 const chat=new BattleChatPanel($('#hud'),{send:(text,channel,requestId)=>net.chat(text,channel,requestId),onOpen:()=>{keys.clear();pointer=null;touches.clear();pinch=null;edgeScroll.reset();$('#selection-box').style.display='none';},onMessage:message=>{audio.play(message.channel==='team'?'chat-team':'chat-all');}});
 const warComms=new WarCommsController($('#hud'),{audio,settings,onPing:(x,z,kind,label)=>dropTacticalPing(x,z,kind,label)});
 
-let startupRenderer,startupFailure,startupTask,startupAction;
+let startupRenderer,startupFailure,startupTask,startupAction,startupCompatible=false;
 let startupLabel='Initializing 3D renderer…',startupPercent=4;
 const landingBootEl=$('#landing');
 if(landingBootEl){landingBootEl.inert=true;for(const b of landingBootEl.querySelectorAll('button'))b.disabled=true;}
@@ -189,13 +189,14 @@ function reportStartup(label,percent=null){
 function failStartupGraphics(error,phase){
   startupFailure=error;
   recordGraphicsFailure(error,phase);
-  releaseRenderers(view||{renderer:startupRenderer});
+  discardBattlefieldView(view||{renderer:startupRenderer});
   view=null;startupRenderer=null;
   $('#world').textContent='';
   $('#landing').inert=true;
   $('#modal-root').inert=true;
   const failure=document.createElement('div');failure.className='modal-backdrop';failure.style.position='fixed';failure.style.zIndex='100';
-  failure.innerHTML=`<div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="graphics-error-title" aria-describedby="graphics-error-body"><div class="eyebrow">GRAPHICS UNAVAILABLE</div><h2 id="graphics-error-title">3D graphics could not start</h2><p id="graphics-error-body" class="modal-intro">This game needs a supported 3D graphics API (WebGPU or WebGL 2). Use an updated Chrome, Edge, Safari, or Firefox with hardware acceleration enabled, then reload the game.</p><p class="settings-note">${esc(error.message)}</p><button class="primary full" data-action="retry-graphics">Reload game</button>${graphicsSupport()}</div>`;
+  failure.id='startup-graphics-recovery';
+  failure.innerHTML=`<div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="graphics-error-title" aria-describedby="graphics-error-body"><div class="eyebrow">GRAPHICS UNAVAILABLE</div><h2 id="graphics-error-title">3D graphics could not start</h2><p id="graphics-error-body" class="modal-intro">This game needs a supported 3D graphics API (WebGPU or WebGL 2). Use an updated Chrome, Edge, Safari, or Firefox with hardware acceleration enabled, then try graphics again.</p><p class="settings-note">${esc(error.message)}</p><button class="primary full" data-action="retry-graphics">Try graphics again</button>${graphicsSupport()}</div>`;
   document.body.append(failure);failure.querySelector('button').focus();console.error(error);
 }
 
@@ -203,7 +204,10 @@ async function initializeBattlefield(){
   if(!startupRenderer){
     reportStartup('Initializing 3D renderer…',6);
     try{
-      startupRenderer=await initializeWorldRenderer({backend:requestedRenderer,onFallback:error=>{
+      if(startupCompatible){
+        try{startupRenderer=await initializeWorldRenderer({backend:'webgl',compatible:true});}
+        catch{startupRenderer=await initializeWorldRenderer({backend:'webgpu',compatible:true,allowFallback:false});}
+      }else startupRenderer=await initializeWorldRenderer({backend:requestedRenderer,onFallback:error=>{
         recordGraphicsFailure(error,'initialization');
         console.warn('WebGPU could not start; using WebGL 2:',error.message);
       }});
@@ -265,11 +269,8 @@ async function initializeBattlefield(){
   reportStartup('Raising the citadel…',96);
   try{
     view=new WorldView($('#world'),settings,startupRenderer);
-    view.onGraphicsFailure=failure=>recordGraphicsFailure(failure);
-    watchRendererDevice(view);
-    bindBattlefieldInput();
-    audio.setCombatListener(createCombatListener(view,()=>playing&&!paused&&!modal&&!document.hidden&&!sim.ended));
-    view.onTreeFall=e=>audio.triggerSiegeStinger?.('tree-fall',e);
+    connectBattlefieldView();
+    bindMinimapInput();
   }catch(error){
     failStartupGraphics(error,'scene-startup');
     return false;
@@ -556,7 +557,7 @@ function activateGame(options,save,replayRec,game){clearChronicleOverlay();const
   if(net.active&&save?.options?.spectator===true)sim.options.spectator=true;
   $('#world').classList.add('world-poster');presentingMatch=null;
   if(net.active&&save?.visible){sim.visible=save.visible;sim.explored=save.explored;}
-  playing=true;exploringEnd=false;lastEndResult=null;$('#explore-banner')?.classList.add('hidden');matchTimeline.reset();matchTimeline.sample(sim,true);applyHudPreferences();$('#hud').classList.toggle('ai-spectator',isAISpectator());view.attach(sim);applyPlayerPalette();sim.on(onEvent);
+  playing=true;exploringEnd=false;lastEndResult=null;$('#explore-banner')?.classList.add('hidden');matchTimeline.reset();matchTimeline.sample(sim,true);applyHudPreferences();$('#hud').classList.toggle('ai-spectator',isAISpectator());if(!view.renderingReleased)view.attach(sim);applyPlayerPalette();sim.on(onEvent);
   const useWorker=!net.active&&!sim.options.multiplayer&&!replayRec;
   if(useWorker){
     const attached=simWorker.attach(sim,{
@@ -605,10 +606,10 @@ function onEvent(e){if(['notice','research','sound'].includes(e.type)&&e.owner!=
   if(e.type==='wave'){const escort=Math.max(0,(e.count||0)-(e.boss?1:0));toast(e.boss?`BOSS WAVE ${e.wave} · Warlord Boss + ${escort} attackers.`:`Wave ${e.wave} · ${e.count} enemies approach.${e.wave>1?' Supplies have arrived.':''}`,'warning');audio.warHorn?.('enemy');audio.announceAttack?.(e.boss?'A boss warlord siege wave is attacking!':'An enemy wave is approaching.',{faction:sim.players?.[0]?.faction||'alder'});}
   if(e.type==='endless-bounty'&&e.owner===0){audio.play('coin');const supplies=e.food?`+${e.food} Food, +${e.wood} Wood, `:'';toast(`${e.boss?'Boss Wave':'Wave'} Bounty: ${supplies}+${e.gold} Gold, +${e.stone} Stone.`);renderHUD();}
   if(e.type==='capture'){const friendly=e.owner===0||sim.allied(0,e.owner);const msg=e.owner===0?'An ancient shrine is under your control.':friendly?`${sim.players[e.owner]?.name||'An ally'} has captured an ancient shrine.`:'The enemy has captured a shrine.';toast(msg,friendly?'':'warning');audio.play(friendly?'age-up':'notice-warn');}
-  if(e.type==='attack'||e.type==='projectile-impact'||e.type==='death'||e.type==='heal'){view.effect(e);if(e.type==='attack'){if(e.pendingImpact){if(e.entity.type==='bombard'||e.entity.type==='warship')audio.triggerSiegeStinger?.('cannon',e.entity);else if(e.entity.type==='trebuchet'||e.entity.type==='catapult')audio.triggerSiegeStinger?.('trebuchet',e.entity);else audio.combat(e.entity,e.target,'arrow');}else audio.play('attack',e.entity,e.target);}if(e.type==='projectile-impact'){audio.combat(e.target,e.entity,projectileImpactSound(e));}if(e.type==='death'&&e.entity?.kind==='building'){audio.triggerSiegeStinger?.('collapse',e.entity);}}
-  if(e.type==='wildlife-killed'&&Number.isFinite(e.x)&&Number.isFinite(e.z)){view?.burst?.(e.x,e.z,0xcbb28d,.95);}
-  if(e.type==='hero-skill'){view.effect(e);if(e.owner===0)audio.triggerSiegeStinger?.('hero');}
-  if(e.type==='hero-levelup'){view.effect(e);if(e.owner===0){audio.play('age-up');toast(`${e.title} reached Level ${e.level}.`);renderSelection();}}
+  if(e.type==='attack'||e.type==='projectile-impact'||e.type==='death'||e.type==='heal'){if(!view.renderingReleased)view.effect(e);if(e.type==='attack'){if(e.pendingImpact){if(e.entity.type==='bombard'||e.entity.type==='warship')audio.triggerSiegeStinger?.('cannon',e.entity);else if(e.entity.type==='trebuchet'||e.entity.type==='catapult')audio.triggerSiegeStinger?.('trebuchet',e.entity);else audio.combat(e.entity,e.target,'arrow');}else audio.play('attack',e.entity,e.target);}if(e.type==='projectile-impact'){audio.combat(e.target,e.entity,projectileImpactSound(e));}if(e.type==='death'&&e.entity?.kind==='building'){audio.triggerSiegeStinger?.('collapse',e.entity);}}
+  if(e.type==='wildlife-killed'&&!view.renderingReleased&&Number.isFinite(e.x)&&Number.isFinite(e.z)){view?.burst?.(e.x,e.z,0xcbb28d,.95);}
+  if(e.type==='hero-skill'){if(!view.renderingReleased)view.effect(e);if(e.owner===0)audio.triggerSiegeStinger?.('hero');}
+  if(e.type==='hero-levelup'){if(!view.renderingReleased)view.effect(e);if(e.owner===0){audio.play('age-up');toast(`${e.title} reached Level ${e.level}.`);renderSelection();}}
   if(e.type==='veteran'&&e.owner===0){audio.play('complete');const uName=unitLineDisplayName(sim,e.entity?.type,e.owner,UNITS[e.entity?.type]?.name||'Soldier');toast(`${uName} promoted to ${['','★ Veteran','★★ Elite','★★★ Champion'][e.rank]||''}.`);renderSelection();}
   if(e.type==='spoils'&&e.owner===0){audio.play('tribute');toast(`Spoils of war: +${e.gold} Gold, +${e.wood} Wood from enemy ${BUILDINGS[e.target?.type]?.name||'stronghold'}.`);renderHUD();}
   if(e.type==='convert-chant'&&e.target){view?.effect?.({type:'heal',target:e.target});}
@@ -910,6 +911,7 @@ function applyPlayerPalette(){
 }
 
 async function reloadBattlefield(){
+  if(graphicsRecoveryTask)return;
   if(playing&&!net.active&&!sim.options.multiplayer&&!activeReplay){
     const match=sim,button=$('#modal-root [data-action="reload-battlefield"]');
     if(button?.disabled)return;
@@ -923,6 +925,7 @@ async function reloadBattlefield(){
       return;
     }
   }
+  if(graphicsRecoveryTask)return;
   if(graphicsNeedsReload(view?.graphicsFatal))location.replace(compatibleGraphicsURL(location.href,graphicsSession));
   else location.reload();
 }
@@ -942,7 +945,16 @@ function action(name,shiftKey=false){
   if(name==='retry-battlefield'){retryBattlefield();return;}
   if(name==='reload-battlefield')return reloadBattlefield();
   audio.unlock();
-  if(name==='retry-graphics'){location.reload();return;}
+  if(name==='retry-graphics'){
+    if(!startupFailure||startupTask||renderClosed)return;
+    $('#startup-graphics-recovery')?.remove();
+    $('#modal-root').inert=false;
+    startupFailure=null;startupCompatible=true;
+    offlineGraphicsPreference??=settings.quality;settings.quality='low';
+    resetSurfaceAssets();
+    bootBattlefield();
+    return;
+  }
   if(name==='command-options'){toggleCompactCommands(document);return;}
   if(name==='selection-details'){toggleSelectionDetails(document);return;}
   if(name==='map-expand'){toggleMinimapSize(document);closeCompactCommands(document);return;}
@@ -1181,6 +1193,13 @@ function issue(point,target,append=false){if(isAISpectator()||activeReplay||!poi
 function placementPreview(type,point){if(!point)return null;if(type==='gate'){const plan=gatePlacementPlan(sim,point.x,point.z,0);return {x:plan.x,z:plan.z,valid:plan.valid,angle:plan.angle||0};}return {x:point.x,z:point.z,valid:sim.buildValid(type,point.x,point.z),angle:0};}
 function place(point,event){if(isAISpectator()||!point||!buildType)return;const result=sim.build(buildType,point.x,point.z,workers());if(result){audio.play('place');const pos=result?.x!==undefined?result:point;view.mark(pos.x,pos.z);if(!event.shiftKey&&(buildType!=='wall'||event.pointerType==='touch'))cancelBuild();}renderHUD();}
 function placementPointerPoint(event){if(buildType==='wall'&&!wallDraft.panning)return wallPointerPoint(view,event.clientX,event.clientY);if(buildType==='gate'){const target=view.pick(event.clientX,event.clientY);if(target?.hp>0&&target.kind==='building'&&target.type==='wall'&&target.owner===0)return {x:target.x,z:target.z};}return view.groundPoint(event.clientX,event.clientY);}
+function connectBattlefieldView(){
+  view.onGraphicsFailure=failure=>recordGraphicsFailure(failure);
+  watchRendererDevice(view);
+  bindBattlefieldInput();
+  audio.setCombatListener(createCombatListener(view,()=>playing&&!paused&&!modal&&!document.hidden&&!sim.ended));
+  view.onTreeFall=e=>audio.triggerSiegeStinger?.('tree-fall',e);
+}
 function bindBattlefieldInput(){const canvas=view.renderer.domElement;canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.style.touchAction='none';let hoverPickAt=0;canvas.addEventListener('pointerleave',()=>{view.hoverEntityId=null;});
   canvas.addEventListener('pointerdown',e=>{audio.unlock();view.hoverEntityId=null;if(!playing||(paused&&!exploringEnd)||(sim.ended&&!exploringEnd))return;if(buildType&&e.button===2){e.preventDefault();cancelBuild();pointer=null;touches.clear();pinch=null;return;}canvas.setPointerCapture(e.pointerId);touches.set(e.pointerId,{x:e.clientX,y:e.clientY});if(touches.size>1){const pts=[...touches.values()];pinch={distance:touches.size===2?Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y):null};if(pointer)pointer.pinched=true;return;}
     pointer={x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,button:e.button,touch:e.pointerType==='touch',dragged:false,start:placementPointerPoint(e),pinched:false};
@@ -1207,6 +1226,8 @@ function bindBattlefieldInput(){const canvas=view.renderer.domElement;canvas.add
   canvas.addEventListener('pointercancel',e=>{clearTimeout(longPressTimer);longPressFired=false;touches.delete(e.pointerId);pointer=null;pinch=touches.size?{distance:null}:null;$('#selection-box').style.display='none';});
   canvas.addEventListener('dblclick',e=>selectNearbyTroops(e.clientX,e.clientY));
   canvas.addEventListener('wheel',e=>{if(!playing||(paused&&!exploringEnd))return;e.preventDefault();if(!e.ctrlKey)view.zoomBy(e.deltaY*.045);},{passive:false});
+}
+function bindMinimapInput(){
   const minimap=$('#minimap');let mapPointer=null;
   const mapFocus=e=>{const point=minimapPoint(e.clientX,e.clientY,minimap.getBoundingClientRect(),sim.worldSize);view.focus(point.x,point.z);renderMinimap();};
   minimap.setAttribute('aria-label',touchDevice?'Minimap: tap or drag to move the camera':'Minimap: click or drag to move the camera; right-click to issue an order');
@@ -1215,14 +1236,12 @@ function bindBattlefieldInput(){const canvas=view.renderer.domElement;canvas.add
   const releaseMap=e=>{if(mapPointer===e.pointerId){mapPointer=null;if(minimap.hasPointerCapture(e.pointerId))minimap.releasePointerCapture(e.pointerId);}};
   minimap.addEventListener('pointerup',releaseMap);minimap.addEventListener('pointercancel',releaseMap);minimap.addEventListener('lostpointercapture',()=>{mapPointer=null;});minimap.addEventListener('contextmenu',e=>e.preventDefault());
 }
-let graphicsRecoveryUi=null;
+let graphicsRecoveryUi=null,graphicsRecoveryTask=null,automaticGraphicsRecoveryUsed=false;
 function syncGraphicsRecovery(){
   if(view?.graphicsFatal){
     if(graphicsRecoveryUi?.failure===view.graphicsFatal)return;
-    const compatible=startupCompatibilityURL({failure:view.graphicsFatal,backend:rendererBackend(view.renderer),playing,network:!!net.socket,modal:!!modal,href:location.href,storage:graphicsSession});
-    if(compatible){renderClosed=true;$('#graphics-status').textContent='Opening compatible graphics…';$('#graphics-status').classList.remove('hidden');location.replace(compatible);return true;}
     const wasPaused=graphicsRecoveryUi?.wasPaused??paused,network=!!(net.active||sim?.options.multiplayer),match=sim;
-    graphicsRecoveryUi={failure:view.graphicsFatal,wasPaused};paused=true;keys.clear();pointer=null;touches.clear();pinch=null;edgeScroll.reset();
+    const recovery=graphicsRecoveryUi={failure:view.graphicsFatal,wasPaused};paused=true;keys.clear();pointer=null;touches.clear();pinch=null;edgeScroll.reset();
     simWorker.clearQueuedSteps();
     if(chronicleActive){
       $('#chronicle-root').hidden=true;
@@ -1231,9 +1250,18 @@ function syncGraphicsRecovery(){
       setChronicleReady(false);
     }
     showModal(graphicsRecoveryMarkup({playing,network,saved:false,deviceLost:!!view.graphicsFatal.deviceLost,backendError:!!view.graphicsFatal.backendError,support:graphicsSupport(),nearby:net.nearby,nearbyHost:nearby.isHosting(),replay:Boolean(activeReplay)}),'graphics-recovery');$('#modal-root [data-action="close"]')?.remove();$('#modal-root [data-action="retry-battlefield"],#modal-root [data-action="reload-battlefield"]')?.focus();
+    if(graphicsNeedsReload(recovery.failure)&&!automaticGraphicsRecoveryUsed){
+      // Give WebGL a chance to restore its current canvas before replacing it.
+      const delay=rendererBackend(view.renderer)==='webgl'&&recovery.failure.deviceLost?1400:0;
+      setTimeout(()=>{
+        if(graphicsRecoveryUi!==recovery||view?.graphicsFatal!==recovery.failure||graphicsRecoveryTask||renderClosed)return;
+        automaticGraphicsRecoveryUsed=true;
+        retryBattlefield();
+      },delay);
+    }
     if(playing&&!network&&!activeReplay)saveGame(true).then(saved=>{
       const note=$('#graphics-recovery-note');
-      if(saved&&note&&sim===match&&modal==='graphics-recovery')note.textContent='Your current kingdom has also been saved on this device.';
+      if(saved&&note&&sim===match&&modal==='graphics-recovery'&&!graphicsRecoveryTask)note.textContent='Your current kingdom has also been saved on this device.';
     });
   }else if(graphicsRecoveryUi){
     const state=graphicsRecoveryUi;graphicsRecoveryUi=null;
@@ -1241,12 +1269,88 @@ function syncGraphicsRecovery(){
     if(chronicleActive)$('#chronicle-root').hidden=false;
   }
 }
+async function waitForGraphicsFrame(renderer){
+  const queue=renderer.backend?.device?.queue;
+  if(!queue?.onSubmittedWorkDone)return;
+  let timer;
+  try{
+    await Promise.race([
+      queue.onSubmittedWorkDone(),
+      new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('The GPU did not finish drawing the battlefield.')),15000);}),
+    ]);
+  }finally{clearTimeout(timer);}
+}
+
+async function confirmReplacementFrame(candidate){
+  if(candidate.render(0,!playing)===false||candidate.graphicsFatal)throw new Error('The replacement renderer did not draw.');
+  await waitForGraphicsFrame(candidate.renderer);
+  if(candidate.graphicsFatal||candidate.renderer.getContext?.()?.isContextLost?.())throw new Error('The replacement renderer was lost.');
+}
+
+function discardBattlefieldView(previous){
+  try{releaseRenderers(previous);}
+  catch(error){console.warn('Could not fully release the old renderer:',error.message);}
+  finally{previous.renderer?.domElement?.remove();}
+}
+
+async function recoverRenderer(previous){
+  const formerBackend=rendererBackend(previous.renderer),formerQuality=previous.renderQuality;
+  const pose={target:previous.target.clone(),zoom:previous.zoom,angle:previous.angle,tilt:previous.tilt};
+  const current=()=>!renderClosed&&view===previous;
+  discardBattlefieldView(previous);
+  await loadStartupAuthoredAssets('low');
+  let failure;
+  for(const backend of ['webgl','webgpu']){
+    if(!current())return false;
+    let renderer,candidate;
+    try{
+      renderer=await initializeWorldRenderer({backend,compatible:true,allowFallback:false});
+      if(!current())return false;
+      resetSurfaceAssets();
+      await loadSurfaceAssets('low',renderer,{map:sim?.options?.map||setupOptions.map||'highlands',uncompressed:true})
+        .catch(error=>console.warn('Recovery surfaces could not load:',error.message));
+      if(!current())return false;
+      candidate=new WorldView(worldEl,{...settings,quality:'low'},renderer);
+      watchRendererDevice(candidate);
+      if(playing&&sim)candidate.attach(sim);
+      candidate.target.copy(pose.target);candidate.zoom=pose.zoom;candidate.angle=pose.angle;candidate.tilt=pose.tilt;candidate.updateCamera();
+      candidate.selection=new Set(selection);candidate.tacticalAlerts=tacticalAlerts;candidate.minimapFilter=minimapFilter;
+      candidate.networkSnapshotAt=previous.networkSnapshotAt;
+      await confirmReplacementFrame(candidate);
+      if(!current())return false;
+      if(playing&&candidate.sim!==sim)throw new Error('The battlefield changed during graphics recovery.');
+      offlineGraphicsPreference??=formerQuality;
+      settings.quality='low';candidate.settings=settings;
+      view=candidate;startupRenderer=renderer;simWorker.view=candidate;
+      connectBattlefieldView();
+      document.documentElement.dataset.renderer=rendererBackend(renderer);
+      if(formerBackend==='webgpu'&&backend==='webgl')rememberCompatibleGraphics(graphicsSession);
+      lastRender=last=performance.now();simulationPacer.reset();accumulator=0;
+      if(playing){presentingMatch=null;selectionKey='';renderSelection();}
+      return true;
+    }catch(error){failure=error;}
+    finally{if(view!==candidate&&renderer)discardBattlefieldView(candidate||{renderer});}
+  }
+  if(failure)console.warn('Graphics recovery failed:',failure.message);
+  return false;
+}
+
 async function retryBattlefield(){
-  if(!view?.graphicsFatal||view.graphicsLoading||graphicsNeedsReload(view.graphicsFatal))return;
+  if(!view?.graphicsFatal||graphicsRecoveryTask)return;
+  const previous=view,replace=graphicsNeedsReload(previous.graphicsFatal);
+  if(!replace&&previous.graphicsLoading)return;
   const button=$('#modal-root [data-action="retry-battlefield"]');if(button)button.disabled=true;
+  const reload=$('#modal-root [data-action="reload-battlefield"]');if(reload)reload.disabled=true;
   const note=$('#graphics-recovery-note');if(note)note.textContent='Restoring your battlefield…';
-  const applied=await view.quality(view.graphicsRecoveryQuality||view.renderQuality||'low');
-  if(!applied){const current=$('#modal-root [data-action="retry-battlefield"]');if(current)current.disabled=false;const status=$('#graphics-recovery-note');if(status)status.textContent='Graphics could not recover. Your match remains in memory. Try again, or save before reloading.';}
+  graphicsRecoveryTask=replace?recoverRenderer(previous):previous.quality(previous.graphicsRecoveryQuality||previous.renderQuality||'low');
+  let applied=false;
+  try{applied=await graphicsRecoveryTask;}catch(error){console.warn('Graphics recovery failed:',error.message);}
+  finally{graphicsRecoveryTask=null;}
+  if(!applied&&modal==='graphics-recovery'){
+    const current=$('#modal-root [data-action="retry-battlefield"]');if(current)current.disabled=false;
+    const reload=$('#modal-root [data-action="reload-battlefield"]');if(reload)reload.disabled=false;
+    const status=$('#graphics-recovery-note');if(status)status.textContent='Graphics could not recover. Your match remains in memory. Try again, or use the reload option.';
+  }
 }
 let lastRender=0,frameRequest=0,renderClosed=false,presentingMatch=null,autosaveScheduled=false;const framePacer=new FramePacer();
 function scheduleAutosave(){
@@ -1257,30 +1361,29 @@ function scheduleAutosave(){
   else setTimeout(run,60);
 }
 function presentBattlefield(){
-  const world=$('#world'),match=sim;
+  const world=$('#world'),match=sim,presenter=view;
   if(!world.classList.contains('world-poster')||presentingMatch===match)return;
   presentingMatch=match;
-  const finish=ready=>{
-    if(presentingMatch!==match)return;
+  const finish=error=>{
+    if(presentingMatch!==match||view!==presenter)return;
     presentingMatch=null;
-    if(ready&&playing&&sim===match&&!view.graphicsFatal){
-      world.classList.remove('world-poster');
-      lastRender=last=performance.now();
-      simulationPacer.reset();
-      setChronicleReady(true);
-    }
+    if(!playing||sim!==match||presenter.graphicsFatal||presenter.renderingReleased)return;
+    if(error){reportRenderFailure(presenter,error);return;}
+    world.classList.remove('world-poster');
+    lastRender=last=performance.now();
+    simulationPacer.reset();
+    setChronicleReady(true);
   };
-  const queue=view.renderer.backend?.device?.queue;
-  if(!queue?.onSubmittedWorkDone){finish(true);return;}
-  try{queue.onSubmittedWorkDone().then(()=>finish(true),()=>finish(false));}catch{finish(false);}
+  if(!presenter.renderer.backend?.device?.queue?.onSubmittedWorkDone){finish();return;}
+  waitForGraphicsFrame(presenter.renderer).then(()=>finish(),finish);
 }
 function frame(now){if(renderClosed||syncGraphicsRecovery())return;const elapsed=Math.max(0,(now-last)/1000),dt=Math.min(.08,elapsed);last=now;
   const firstFrame=playing&&worldEl.classList.contains('world-poster')&&!view?.graphicsFatal,graphicsBusy=!!view?.graphicsLoading||firstFrame;
   if(graphicsBusy!==lastGraphicsBusy){lastGraphicsBusy=graphicsBusy;graphicsStatusEl.classList.toggle('hidden',!graphicsBusy);worldEl.setAttribute('aria-busy',String(graphicsBusy));}
   if(graphicsBusy){const statusText=firstFrame?'Preparing the battlefield…':'Updating graphics…';if(statusText!==lastGraphicsText){lastGraphicsText=statusText;setUIText(graphicsStatusEl,statusText);}}
-  if(view){const canPanCamera=playing&&!modal&&!chat.opened&&(!paused&&!sim.ended||exploringEnd);const keyboardPan=['panUp','panDown','panLeft','panRight'].some(id=>heldControl(keys,id,settings.bindings));const edgeMoved=edgeScroll.tick(view,dt,{active:canPanCamera&&!keyboardPan&&(buildType!=='wall'||wallDraft.panning),enabled:settings.edgeScroll,speed:settings.edgeScrollSpeed});
+  if(view&&!view.renderingReleased){const canPanCamera=playing&&!modal&&!chat.opened&&(!paused&&!sim.ended||exploringEnd);const keyboardPan=['panUp','panDown','panLeft','panRight'].some(id=>heldControl(keys,id,settings.bindings));const edgeMoved=edgeScroll.tick(view,dt,{active:canPanCamera&&!keyboardPan&&(buildType!=='wall'||wallDraft.panning),enabled:settings.edgeScroll,speed:settings.edgeScrollSpeed});
     if(edgeMoved&&buildType&&buildType!=='wall'&&edgeScroll.point){const point=buildType==='gate'?placementPointerPoint({clientX:edgeScroll.point.x,clientY:edgeScroll.point.y}):view.groundPoint(edgeScroll.point.x,edgeScroll.point.y);const preview=placementPreview(buildType,point);if(preview)view.showGhost(buildType,preview.x,preview.z,preview.valid,preview.angle);else view.hideGhost();}
-    if(buildType==='wall')updateWallPlacement();
+    if(buildType==='wall'&&!view.graphicsFatal)updateWallPlacement();
     if(playing&&!firstFrame&&!document.hidden&&!view.graphicsRebuilding&&!view.graphicsFatal&&(!paused&&!sim.ended||exploringEnd)){const pan=dt*view.zoom*.42;if(heldControl(keys,'panUp',settings.bindings))view.pan(0,-pan);if(heldControl(keys,'panDown',settings.bindings))view.pan(0,pan);if(heldControl(keys,'panLeft',settings.bindings))view.pan(-pan,0);if(heldControl(keys,'panRight',settings.bindings))view.pan(pan,0);if(heldControl(keys,'rotateLeft',settings.bindings)){view.angle+=dt;view.updateCamera();}if(heldControl(keys,'rotateRight',settings.bindings)){view.angle-=dt;view.updateCamera();}
       if(!paused&&!sim.ended){const steps=simulationPacer.advance(elapsed,speed);if(simWorker.active&&!net.active){if(steps>0)simWorker.requestSteps(steps,speed);}else{for(let i=0;i<steps;i++)if(!net.active){if(activeReplay){activeReplay.step(sim);if(activeReplay.finished||sim.ended){paused=true;setUIText($('#replay-toggle-btn'),'Finished');$('#replay-toggle-btn').disabled=true;if(activeReplay.failed)toast('A recorded command failed. Playback stopped.','warning');break;}}view.localMotion.capture(sim);sim.tick(SIMULATION_STEP);view.localMotion.commit(sim);}}accumulator=simulationPacer.accumulator;uiTime+=dt;if(uiTime>.3){matchTimeline.sample(sim);if(activeReplay){setUIText($('#replay-status'),`REPLAY · ${formatTime(sim.time)} / ${formatTime(activeReplay.record.duration||0)}`);const rp=$('#replay-progress');if(rp)rp.style.width=`${Math.round(activeReplay.progress*100)}%`;}renderHUD(false);renderSelection();uiTime=0;}if(!activeReplay&&sim.time-lastAutosave>60){lastAutosave=sim.time;scheduleAutosave();}}
     }
@@ -1296,12 +1399,14 @@ function frame(now){if(renderClosed||syncGraphicsRecovery())return;const elapsed
     }
     if(playing&&!firstFrame&&!paused&&!modal&&!document.hidden)view.adapt(dt);else{view.renderPressure=null;view.performanceClock=0;}const renderInterval=document.hidden?1000:modal?100:1000/targetFrameRate(settings);
     // Present one frame for the opaque briefing and avoid queuing extra frames while it is submitted.
-    if(playing&&(!chronicleActive||(firstFrame&&presentingMatch!==sim))&&framePacer.due(now,renderInterval)){
+    if(playing&&!view.graphicsFatal&&(!chronicleActive||(firstFrame&&presentingMatch!==sim))&&framePacer.due(now,renderInterval)){
       const renderGap=lastRender?Math.min(1.5,Math.max(0,(now-lastRender)/1000)):dt;
       view.wallStep=firstFrame?0:paused?dt:renderGap*Math.max(1,speed);
-      if(view.render(firstFrame?0:Math.min(.2,Math.max(0,(now-lastRender)/1000)),false)!==false){
-        lastRender=now;renderHealth();presentBattlefield();
-      }
+      try{
+        if(view.render(firstFrame?0:Math.min(.2,Math.max(0,(now-lastRender)/1000)),false)!==false){
+          lastRender=now;renderHealth();presentBattlefield();
+        }
+      }catch(error){reportRenderFailure(view,error);}
     }
     audio.tick(dt);audio.weather(view.weatherState,playing&&!paused&&!sim.ended);audio.updateScene?.({dt,view,sim,active:playing&&!paused&&!sim.ended});if(weatherLabelEl){const weatherType=view.weatherState?.type,weatherName=WEATHER_NAMES[weatherType]||'Clear',weatherText=weatherType==='clear'?'Clear':weatherName.split(' ')[0],weatherTitle=`Weather: ${weatherName}. Mode: ${settings.weather}. Click to change.`;if(weatherText!==lastWeatherText){lastWeatherText=weatherText;weatherLabelEl.textContent=weatherText;}if(weatherButtonEl&&weatherTitle!==lastWeatherTitle){lastWeatherTitle=weatherTitle;weatherButtonEl.title=weatherTitle;}}
     audio.updateCombat();

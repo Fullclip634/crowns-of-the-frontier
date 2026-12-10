@@ -4,9 +4,9 @@ import {installNodeRuntime} from './render-runtime.js';
 // Probe texture support on the actual game context without allocating the
 // full-size backbuffer until its artwork has finished preparing.
 // Fall back to a lighter non-MSAA context when mobile GPUs refuse high-perf MSAA.
-export function createWorldRenderer(Renderer=WebGLRenderer){
+export function createWorldRenderer(Renderer=WebGLRenderer,{compatible=false}={}){
   const profiles=[
-    {antialias:true,alpha:false,powerPreference:'high-performance'},
+    ...(compatible?[]:[{antialias:true,alpha:false,powerPreference:'high-performance'}]),
     {antialias:false,alpha:false,powerPreference:'default',failIfMajorPerformanceCaveat:false},
   ];
   let lastError=null;
@@ -22,14 +22,14 @@ export function createWorldRenderer(Renderer=WebGLRenderer){
   throw lastError;
 }
 
-async function createWorldRendererWithRetry(Renderer=WebGLRenderer,retryDelayMs=350){
+async function createWorldRendererWithRetry(compatible=false, retryDelayMs=350){
   try{
-    return createWorldRenderer(Renderer);
+    return createWorldRenderer(WebGLRenderer,{compatible});
   }catch(firstError){
     // Mobile browsers can briefly block WebGL creation while the GPU process resets after reload.
     await new Promise(resolve=>setTimeout(resolve,retryDelayMs));
     try{
-      return createWorldRenderer(Renderer);
+      return createWorldRenderer(WebGLRenderer,{compatible});
     }catch{
       throw firstError;
     }
@@ -38,17 +38,20 @@ async function createWorldRendererWithRetry(Renderer=WebGLRenderer,retryDelayMs=
 
 // Prefer native WebGPU. An explicit compatibility request or failed startup
 // creates a fresh WebGL canvas; a canvas cannot switch context types safely.
-export async function initializeWorldRenderer({backend='webgpu',onFallback=()=>{}}={}){
-  if(backend==='webgl')return createWorldRendererWithRetry();
-  if(!globalThis.navigator?.gpu){onFallback(new Error('WebGPU is unavailable in this browser or connection.'));return createWorldRendererWithRetry();}
+export async function initializeWorldRenderer({backend='webgpu',compatible=false,allowFallback=true,onFallback=()=>{}}={}){
+  if(backend==='webgl'){
+    installNodeRuntime(null);
+    return createWorldRendererWithRetry(compatible);
+  }
   let renderer;
   try{
+    if(!globalThis.navigator?.gpu)throw new Error('WebGPU is unavailable in this browser or connection.');
     // An exposed API does not guarantee an eligible adapter. Check before
     // loading the node engine or creating its separate compatibility context.
-    const adapter=await navigator.gpu.requestAdapter({powerPreference:'high-performance',featureLevel:'compatibility'});
+    const adapter=await navigator.gpu.requestAdapter({powerPreference:compatible?'low-power':'high-performance',featureLevel:'compatibility'});
     if(!adapter)throw new Error('No usable WebGPU adapter is available on this device.');
     const runtime=await import('./render-nodes.js');
-    renderer=new runtime.WebGPURenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
+    renderer=new runtime.WebGPURenderer({antialias:!compatible,alpha:false,powerPreference:compatible?'low-power':'high-performance'});
     await renderer.init();
     // The classic renderer retains the game's tested GLSL path. Do not install
     // node materials on the node renderer's automatic WebGL compatibility path.
@@ -56,8 +59,12 @@ export async function initializeWorldRenderer({backend='webgpu',onFallback=()=>{
     installNodeRuntime(runtime);return renderer;
   }catch(error){
     try{await renderer?.dispose();}catch{}
-    installNodeRuntime(null);onFallback(error);return createWorldRendererWithRetry();
+    installNodeRuntime(null);if(!allowFallback)throw error;onFallback(error);return createWorldRendererWithRetry(true);
   }
+}
+
+export function reportRenderFailure(view,error){
+  holdRenderer(view,{backendError:true,type:String(error?.name||'GraphicsError').slice(0,80),message:String(error?.message||'The graphics backend could not render the battlefield.').slice(0,1000)});
 }
 
 export function rendererBackend(renderer){return renderer?.isWebGPURenderer?(renderer.backend?.isWebGPUBackend?'webgpu':'nodes-webgl'):'webgl';}

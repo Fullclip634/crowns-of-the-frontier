@@ -36,8 +36,8 @@ const compressed={
 };
 const characterFiles={color:new URL('./assets3d/characters/character-color.png',import.meta.url).href,normal:new URL('./assets3d/characters/character-normal-roughness.png',import.meta.url).href};
 const surfaces={},cache=new SurfaceResidency({loaded(key,map){const [role,kind]=key.split(':');(surfaces[role]??={})[kind]=map;},removed(key,map){const [role,kind]=key.split(':');if(surfaces[role]?.[kind]===map)delete surfaces[role][kind];}});
-async function texture(role,kind,renderer){
-  return cache.load(role+':'+kind,async()=>{const map=await loadCompressedSurface(compressed[role]?.[kind],renderer)||await new THREE.TextureLoader().loadAsync((role==='character'?characterFiles:files[role])[kind]);
+async function texture(role,kind,renderer,uncompressed){
+  return cache.load(role+':'+kind,async()=>{const map=(!uncompressed&&await loadCompressedSurface(compressed[role]?.[kind],renderer))||await new THREE.TextureLoader().loadAsync((role==='character'?characterFiles:files[role])[kind]);
     map.colorSpace=kind==='color'?THREE.SRGBColorSpace:THREE.NoColorSpace;map.wrapS=map.wrapT=THREE.RepeatWrapping;map.flipY=false;map.anisotropy=4;
     if(role==='character'){map.flipY=true;map.wrapS=map.wrapT=THREE.ClampToEdgeWrapping;map.premultiplyAlpha=false;}
     return map;
@@ -75,11 +75,12 @@ export async function loadSurfaceAssets(quality,renderer,options={}){
   // optional detail map fails offline on Medium/High.
   const results=await Promise.allSettled(Array.from(keys,key=>{
     const [role,kind]=key.split(':');
-    return texture(role,kind,renderer);
+    return texture(role,kind,renderer,options.uncompressed);
   }));
   const failed=results.find(result=>result.status==='rejected');
   if(failed)throw failed.reason;
 }
+export function resetSurfaceAssets(){cache.clear();}
 export function surfaceAssetState(){const maps=[...cache.textures()];return {source:'Poly Haven CC0',characters:{source:'Original Blender artwork',atlases:Object.keys(surfaces.character||{})},loaded:maps.length,compressed:maps.filter(map=>map.isCompressedTexture).length,compressedMipBytes:maps.reduce((n,map)=>n+(map.isCompressedTexture?map.mipmaps.reduce((sum,mip)=>sum+mip.data.byteLength,0):0),0),...surfaceCodecState()};}
 export function characterSurfaceMaps(){return surfaces.character||{};}
 export function roofSurfaceMaps(){return surfaces.roof||{};}
