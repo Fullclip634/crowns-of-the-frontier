@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {createWorldRenderer,watchRendererDevice} from '../src/render-context.js';
+import {createWorldRenderer,watchRendererDevice,preferCompatibilityRenderer} from '../src/render-context.js';
 import {transitionRendererQuality} from '../src/render-quality.js';
 import {releasePreparedPrograms} from '../src/shader-preparation.js';
 import {graphicsRecoveryMarkup} from '../src/graphics-recovery-ui.js';
@@ -126,4 +126,12 @@ test('a compatibility replacement starts without multisampling or a high-power r
   class FakeRenderer{constructor(options){attempts.push(options);}}
   createWorldRenderer(FakeRenderer,{compatible:true});
   assert.deepEqual(attempts,[{antialias:false,alpha:false,powerPreference:'default',failIfMajorPerformanceCaveat:false}]);
+});
+
+test('software adapters prefer compatibility graphics only when fallback is permitted',()=>{
+  for(const adapter of [{info:{isFallbackAdapter:true}},{isFallbackAdapter:true}]){
+    assert.equal(preferCompatibilityRenderer(adapter,true),true);
+    assert.equal(preferCompatibilityRenderer(adapter,false),false);
+  }
+  for(const adapter of [{info:{isFallbackAdapter:false}},{}])assert.equal(preferCompatibilityRenderer(adapter,true),false);
 });

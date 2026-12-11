@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -30,4 +31,15 @@ test('leaving a disconnected match cancels a pending automatic reconnect',t=>{
   const sockets=[];class FakeSocket extends EventTarget{static OPEN=1;constructor(){super();this.readyState=1;sockets.push(this);}send(){}close(){this.readyState=3;this.dispatchEvent(new Event('close'));}}
   const prior=globalThis.WebSocket,priorLocation=globalThis.location;globalThis.WebSocket=FakeSocket;globalThis.location={protocol:'http:',host:'localhost:4173'};t.after(()=>{globalThis.WebSocket=prior;globalThis.location=priorLocation;});t.mock.timers.enable({apis:['setTimeout','setInterval']});
   const client=new LanClient({notice(){}});client.session={code:'ABCDEF',token:'test'};client.connect({type:'resume',...client.session});sockets[0].close();client.leave();t.mock.timers.tick(2500);assert.equal(sockets.length,1);assert.equal(client.session,null);
+});
+
+test('production Netlify points at the Render room service with the exact allowed origin',()=>{
+  const config=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
+  const endpoint=config('netlify.toml').match(/VITE_MULTIPLAYER_URL\s*=\s*"([^"]+)"/)[1];
+  const origin=config('render.yaml').match(/key: ALLOWED_ORIGINS\s+value: "([^"]+)"/)[1];
+  const page=new URL('https://crowns-of-the-frontier.netlify.app');
+  assert.equal(multiplayerEndpoint(page,endpoint,true),'wss://crowns-of-the-frontier.onrender.com/socket');
+  assert.equal(origin,page.origin);
+  assert.ok(originAllowed(page.origin,new URL(endpoint).host,[origin]));
+  assert.ok(!originAllowed('https://preview--crowns-of-the-frontier.netlify.app',new URL(endpoint).host,[origin]));
 });

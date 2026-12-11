@@ -16,7 +16,7 @@ const buildId=fingerprintBuildId(import.meta.dirname);
 // to ship `commit: null`, which made a deployment impossible to verify against
 // a revision, so fall back to the checked-out commit.
 function releaseCommit(){
-  const hosted=process.env.RENDER_GIT_COMMIT||process.env.GITHUB_SHA;
+  const hosted=process.env.RENDER_GIT_COMMIT||process.env.GITHUB_SHA||process.env.COMMIT_REF;
   if(hosted)return hosted;
   try{return execSync('git rev-parse HEAD',{cwd:import.meta.dirname,stdio:['ignore','pipe','ignore']}).toString().trim();}catch{return undefined;}
 }
@@ -102,7 +102,7 @@ export default defineConfig({
           if(fs.existsSync(directory))for(const file of fs.readdirSync(directory))if(!expected.has(file))fs.unlinkSync(path.join(directory,file));
         }
       }
-      const version='frontier-'+assets.join('').split('').reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,0);
+      const version='frontier-'+buildId+'-'+assets.join('').split('').reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,0);
       const files=['/index.html','/manifest.webmanifest','/icon.svg','/icon-192.png','/icon-512.png','/icon-maskable-192.png','/icon-maskable-512.png','/apple-touch-icon.png','/ICON_LICENSES.txt','/AUDIO_LICENSES.txt','/sw.js','/version.json',...assets,...fonts,...audio];
       const source=fs.readFileSync('scripts/sw-template.js','utf8').replace('__CACHE__',JSON.stringify(version)).replace('__FILES__',JSON.stringify(precacheFiles(['/',...files])));
       new Script(source,{filename:'sw.js'});

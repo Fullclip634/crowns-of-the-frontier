@@ -20,11 +20,11 @@ test('offline precache keeps the low-detail shell and defers optional art',()=>{
 });
 
 const template=fs.readFileSync(new URL('../scripts/sw-template.js',import.meta.url),'utf8').replace('__CACHE__','"frontier-test"').replace('__FILES__','[]');
-function environment({cached=null}={}){
+function environment({cached=null,status=200}={}){
   const listeners={},puts=[],fetched=[];
-  const cache={addAll:async()=>{},put:async(request,response)=>{puts.push({url:request.url,response});}};
+  const cache={match:async path=>path==='/index.html'?cached:null,addAll:async()=>{},put:async(request,response)=>{puts.push({url:request.url,response});}};
   const caches={open:async()=>cache,match:async()=>cached,keys:async()=>[],delete:async()=>{}};
-  const fetch=async request=>{fetched.push(request.url);return new Response('asset',{status:200});};
+  const fetch=async request=>{fetched.push(request.url);if(!status)throw Error('offline');return new Response('asset',{status});};
   const self={location:{origin:'https://game.test'},addEventListener:(name,handler)=>listeners[name]=handler,skipWaiting:async()=>{},clients:{claim:async()=>{}}};
   vm.runInNewContext(template,{self,caches,fetch,URL,Response,console});
   return {listeners,fetched,puts};
@@ -60,5 +60,15 @@ test('page navigations fetch network-first so new deployments replace cached pag
   const response=await request(nav,{url:'https://game.test/',mode:'navigate'});
   assert.equal(await response.text(),'asset');
   assert.deepEqual(nav.fetched,['https://game.test/']);
-  assert.deepEqual(nav.puts.map(put=>put.url),['https://game.test/']);
+  assert.deepEqual(nav.puts,[]);
+});
+
+test('network failure and temporary host outages retain the installed game without caching room URLs',async()=>{
+  for(const status of [0,503,200,404]){
+    const env=environment({cached:new Response('installed'),status});
+    const result=await request(env,{url:'https://game.test/?room=ABCDEF',mode:'navigate'});
+    assert.equal(await result.text(),status===0||status===503?'installed':'asset');
+    assert.equal(env.puts.length,0);
+  }
+  assert.equal((await request(environment({status:503}),{mode:'navigate'})).status,503);
 });

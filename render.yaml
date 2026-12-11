@@ -15,3 +15,5 @@ services:
         value: production
       - key: MAX_ROOMS
         value: "1"
+      - key: ALLOWED_ORIGINS
+        value: "https://crowns-of-the-frontier.netlify.app"

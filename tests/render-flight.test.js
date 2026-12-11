@@ -18,3 +18,21 @@ test('device failure releases the frame budget without unhandled rejections',asy
   view.renderer.backend.device.queue.onSubmittedWorkDone=()=>{throw Error('lost');};submittedFrame(view);assert.equal(view.renderFlight.pending,0);assert.equal(view.renderFlight.failed,2);
   const legacy={renderer:{backend:{isWebGLBackend:true}}};submittedFrame(legacy);assert.equal(canSubmitFrame(legacy),true);assert.equal(legacy.renderFlight,undefined);
 });
+
+import {createRecoveryBudget} from '../src/graphics-failure.js';
+
+test('an unresponsive WebGPU queue triggers recovery once after continuous backpressure',()=>{
+  const failures=[],view={onGraphicsFailure:e=>failures.push(e),renderer:{backend:{isWebGPUBackend:true,device:{queue:{onSubmittedWorkDone:()=>new Promise(()=>{})}}}}};
+  submittedFrame(view);submittedFrame(view);
+  canSubmitFrame(view,0);
+  for(let t=60000;t<75000;t+=500)assert.equal(canSubmitFrame(view,t),false);
+  assert.equal(failures.length,0);
+  canSubmitFrame(view,75000);canSubmitFrame(view,75500);
+  assert.equal(failures.length,1);assert.equal(view.graphicsFatal.backendError,true);
+});
+
+test('automatic recovery permits later losses and bounds rapid replacement attempts',()=>{
+  const attempt=createRecoveryBudget();
+  assert.ok(attempt(0));assert.ok(attempt(5000));assert.equal(attempt(59999),false);
+  assert.ok(attempt(60000));assert.equal(attempt(60001),false);assert.ok(attempt(65000));
+});

@@ -12,7 +12,8 @@ test('build checks detect a newer host without using cached responses or failing
 
 test('refresh waits for a successful save and leaves a failed save open',async t=>{
   const target='98765432109876543210',button={},hint={},navigations=[];
-  const notice={classList:{remove(){}},querySelector:selector=>selector==='button'?button:hint,setAttribute(){},remove(){}};
+  let hidden=true,hosted=target;
+  const notice={classList:{remove(){hidden=false;},add(){hidden=true;}},querySelector:selector=>selector==='button'?button:hint,setAttribute(){},remove(){}};
   const globals={
     document:{hidden:true,body:{append(){}},createElement:()=>notice},
     location:{href:'https://example.test/',assign:url=>navigations.push(url)},
@@ -22,10 +23,18 @@ test('refresh waits for a successful save and leaves a failed save open',async t
     Object.defineProperty(globalThis,key,{configurable:true,value});
     t.after(()=>original?Object.defineProperty(globalThis,key,original):delete globalThis[key]);
   }
-  t.mock.method(globalThis,'fetch',async()=>({ok:true,json:async()=>({buildId:target})}));
+  t.mock.method(globalThis,'fetch',async()=>({ok:true,json:async()=>({buildId:hosted})}));
   let finishSave;
-  const updates=installGameUpdates({buildId:'old',canRefresh:()=>true,beforeRefresh:()=>new Promise(resolve=>{finishSave=resolve;})});
+  const updates=installGameUpdates({buildId:'1234567890123',canRefresh:()=>true,beforeRefresh:()=>new Promise(resolve=>{finishSave=resolve;})});
   t.after(()=>updates.dispose());
+  await updates.check();
+  assert.equal(hidden,false);
+  hosted='1234567890123';
+  await updates.check();
+  assert.equal(hidden,true,'withdraw the notice when the host rolls back');
+  await button.onclick();
+  assert.equal(finishSave,undefined);
+  hosted=target;
   await updates.check();
   const failed=button.onclick();
   assert.equal(button.disabled,true);

@@ -16,17 +16,17 @@ self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== self.location.origin) return;
   // Build checks must reach the current host even while an older page is open.
-  if (url.pathname === '/version.json') return;
+  if (url.pathname === '/version.json' || url.pathname === '/release.json') return;
   // Navigations use network-first so returning players receive deployed updates
   // immediately instead of staying pinned to an older cached HTML entry.
   if (event.request.mode === 'navigate') {
-    event.respondWith(fetch(event.request).then(response => {
-      if (response.status === 200) {
-        const copy = response.clone();
-        event.waitUntil(caches.open(CACHE).then(cache => cache.put(event.request, copy)).catch(() => {}));
-      }
-      return response;
-    }).catch(() => caches.match('/index.html')));
+    // Keep the last complete precache intact until the next install succeeds.
+    // Never persist invite URLs or overwrite the shell with a partial rollout.
+    const offline = async () => (await caches.open(CACHE)).match('/index.html');
+    event.respondWith(fetch(event.request).then(async response => {
+      if (response.status < 500) return response;
+      return (await offline().catch(() => null)) || response;
+    }, () => offline()));
     return;
   }
   // Precache requests and crossorigin module requests have different Origin
@@ -42,7 +42,6 @@ self.addEventListener('fetch', event => {
       }
       return response;
     }).catch(() => {
-      if (event.request.mode === 'navigate') return caches.match('/index.html');
       return Response.error();
     });
   }));

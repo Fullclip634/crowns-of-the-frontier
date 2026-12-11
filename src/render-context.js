@@ -36,6 +36,10 @@ async function createWorldRendererWithRetry(compatible=false, retryDelayMs=350){
   }
 }
 
+export function preferCompatibilityRenderer(adapter,allowFallback){
+  return allowFallback&&(adapter?.info?.isFallbackAdapter===true||adapter?.isFallbackAdapter===true);
+}
+
 // Prefer native WebGPU. An explicit compatibility request or failed startup
 // creates a fresh WebGL canvas; a canvas cannot switch context types safely.
 export async function initializeWorldRenderer({backend='webgpu',compatible=false,allowFallback=true,onFallback=()=>{}}={}){
@@ -50,6 +54,15 @@ export async function initializeWorldRenderer({backend='webgpu',compatible=false
     // loading the node engine or creating its separate compatibility context.
     const adapter=await navigator.gpu.requestAdapter({powerPreference:compatible?'low-power':'high-performance',featureLevel:'compatibility'});
     if(!adapter)throw new Error('No usable WebGPU adapter is available on this device.');
+    // Software WebGPU can initialize successfully and then lose its device
+    // compiling the first battlefield. Retain WebGPU if WebGL is unavailable.
+    if(preferCompatibilityRenderer(adapter,allowFallback)){
+      try{
+        const classic=createWorldRenderer(WebGLRenderer,{compatible:true});
+        installNodeRuntime(null);
+        return classic;
+      }catch{/* The fallback adapter may be the only usable renderer. */}
+    }
     const runtime=await import('./render-nodes.js');
     renderer=new runtime.WebGPURenderer({antialias:!compatible,alpha:false,powerPreference:compatible?'low-power':'high-performance'});
     await renderer.init();

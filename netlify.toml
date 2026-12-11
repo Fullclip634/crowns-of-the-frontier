@@ -5,6 +5,7 @@
 [build.environment]
   NODE_VERSION = "24.20.0"
   VITE_STATIC_HOST = "true"
+  VITE_MULTIPLAYER_URL = "wss://crowns-of-the-frontier.onrender.com/socket"
 
 [[headers]]
   for = "/assets/*"
@@ -18,5 +19,20 @@
 
 [[headers]]
   for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/version.json"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/release.json"
   [headers.values]
     Cache-Control = "no-cache"

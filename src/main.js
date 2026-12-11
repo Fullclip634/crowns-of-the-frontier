@@ -77,7 +77,7 @@ import {updateResourceBar} from './resource-bar.js';
 import {registerOfflineGame} from './offline-registration.js';
 import {graphicsSelection,applyGraphicsChoice,rendererStatus} from './graphics-settings.js';
 import {graphicsFailureMessage,graphicsRecoveryMarkup} from './graphics-recovery-ui.js';
-import {graphicsNeedsReload} from './graphics-failure.js';
+import {createRecoveryBudget,graphicsNeedsReload} from './graphics-failure.js';
 import {preferredRenderer,detectRecommendedQuality,compatibleGraphicsURL,rememberCompatibleGraphics} from './graphics-compatibility.js';
 import {graphicsReport,rememberGraphicsFailure,readGraphicsFailure,graphicsSupportMarkup,copyGraphicsReport} from './graphics-reports.js';
 import {touchUnitAt} from './touch-selection.js';
@@ -1236,7 +1236,8 @@ function bindMinimapInput(){
   const releaseMap=e=>{if(mapPointer===e.pointerId){mapPointer=null;if(minimap.hasPointerCapture(e.pointerId))minimap.releasePointerCapture(e.pointerId);}};
   minimap.addEventListener('pointerup',releaseMap);minimap.addEventListener('pointercancel',releaseMap);minimap.addEventListener('lostpointercapture',()=>{mapPointer=null;});minimap.addEventListener('contextmenu',e=>e.preventDefault());
 }
-let graphicsRecoveryUi=null,graphicsRecoveryTask=null,automaticGraphicsRecoveryUsed=false;
+let graphicsRecoveryUi=null,graphicsRecoveryTask=null;
+const allowAutomaticRecovery=createRecoveryBudget();
 function syncGraphicsRecovery(){
   if(view?.graphicsFatal){
     if(graphicsRecoveryUi?.failure===view.graphicsFatal)return;
@@ -1250,13 +1251,12 @@ function syncGraphicsRecovery(){
       setChronicleReady(false);
     }
     showModal(graphicsRecoveryMarkup({playing,network,saved:false,deviceLost:!!view.graphicsFatal.deviceLost,backendError:!!view.graphicsFatal.backendError,support:graphicsSupport(),nearby:net.nearby,nearbyHost:nearby.isHosting(),replay:Boolean(activeReplay)}),'graphics-recovery');$('#modal-root [data-action="close"]')?.remove();$('#modal-root [data-action="retry-battlefield"],#modal-root [data-action="reload-battlefield"]')?.focus();
-    if(graphicsNeedsReload(recovery.failure)&&!automaticGraphicsRecoveryUsed){
+    if(graphicsNeedsReload(recovery.failure)){
       // Give WebGL a chance to restore its current canvas before replacing it.
       const delay=rendererBackend(view.renderer)==='webgl'&&recovery.failure.deviceLost?1400:0;
       setTimeout(()=>{
         if(graphicsRecoveryUi!==recovery||view?.graphicsFatal!==recovery.failure||graphicsRecoveryTask||renderClosed)return;
-        automaticGraphicsRecoveryUsed=true;
-        retryBattlefield();
+        if(allowAutomaticRecovery())retryBattlefield();
       },delay);
     }
     if(playing&&!network&&!activeReplay)saveGame(true).then(saved=>{
@@ -1265,7 +1265,9 @@ function syncGraphicsRecovery(){
     });
   }else if(graphicsRecoveryUi){
     const state=graphicsRecoveryUi;graphicsRecoveryUi=null;
-    if(modal==='graphics-recovery'){closeModal();paused=state.wasPaused;toast('The battlefield is restored.');}
+    if(modal==='graphics-recovery'){closeModal();paused=state.wasPaused;
+      if(paused&&playing&&sim&&!sim.ended&&!chronicleActive)showPause();
+      toast('The battlefield is restored.');}
     if(chronicleActive)$('#chronicle-root').hidden=false;
   }
 }
