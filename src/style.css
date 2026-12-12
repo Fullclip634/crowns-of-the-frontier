@@ -119,6 +119,11 @@
   .floating-panel{bottom:calc(153px + var(--safe));right:162px;max-height:calc(100dvh - 211px);overflow:auto}
 }
 :root .game-update{position:fixed;right:18px;top:124px;z-index:65;display:flex;align-items:center;gap:18px;max-width:min(560px,calc(100vw - 36px));padding:16px 18px;background:#142a22f5;color:#e9e6d5;border:1px solid #a48c5b;box-shadow:0 12px 32px #0005;backdrop-filter:blur(10px)}
+:root .game-update{flex-wrap:wrap}
+:root .game-update>div{flex:1 1 160px}
+@media(max-height:500px),(max-width:600px){
+  :root .game-update button{min-height:32px;padding:6px 9px;white-space:normal}
+}
 :root .game-update.hidden{display:none}.game-update strong,.game-update span{display:block}.game-update strong{font-size:14px}.game-update span{font-size:12px;margin-top:5px;color:#b9c9b9}.game-update button{white-space:nowrap;min-height:44px;padding:9px 14px;font-size:12px}
 .battlefield-loading strong,.battlefield-loading span{display:block}.battlefield-loading span{margin:8px 0}.battlefield-loading button{min-height:44px}
 @media(max-height:500px){:root .game-update{top:64px;padding:10px 12px;gap:10px}.game-update span{max-width:220px}.game-update strong{font-size:12px}}

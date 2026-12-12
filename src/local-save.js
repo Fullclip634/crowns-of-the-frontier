@@ -107,7 +107,7 @@ export function listSaveSlots(storage){
     let info=meta[spec.id]||null;
     if(info?.storage==='deleted')return {slotId:spec.id,label:spec.label,exists:false};
     const hasLocal=hasLocalSave(store,spec);
-    const exists=Boolean(hasLocal||info?.storage==='idb');
+
     if(hasLocal&&(!info||info.storage==='idb')){
       // Backfill summary once for saves written before metadata indexing
       const snap=readSaveSlot(spec.id,store);
@@ -117,7 +117,8 @@ export function listSaveSlots(storage){
         writeMetaMap(meta,store);
       }
     }
-    if(!exists)return {slotId:spec.id,label:spec.label,exists:false};
+    // A legacy room snapshot or malformed JSON can occupy a key without being playable.
+    if(!info||(!hasLocal&&info.storage!=='idb'))return {slotId:spec.id,label:spec.label,exists:false};
     return {slotId:spec.id,label:info?.label||spec.label,exists:true,...info};
   });
 }
@@ -207,7 +208,7 @@ export async function listSaveSlotsAsync({storage,idb}={}){
     const slots=localSlots.map((slot,index)=>{
       const spec=SAVE_SLOTS[index];
       const cached=meta[spec.id];
-      if(cached?.storage==='deleted'||hasLocalSave(store,spec))return slot;
+      if(cached?.storage==='deleted'||(slot.exists&&slot.storage!=='idb'&&hasLocalSave(store,spec)))return slot;
       const row=byId.get(spec.id);
       if(row?.meta){
         const next={...row.meta,storage:'idb'};

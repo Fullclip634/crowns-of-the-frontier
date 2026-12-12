@@ -8,6 +8,7 @@
     "build": "node scripts/build-safe.mjs",
     "build:vite": "vite build && node scripts/clean-dist.mjs",
     "build:native": "vite build --configLoader native && node scripts/clean-dist.mjs",
+    "test:browser": "node scripts/browser-checks.mjs",
     "bench:sim": "node scripts/battle-benchmark.mjs",
     "measure:fps": "node scripts/measure-fps.mjs",
     "art:build": "node scripts/blender/build.mjs",

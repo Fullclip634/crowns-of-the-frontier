@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Simulation} from '../src/simulation.js';
 import {battlePreset} from '../src/custom-battle.js';
-import {readLocalSave,writeLocalSave} from '../src/local-save.js';
+import {readLocalSave,writeLocalSave,latestSaveSummary,listSaveSlots} from '../src/local-save.js';
 
 const memory=()=>{const data=new Map();return {getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value)};};
 const local=()=>new Simulation({mode:'custom',mapSize:'spacious',seed:721,slots:battlePreset('2v2')});
@@ -31,4 +31,16 @@ test('unavailable storage, quota failures and malformed data do not report a suc
   const sim=local(),unavailable={getItem(){throw new Error('disabled');},setItem(){throw new Error('quota');}};assert.equal(readLocalSave(unavailable),null);assert.equal(writeLocalSave(sim,{storage:unavailable}),'storage');
   const storage=memory();for(const raw of [null,'{broken','null']){storage.setItem('crowns-save',raw);assert.equal(readLocalSave(storage),null);}
   const original=sim.serialize;sim.serialize=()=>{throw new Error('serialization failed');};assert.equal(writeLocalSave(sim,{storage}),'storage');sim.serialize=original;assert.equal(writeLocalSave(sim,{storage}),'saved');
+});
+
+test('unindexed multiplayer and malformed saves do not create a Continue card',()=>{
+  const storage=memory();
+  for(const raw of ['{bad','null',JSON.stringify({options:{multiplayer:true}})]){
+    storage.setItem('crowns-save',raw);
+    assert.equal(latestSaveSummary(storage),null);
+    assert.equal(listSaveSlots(storage)[0].exists,false);
+    assert.equal(storage.getItem('crowns-save'),raw);
+  }
+  storage.setItem('crowns-save',JSON.stringify(local().serialize()));
+  assert.equal(latestSaveSummary(storage).mode,'custom');
 });

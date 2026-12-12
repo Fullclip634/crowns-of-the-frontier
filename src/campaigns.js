@@ -8,6 +8,15 @@ import {deployCampaignTroops,legacyCampaignReplay,tickCampaignAttacks} from './c
 const copy=value=>JSON.parse(JSON.stringify(value));
 const army=s=>s.owned(0,'unit').filter(e=>!e.embarked&&!UNITS[e.type].naval&&!['worker','fisher','quest'].includes(UNITS[e.type].role)&&!['scout','king'].includes(e.type));
 const completed=(s,type)=>s.owned(0,'building',type).filter(e=>e.progress>=1);
+// Earlier recordings counted foundations. Live games and new recordings
+// target operational barracks, even if the enemy has expanded since spawn.
+const barracksMissions=new Set(['campaign7','campaign8','campaign9']);
+function rivalBarracks(sim){
+  const buildings=sim.owned(1,'building','barracks');
+  return sim.options.replay&&!sim.options.completedBarracksOnly
+    ?buildings:buildings.filter(b=>b.progress>=1);
+}
+const barracksCleared=sim=>rivalBarracks(sim).length===0;
 const conquered=s=>!s.count(1,'building','towncenter');
 const templeShrineHeld=s=>s.entities.some(e=>e.kind==='shrine'&&s.allied(0,e.owner));
 const allHostileCapitalsFallen=s=>s.players.every((p,owner)=>!s.hostile(0,owner)||!s.count(owner,'building','towncenter'));
@@ -129,7 +138,7 @@ export const CAMPAIGN_SCRIPTS={
   campaign7:{speaker:'Warden Ilya',intro:'The ember road is the only crossing through the cinder reach. Hold the ash pass, break the camp that feeds the raiders, and raze their settlement above the fields.',
     stages:[
       {title:'Hold the ash pass',text:'Complete a watchtower near the marked pass, or move five land military units onto it.',marker:{x:0,z:0},done:s=>completed(s,'tower').some(e=>Math.hypot(e.x,e.z)<24)||army(s).filter(e=>Math.hypot(e.x,e.z)<16).length>=5,dialogue:'The pass is held. The cinder camp can no longer supply raiders freely.'},
-      {title:'Break the cinder camp',text:'Destroy the rival barracks in the ash fields.',marker:{x:94,z:-80},done:s=>!s.count(1,'building','barracks'),dialogue:'The barracks is gone. The enemy capital stands exposed above the road.'},
+      {title:'Break the cinder camp',text:'Destroy all completed rival barracks in the ash fields.',marker:{x:94,z:-80},done:barracksCleared,dialogue:'The barracks is gone. The enemy capital stands exposed above the road.'},
       {title:'Raze the ember settlement',text:'Destroy the rival town center and keep your own settlement standing.',marker:{x:106,z:-90},done:conquered,dialogue:'The ember road is open, and the mountain frontier is yours.'},
     ],optional:{text:'Finish with at least eight villagers alive.',done:s=>s.count(0,'unit','villager')>=8},
     events:[
@@ -140,7 +149,7 @@ export const CAMPAIGN_SCRIPTS={
   campaign8:{speaker:'Forester Brann',intro:'The deepwood has swallowed the border road. Raise a lumber camp, break the rival barracks, and raze the woodfort.',
     stages:[
       {title:'Raise a lumber camp',text:'Complete a lumber camp and maintain at least four land military units.',marker:{x:-82,z:96},done:s=>completed(s,'camp').length>0&&army(s).length>=4,dialogue:'The camp is cutting and your escort is ready. The deepwood will not give up its road without a fight.'},
-      {title:'Break the garrison',text:'Destroy the rival barracks inside the deepwood settlement.',marker:{x:94,z:-80},done:s=>!s.count(1,'building','barracks'),dialogue:'The barracks is down. Their town center stands exposed beyond the tree line.'},
+      {title:'Break the garrison',text:'Destroy all completed rival barracks in the deepwood settlement.',marker:{x:94,z:-80},done:barracksCleared,dialogue:'The barracks is down. Their town center stands exposed beyond the tree line.'},
       {title:'Clear the woodfort',text:'Destroy the rival town center and keep your own settlement standing.',marker:{x:106,z:-90},done:conquered,dialogue:'The woodfort has fallen. The border road is open again.'},
     ],optional:{text:'Finish with at least ten villagers alive.',done:s=>s.count(0,'unit','villager')>=10},
     events:[
@@ -151,7 +160,7 @@ export const CAMPAIGN_SCRIPTS={
   campaign9:{speaker:'Captain Sela',intro:'Frostmarch is cut off and under siege. Hold your stone walls until the relief column can march, then destroy the barracks feeding their assaults.',
     stages:[
       {title:'Hold the line',text:'Keep your town center standing for two and a half minutes while the siege waves break against it.',seconds:150,done:(s,q)=>q.elapsed>=150,dialogue:'The walls still stand, and the besiegers are spent. Strike back before they regroup.'},
-      {title:'Break the siege camp',text:'Destroy the rival barracks supplying the assaults.',marker:{x:94,z:-80},done:s=>!s.count(1,'building','barracks'),dialogue:'Their barracks is burning. They have no garrison left to replace their losses.'},
+      {title:'Break the siege camp',text:'Destroy all completed rival barracks supplying the assaults.',marker:{x:94,z:-80},done:barracksCleared,dialogue:'Their barracks is burning. They have no garrison left to replace their losses.'},
       {title:'End the siege',text:'Destroy the rival town center and keep your own settlement standing.',marker:{x:106,z:-90},done:conquered,dialogue:'Frostmarch holds, and the road south is open again.'},
     ],optional:{text:'Hold with a completed watchtower and eight villagers alive.',done:s=>completed(s,'tower').length>0&&s.count(0,'unit','villager')>=8},
     events:[
@@ -226,7 +235,7 @@ export const CAMPAIGN_SCRIPTS={
     ]},
   campaign15:{speaker:'Marshal Rowan',intro:'Four hostile warlords have encircled Ironfall Sanctuary, Commander. Our two walled citadels stand united behind this narrow waterfall pass. Hold the bridgehead with me, build up our siege force, and clear every enemy base outside.',
     stages:[
-      {title:'Hold the narrow pass',text:'Defend the Ironfall pass for two minutes, or destroy Warlord Vex’s forward stockade early.',seconds:120,marker:{x:-14,z:0},done:(s,q)=>q.elapsed>=120||baseWiped(s,1),dialogue:'Their first wave broke against the pass. My knights are ready; use War Comms orders when you want to push out together.'},
+      {title:'Hold the narrow pass',text:'Survive for two minutes or destroy Warlord Vex’s entire base.',seconds:120,marker:{x:-14,z:0},done:(s,q)=>q.elapsed>=120||baseWiped(s,1),dialogue:'Their first wave broke against the pass. My knights are ready; use War Comms orders when you want to push out together.'},
       {title:'Clear the forward war-camps',text:'Break out through the pass with Marshal Rowan and destroy every main building in Warlord Vex’s and Siege-Master Krag’s forward camps.',marker:{x:44,z:64},targetOwners:[1,2],done:s=>baseWiped(s,1)&&baseWiped(s,2),onDone:s=>{s.players[0].resources.gold+=450;s.players[0].resources.stone+=350;spawnReinforcements(s,{owner:5,type:'knight',count:4});},dialogue:'Both outer war-camps are cleared. Seized war chests yield +450 Gold and +350 Stone. Now march on Emir Soliman and Overlord Draven.'},
       {title:'Defeat the four-crown coalition',text:'Destroy every main base building of all four rival warlords across Ironfall pass (excluding walls, gates, and farms).',marker:{x:136,z:88},done:allHostileBasesWiped,dialogue:'Not a rival stronghold remains standing. Two united banners have broken the siege of Ironfall.'},
     ],optional:{text:'Finish with Marshal Rowan’s allied citadel still standing.',done:s=>s.count(5,'building','towncenter')>0},
@@ -240,7 +249,7 @@ export const CAMPAIGN_SCRIPTS={
     ]},
   campaign16:{speaker:'Lady Vaelen',intro:'The waterfall splits this canyon in two, Commander. Watch the central stone bridge, the southern bridge, and the shallow northern ford. Coordinate with my Sunward garrison to defeat both rival strongholds.',
     stages:[
-      {title:'Command the gorge crossings',text:'Hold the canyon crossings for 90 seconds or destroy a starting enemy watchtower across the river.',seconds:90,marker:{x:0,z:0},done:(s,q)=>q.elapsed>=90||(q.originalWatchtowers?q.originalWatchtowers.some(id=>!s.get(id)):!s.count(1,'building','tower')),dialogue:'The crossings are contested. Push over the central stone bridge or flank through the shallow northern ford.'},
+      {title:'Command the gorge crossings',text:'Survive for 90 seconds or destroy one of the original enemy watchtowers.',seconds:90,marker:{x:0,z:0},done:(s,q)=>q.elapsed>=90||(q.originalWatchtowers?q.originalWatchtowers.some(id=>!s.get(id)):!s.count(1,'building','tower')),dialogue:'The crossings are contested. Push over the central stone bridge or flank through the shallow northern ford.'},
       {title:'Raze the first river stronghold',text:'Destroy every main base building of either Lord Korr’s citadel or General Syra’s northern hold.',marker:{x:118,z:64},targetOwners:[1,2],done:s=>baseWiped(s,1)||baseWiped(s,2),onDone:s=>{spawnReinforcements(s,{owner:3,type:'marksman',count:4});},dialogue:'One river fortress is leveled. My Sunward marksmen march beside you to clear the valley.'},
       {title:'Claim Waterfall gorge',text:'Destroy all remaining enemy base buildings across the gorge.',marker:{x:118,z:-68},done:allHostileBasesWiped,dialogue:'No hostile stronghold remains in Waterfall gorge. The river crossings are yours.'},
     ],optional:{text:'Finish with Lady Vaelen’s citadel standing.',done:s=>s.count(3,'building','towncenter')>0},
@@ -251,7 +260,7 @@ export const CAMPAIGN_SCRIPTS={
     ]},
   campaign17:{speaker:'Jarl Torin',intro:'Winter bites hard on Frostfall cliff, Commander. Three enemy forces wait beyond the icy river. Watch both bridges and the shallow northern ford, clear the outer camps, and bring down Jarl Skald’s fortress.',
     stages:[
-      {title:'Weather the winter assault',text:'Hold the icy river crossings for 100 seconds or clear either forward enemy camp.',seconds:100,marker:{x:-6,z:0},done:(s,q)=>q.elapsed>=100||baseWiped(s,1)||baseWiped(s,2),dialogue:'Their opening assault failed to crack our walls. Counterattack across the river and clear the outer camps.'},
+      {title:'Weather the winter assault',text:'Survive for 100 seconds or clear either forward enemy camp.',seconds:100,marker:{x:-6,z:0},done:(s,q)=>q.elapsed>=100||baseWiped(s,1)||baseWiped(s,2),dialogue:'Their opening assault failed to crack our walls. Counterattack across the river and clear the outer camps.'},
       {title:'Clear the outer siege camps',text:'Destroy every main building in both the Frost Raiders camp and the Iron Siege Camp.',marker:{x:56,z:68},targetOwners:[1,2],done:s=>baseWiped(s,1)&&baseWiped(s,2),onDone:s=>{s.players[0].resources.wood+=400;s.players[0].resources.gold+=350;},dialogue:'Both outer camps are cleared. Now march east and raze Jarl Skald’s fortress.'},
       {title:'End the Frostfall siege',text:'Destroy every main base building of all three rival winter armies.',marker:{x:132,z:2},done:allHostileBasesWiped,dialogue:'All three enemy holds have fallen. Frostfall cliff is secure.'},
     ],optional:{text:'Keep Jarl Torin’s allied fortress standing.',done:s=>s.count(4,'building','towncenter')>0},
@@ -316,7 +325,10 @@ export const CAMPAIGN_SCRIPTS={
 
 function initializeStory(sim){
   const script=CAMPAIGN_SCRIPTS[sim.options.mode];if(!script)return;
-  if(!sim.options.replay)sim.options.campaignSimulation=1;
+  if(!sim.options.replay){
+    sim.options.campaignSimulation=1;
+    if(barracksMissions.has(sim.options.mode))sim.options.completedBarracksOnly=true;
+  }
   const q=sim.campaignState={stage:0,stageAt:0,elapsed:0,fish:0,clock:0,finished:false,route:'objectives',history:[{time:0,speaker:script.speaker,text:script.intro}],defenses:sim.owned(1,'building').filter(e=>['wall','gate'].includes(e.type)).map(e=>e.id),optional:false,fired:[],resolved:[],sideQuestDone:false,relic:sim.options.relic||null,sideQuestBaseline:campaignSideQuestBaseline(sim.entities)};
   if(!legacyCampaignReplay(sim))rememberObjectiveBuildings(sim,q,sim.entities);
   if(script.cart){const cart=sim.addUnit('cart',0,script.cart.x,script.cart.z);cart.displayName=script.cart.name;q.cartId=cart.id;}
@@ -362,6 +374,10 @@ function campaignMarker(sim,q,stage){
     const [types,...owners]=target;
     for(const type of Array.isArray(types)?types:[types])for(const owner of owners){
       if(mode==='campaign14'&&type==='keep'&&!sim.count(owner,'building','towncenter'))continue;
+      if(type==='barracks'&&barracksMissions.has(mode)){
+        const target=rivalBarracks(sim)[0];
+        return target?{x:target.x,z:target.z}:null;
+      }
       const building=sim.owned(owner,'building',type)[0];
       if(building)return {x:building.x,z:building.z};
     }
@@ -381,6 +397,9 @@ export function campaignObjective(sim){
     if(gate)marker={x:gate.x,z:gate.z};
   }
   let progressText=sim.mission?.survival&&sim.wave>0?`Attackers still alive: ${sim.count(1,'unit')}`:'';
+  if(q.stage===1&&barracksMissions.has(sim.options.mode)){
+    progressText=`Rival barracks remaining: ${rivalBarracks(sim).length}`;
+  }
   if(sim.options.mode==='campaign20'&&q.stage===2&&sim.options.valeSettlements===1){
     progressText='Use siege against the gate or breach the wall, then destroy the keep and town center.';
   }
@@ -573,6 +592,7 @@ export function installCampaigns(Simulation){
     }else sim.campaignCheckpoint=checkpoint?copy(checkpoint):data.checkpointTag?copy(data):null;
     if(sim.campaignState&&!sim.campaignState.legacy&&!sim.options.replay){
       sim.options.campaignSimulation=1;
+      if(barracksMissions.has(sim.options.mode))sim.options.completedBarracksOnly=true;
       const startingCheckpoint=sim.campaignCheckpoint;
       migrateCampaignOpening(sim,data,startingCheckpoint);
       if(startingCheckpoint?.campaignState?.stage===0)rememberObjectiveBuildings(sim,sim.campaignState,startingCheckpoint.entities);

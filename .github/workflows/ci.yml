@@ -23,3 +23,29 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run build
+      - run: npm run test:browser
+      - name: Check for tracked output changes
+        run: git diff --exit-code
+      - name: Save browser reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-checks-${{ github.sha }}
+          path: test-results/*.json
+          if-no-files-found: warn
+      - name: Build static distribution
+        if: github.event_name == 'push'
+        run: npm run build
+        env:
+          VITE_STATIC_HOST: 'true'
+          VITE_MULTIPLAYER_URL: ''
+      - name: Verify source and static packages
+        if: github.event_name == 'push'
+        run: python scripts/release-packages.py
+      - name: Save revision-specific packages
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: crowns-${{ github.sha }}
+          path: test-results/releases/
+          if-no-files-found: error

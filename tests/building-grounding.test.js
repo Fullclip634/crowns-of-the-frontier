@@ -58,7 +58,7 @@ for(const detail of ['low','balanced','near'])test(`${detail} foundations close 
         view.releaseNode(node);node.removeFromParent();view.nodes.delete(e.id);
       }ground.dispose();
     }
-    assert.ok(report.extended>100);assert.equal(report.validSites,2283);fs.writeFileSync(new URL(`../artifacts/foundation-${detail}-geometry.json`,import.meta.url),JSON.stringify({passed:true,...report},null,2));
+    assert.ok(report.extended>100);assert.equal(report.validSites,2283);fs.mkdirSync('test-results',{recursive:true});fs.writeFileSync(`test-results/foundation-${detail}-geometry.json`,JSON.stringify({passed:true,...report},null,2));
   }finally{release(view,assets,gltf);}
 });
 

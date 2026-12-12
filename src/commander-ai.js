@@ -1,7 +1,7 @@
 import {LIMESTONE_VALE,VALE_AI_START} from './limestone-vale.js';
 import {UNITS,BUILDINGS,TECHS,AGE_COSTS,DIFFICULTIES,availableTo} from './data.js';
 import {customOpening,alliedSupport,customAttackTarget} from './allied-ai.js';
-import {rememberDeposits,economicDanger,manageExpansion,fortifySettlements,staffSettlements,settlementThreats,protectWorkers,replaceTownCentre} from './ai-settlements.js';
+import {rememberDeposits,observedDanger,manageExpansion,fortifySettlements,staffSettlements,settlementThreats,protectWorkers,replaceTownCentre} from './ai-settlements.js';
 import {orderSiegeAssault} from './ai-siege.js';
 import {adaptAssault} from './ai-assault.js';
 import {manageArchipelagoNavy} from './ai-waterways.js';
@@ -277,10 +277,10 @@ export function dynamicEconomyWeights(player){
   return {food:raw.food/sum,wood:raw.wood/sum,gold:raw.gold/sum,stone:raw.stone/sum};
 }
 
-function assignGatherTypes(sim,e,owner,state,memory,types){
+function assignGatherTypes(sim,e,owner,danger,types){
   for(const type of types){
     const sources=closestCandidates(sim.entities,5,
-      t=>t.hp>0&&(t.kind==='resource'&&!t.water&&t.type===type&&t.amount>0&&canGatherWildlife(sim,owner,t)||type==='food'&&t.type==='farm'&&t.owner===owner&&t.progress>=1)&&!economicDanger(state,t,0,memory),
+      t=>t.hp>0&&(t.kind==='resource'&&!t.water&&t.type===type&&t.amount>0&&canGatherWildlife(sim,owner,t)||type==='food'&&t.type==='farm'&&t.owner===owner&&t.progress>=1)&&!danger(t),
       source=>distance(e,source));
     for(const source of sources){
       const range=gatheringPathRange(e,source),route=sim.pathTo(e,source,range);
@@ -332,7 +332,7 @@ export function rebalanceEconomy(sim,state,owner,workers){
   if(!deficits.length)return 0;
   const surpluses=types.filter(t=>counts[t]>Math.ceil(desired[t])||(counts[t]>1&&(player.resources[t]||0)>2500&&desired[t]<counts[t]-.5)).sort((a,b)=>(player.resources[b]||0)-(player.resources[a]||0)||(counts[b]-desired[b])-(counts[a]-desired[a]));
   if(!surpluses.length)return 0;
-  const memory=Object.values(state.known||{});
+  const danger=observedDanger(state);
   let moved=0;
   for(const from of surpluses){
     const excess=Math.max(1,Math.floor(counts[from]-desired[from]));
@@ -341,7 +341,7 @@ export function rebalanceEconomy(sim,state,owner,workers){
       if(moved>=4)break;
       const targetOrder=deficits.filter(t=>counts[t]<Math.ceil(desired[t])).sort((a,b)=>(desired[b]-counts[b])-(desired[a]-counts[a]));
       if(!targetOrder.length)break;
-      if(assignGatherTypes(sim,worker,owner,state,memory,targetOrder)){
+      if(assignGatherTypes(sim,worker,owner,danger,targetOrder)){
         counts[from]--;counts[worker.gatherType]++;moved++;
       }
     }
@@ -410,8 +410,8 @@ export function installCommanderAI(Simulation){
     if(e.aiFleeing>this.time){e.order=null;e.path=[];return;}delete e.aiFleeing;
     const player=this.players[owner],workers=this.owned(owner,'unit','villager'),weights=dynamicEconomyWeights(player);
     const counts=Object.fromEntries(Object.keys(weights).map(type=>[type,workers.filter(v=>v!==e&&v.order?.type==='gather'&&v.gatherType===type).length]));
-    const state=stateFor(this,owner),memory=Object.values(state.known||{}),types=Object.keys(weights).sort((a,b)=>counts[a]/weights[a]-counts[b]/weights[b]);
-    if(!assignGatherTypes(this,e,owner,state,memory,types)){e.order=null;e.path=[];}
+    const state=stateFor(this,owner),danger=observedDanger(state),types=Object.keys(weights).sort((a,b)=>counts[a]/weights[a]-counts[b]/weights[b]);
+    if(!assignGatherTypes(this,e,owner,danger,types)){e.order=null;e.path=[];}
   };
   p.commanderBuild=function(type,near=null,owner=1,requireVisibility=false){
     const player=this.players[owner],definition=BUILDINGS[type],towns=this.owned(owner,'building','towncenter'),tc=towns[0];

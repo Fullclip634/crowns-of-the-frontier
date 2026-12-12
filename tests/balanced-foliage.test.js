@@ -44,7 +44,7 @@ test('Shared sculpted trees keep closed 3D foliage, matching silhouettes and opt
     if(biome!=='highlands')assert.ok(nearTriangles<=2400,`${nearKey} stays optimized (${nearTriangles} tris)`);
     assert.ok(Math.abs(nearBounds.max.y-farBounds.max.y)<.5,nearKey+' far silhouette retains near height');
     reports.push({key:nearKey,volume,nearTriangles,farTriangles,balancedTriangles});
-  }fs.mkdirSync('artifacts',{recursive:true});fs.writeFileSync('artifacts/balanced-foliage-geometry.json',JSON.stringify({passed:true,trees:reports},null,2));}
+  }fs.mkdirSync('test-results',{recursive:true});fs.writeFileSync('test-results/balanced-foliage-geometry.json',JSON.stringify({passed:true,trees:reports},null,2));}
   finally{for(const scene of [trees,balanced])dispose(scene);}
 });
 
@@ -59,6 +59,6 @@ test('the real forest merge retains the new tips within the original three mater
   try{for(const key of foliageKeys){const [,biome,variant]=key.split(':'),model=treeModel(view,biome,Number(variant)),expected=triangles(model),bounds=new THREE.Box3().setFromObject(model),merged=view.mergeModel(model);let meshes=0;
     merged.traverse(node=>{if(node.isMesh){meshes++;assert.ok(node.geometry.attributes.position.array.every(Number.isFinite));}});assert.equal(meshes,3);assert.equal(triangles(merged),expected);const after=new THREE.Box3().setFromObject(merged);assert.ok(bounds.min.distanceTo(after.min)<1e-5&&bounds.max.distanceTo(after.max)<1e-5);reports.push({key,meshes,triangles:expected});
     merged.traverse(node=>{if(node.isMesh)node.geometry.dispose();});
-  }fs.writeFileSync('artifacts/balanced-foliage-batching.json',JSON.stringify({passed:true,trees:reports},null,2));}
+  }fs.mkdirSync('test-results',{recursive:true});fs.writeFileSync('test-results/balanced-foliage-batching.json',JSON.stringify({passed:true,trees:reports},null,2));}
   finally{clearAuthoredAssets();dispose(scene);for(const material of Object.values(view.materials))material.dispose();for(const geometry of Object.values(view.geo))geometry.dispose?.();}
 });

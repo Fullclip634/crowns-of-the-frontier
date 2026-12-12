@@ -965,6 +965,13 @@ function action(name,shiftKey=false){
     settings.frameRate=normalizeFrameRate($('#frame-rate').value);settings.volume=Number($('#volume').value);settings.musicVolume=Number($('#music-volume')?.value??1);settings.voiceVolume=Number($('#voice-volume')?.value??1);settings.uiVolume=Number($('#ui-volume')?.value??1);settings.healthBarMode=$('#health-bar-mode')?.value||'smart';settings.hudScale=$('#hud-scale')?.value||'1';settings.minimapSide=$('#minimap-side')?.value||'left';applyHudPreferences();settings.music=$('#music').checked;settings.voiceComms=$('#voice-comms')?.checked!==false;settings.ttsNarration=Boolean($('#tts-narration')?.checked);settings.unitVoices=$('#unit-voices')?.checked!==false;settings.warHorns=$('#war-horns')?.checked!==false;warComms.syncFromSettings();settings.weather=$('#weather-mode').value;settings.lighting=$('#lighting-mode').value;settings.weatherSounds=$('#weather-sounds').checked;settings.lightning=$('#weather-lightning').checked;settings.fog=$('#fog').checked;settings.distantUnits=$('#distant-units').checked;settings.edgeScroll=$('#edge-scroll').checked;settings.edgeScrollSpeed=Number($('#edge-scroll-speed').value);edgeScroll.reset();
     const reloadGraphics=graphicsChanged||previousQuality!==settings.quality||view.graphicsLoading||view.graphicsFatal||view.graphicsError||view.graphicsSceneValid===false;
     const graphicsReady=reloadGraphics?view.quality(settings.quality):Promise.resolve(true),graphicsRequest=view.graphicsRequest;
+    // A Low startup skips distant meshes. Warm the same optional catalogue
+    // on a quality change so a later offline launch can reuse it.
+    graphicsReady.then(applied=>{
+      if(applied&&view.graphicsRequest===graphicsRequest&&settings.quality!=='low'&&settings.distantUnits!==false){
+        preloadDistantAssets().catch(error=>console.warn('Distant artwork could not load:',error.message));
+      }
+    });
     graphicsReady.then(applied=>{if(!applied&&view.graphicsRequest===graphicsRequest&&view.graphicsError&&!view.graphicsFatal)toast(graphicsFailureMessage(view.graphicsRestoredQuality||view.renderQuality),'warning');});view.setCameraPreset($('#camera-preset').value,$('#camera-preset').value!==settings.cameraPreset);updateCameraLabel();saveSettings();if(!view?.graphicsLoading&&previousQuality===settings.quality)audio.unlock();else graphicsReady.finally(()=>{if(!view?.graphicsLoading)audio.unlock();});closeModal();return;}
   if(name==='fullscreen'){if(document.fullscreenElement){document.exitFullscreen?.().catch(()=>{});return;}document.documentElement.requestFullscreen?.().then(()=>{screen.orientation?.lock?.('landscape').catch(()=>{});}).catch(()=>toast('Use your browser fullscreen control on this device.'));return;}
   if(!playing||sim.ended)return;

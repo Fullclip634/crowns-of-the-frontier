@@ -29,7 +29,7 @@ async function waitForCache(page,predicate,label){
   throw new Error('Cache did not contain '+label);
 }
 try {
-  browser=process.env.QA_BROWSER_ENDPOINT?await chromium.connectOverCDP(process.env.QA_BROWSER_ENDPOINT):await chromium.launch({channel:'msedge',headless:true,args:['--enable-webgl','--ignore-gpu-blocklist']});
+  browser=process.env.QA_BROWSER_ENDPOINT?await chromium.connectOverCDP(process.env.QA_BROWSER_ENDPOINT):await chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'msedge'}),headless:true,args:['--enable-webgl','--ignore-gpu-blocklist']});
   const context=await browser.newContext({viewport:{width:960,height:640}});
   const page=await context.newPage();
   page.setDefaultNavigationTimeout(90000);
@@ -54,8 +54,11 @@ try {
   assert.equal(lowGlbs.filter(url=>/frontier-(near|balanced)-/.test(url)).length,0,'optional catalogues must stay out of install');
   const colorJpegs=lowCache.filter(url=>/_(?:color)-[^/]+\.jpg$/.test(url));
   const colorKtx2=lowCache.filter(url=>/_(?:color)-[^/]+\.ktx2$/.test(url));
-  assert.equal(colorJpegs.length,7,'all seven Low color fallbacks must be precached');
-  assert.equal(colorKtx2.length,7,'all seven Low color KTX2 maps must be precached');
+  const colors=fs.readdirSync('dist/assets').filter(file=>/_color-[^/]+\.jpg$/.test(file));
+  assert.ok(colors.length>0);
+  const keys=files=>files.map(file=>file.split('/').at(-1).split('_color-')[0]).sort();
+  assert.deepEqual(keys(colorJpegs),keys(colors),'every Low color fallback must be cached');
+  assert.deepEqual(keys(colorKtx2),keys(colors),'each fallback needs a matching compressed texture');
   assert.equal(lowCache.filter(url=>/_(?:normal|arm)-[^/]+\.ktx2$/.test(url)).length,0,'optional KTX2 maps must stay out of install');
   assert.ok(lowCache.some(url=>/character-color-.*\.png$/.test(url)));
   report.checks.push({name:'Low install is staged',glbs:lowGlbs.map(url=>url.split('/').at(-1)),colorJpegs:colorJpegs.length,colorKtx2:colorKtx2.length,cacheEntries:lowCache.length});
@@ -76,6 +79,7 @@ try {
   let highCache=await waitForCache(page,urls=>urls.some(url=>/frontier-near-.*\.glb$/.test(url)),'the High catalogue');
   const ktx2Requests=await page.evaluate(()=>performance.getEntriesByType('resource').filter(entry=>entry.name.endsWith('.ktx2')).map(entry=>new URL(entry.name).pathname));
   if(ktx2Requests.length)highCache=await waitForCache(page,urls=>ktx2Requests.every(url=>urls.includes(url)),'all requested KTX2 maps');
+  highCache=await waitForCache(page,urls=>urls.some(url=>/frontier-far-.*\.glb$/.test(url)),'the distant catalogue after switching to High');
   const cachedKtx2=highCache.filter(url=>url.endsWith('.ktx2'));
   assert.ok(cachedKtx2.length>0,'the High KTX2 maps must be runtime cached');
   assert.equal(highCache.filter(url=>/frontier-balanced-.*\.glb$/.test(url)).length,0,'unused Balanced catalogue must remain unbundled');
@@ -98,6 +102,6 @@ try {
 } finally {
   try{if(browser)await browser.close();}finally{
     if(server.httpServer.listening){server.httpServer.closeAllConnections?.();await new Promise(resolve=>server.httpServer.close(resolve));}
-    fs.mkdirSync('artifacts',{recursive:true});fs.writeFileSync('artifacts/offline-production-qa.json',JSON.stringify(report,null,2));
+    fs.mkdirSync('test-results',{recursive:true});fs.writeFileSync('test-results/offline-production-qa.json',JSON.stringify(report,null,2));
   }
 }

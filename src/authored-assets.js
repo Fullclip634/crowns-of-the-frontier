@@ -161,7 +161,7 @@ let distantLease=null;
 export async function preloadDistantAssets(){
   if(distantLease)return distantLease.catalogue;
   const catalogue=await catalogueFor('far');
-  distantLease=retainAuthoredAssets(catalogue);
+  distantLease??=retainAuthoredAssets(catalogue);
   return catalogue;
 }
 export function releaseDistantAssets(){distantLease?.release();distantLease=null;}

@@ -6,10 +6,16 @@ export async function currentGameUpdate(buildId,fetcher=fetch){
 }
 
 export function installGameUpdates({buildId,canRefresh,beforeRefresh}){
-  let latest=null,busy=false,refreshing=false;
+  let latest=null,deferredBuild=null,busy=false,refreshing=false;
   const notice=document.createElement('aside');notice.id='game-update';notice.className='game-update hidden';notice.setAttribute('role','status');
-  notice.innerHTML='<div><strong>A game update is ready</strong><span>You can finish your match before refreshing.</span></div><button class="secondary">Save and refresh</button>';
+  notice.innerHTML='<div><strong>A game update is ready</strong><span>You can finish your match before refreshing.</span></div><button class="secondary">Save and refresh</button><button type="button" class="secondary update-later">Later</button>';
   document.body.append(notice);const button=notice.querySelector('button'),hint=notice.querySelector('span');
+  const later=notice.querySelector('.update-later');
+  later.onclick=()=>{
+    if(refreshing||!latest)return;
+    deferredBuild=latest.buildId;
+    notice.classList.add('hidden');
+  };
   const check=async()=>{
     if(busy||refreshing)return;
     busy=true;
@@ -17,7 +23,7 @@ export function installGameUpdates({buildId,canRefresh,beforeRefresh}){
       const update=navigator.onLine===false?null:await currentGameUpdate(buildId);
       if(refreshing)return;
       latest=update;
-      if(!latest){notice.classList.add('hidden');return;}
+      if(!latest||latest.buildId===deferredBuild){notice.classList.add('hidden');return;}
       notice.classList.remove('hidden');
       const ready=canRefresh();
       button.disabled=!ready;
@@ -27,6 +33,7 @@ export function installGameUpdates({buildId,canRefresh,beforeRefresh}){
   button.onclick=async()=>{
     if(refreshing||!latest||navigator.onLine===false||!canRefresh())return;
     refreshing=true;
+    later.disabled=true;
     button.disabled=true;
     hint.textContent='Saving your match before refreshing.';
     try{
@@ -36,6 +43,7 @@ export function installGameUpdates({buildId,canRefresh,beforeRefresh}){
       const url=new URL(location.href);url.searchParams.set('build',latest.buildId);location.assign(url);
     }finally{
       refreshing=false;
+      later.disabled=false;
       button.disabled=!canRefresh();
     }
   };

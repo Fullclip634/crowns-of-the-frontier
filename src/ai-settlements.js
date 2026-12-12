@@ -16,13 +16,37 @@ export function rememberDeposits(sim,state,owner){
   }
 }
 
-// A synchronous resource search can reuse its observed-enemy list. Other calls
-// read current memory as before; no knowledge is retained between decisions.
+// Resource scoring checks many deposits against the same observed enemies.
+// Resolve ranges once per decision, never across visibility updates or owners.
+function dangerRadius(enemy){
+  const definition=enemy.kind==='building'?BUILDINGS[enemy.type]:UNITS[enemy.type];
+  if(!definition?.damage||enemy.type==='scout')return 0;
+  return enemy.kind==='building'?(definition.range||0)+16:25;
+}
+
+function withinDanger(enemy,point,radius){
+  const dx=enemy.x-point.x;
+  if(Math.abs(dx)>=radius)return false;
+  const dz=enemy.z-point.z;
+  return Math.abs(dz)<radius&&Math.hypot(dx,dz)<radius;
+}
+
+export function observedDanger(state,margin=0){
+  const threats=[];
+  for(const enemy of hostileMemory(state)){
+    const radius=dangerRadius(enemy);
+    if(radius)threats.push({x:enemy.x,z:enemy.z,radius:radius+margin});
+  }
+  return point=>{
+    for(const threat of threats)if(withinDanger(threat,point,threat.radius))return true;
+    return false;
+  };
+}
+
 export function economicDanger(state,point,margin=0,memory=hostileMemory(state)){
   return memory.some(enemy=>{
-    const definition=enemy.kind==='building'?BUILDINGS[enemy.type]:UNITS[enemy.type];
-    if(!definition?.damage||enemy.type==='scout')return false;
-    return distance(enemy,point)<(enemy.kind==='building'?(definition.range||0)+16:25)+margin;
+    const radius=dangerRadius(enemy);
+    return radius>0&&withinDanger(enemy,point,radius+margin);
   });
 }
 
@@ -48,15 +72,15 @@ export function replaceTownCentre(sim,owner,state){
 function expansionCandidates(sim,state,owner){
   const own=centers(sim,owner),friendly=sim.entities.filter(e=>e.hp>0&&e.type==='towncenter'&&sim.allied(owner,e.owner));
   const deposits=Object.values(state.deposits||{}).filter(source=>source.amount>100);
-  const candidates=[];
+  const candidates=[],danger=observedDanger(state,12);
   for(const source of deposits){
     const home=Math.min(...own.map(base=>distance(base,source)));
-    if(home<35||home>110||economicDanger(state,source,12))continue;
+    if(home<35||home>110||danger(source))continue;
     const nearby=deposits.filter(other=>distance(source,other)<25),value=nearby.reduce((n,other)=>n+Math.min(other.amount,900)*(other.type==='gold'?1.5:other.type==='stone'?1.15:1),0);
     if(value<900)continue;
     for(let i=0;i<16;i++){
       const angle=i*Math.PI/4,r=i<8?14:22,point={x:source.x+Math.cos(angle)*r,z:source.z+Math.sin(angle)*r};
-      if(friendly.some(base=>distance(base,point)<44)||Math.min(...own.map(base=>distance(base,point)))>105||economicDanger(state,point,12)||!sim.buildValid('towncenter',point.x,point.z,owner)||fortificationReserved(sim,'towncenter',point.x,point.z,owner))continue;
+      if(friendly.some(base=>distance(base,point)<44)||Math.min(...own.map(base=>distance(base,point)))>105||danger(point)||!sim.buildValid('towncenter',point.x,point.z,owner)||fortificationReserved(sim,'towncenter',point.x,point.z,owner))continue;
       // Water-separated sites need an actual land route; expansion does not
       // assume a transport, create a distant foundation, or teleport builders.
       candidates.push({...point,source:source.id,score:value/(35+Math.min(...own.map(base=>distance(base,point))))});

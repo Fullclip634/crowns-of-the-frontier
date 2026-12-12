@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import {PALISADE_WALL_COST} from '../src/fortified-walls.js';
 import assert from 'node:assert/strict';
 
+fs.mkdirSync('test-results',{recursive:true});
 const phase=process.argv[2]||'before',report={phase,checks:[],interactions:[],errors:[],passed:false};
 const browser=await chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'msedge'}),headless:true,args:['--enable-webgl','--ignore-gpu-blocklist','--enable-unsafe-swiftshader']});
 try{
@@ -14,6 +15,14 @@ try{
   if(phase==='after'){
     const construction=await page.evaluate(()=>{const s=frontier.sim,v=frontier.view,tc=s.owned(0,'building','towncenter')[0],house=s.addBuilding('house',0,tc.x+11,tc.z+9,false);house.progress=.35;v.focus(house.x,house.z);v.render(0,false);const node=v.nodes.get(house.id),count=node.userData.construction.materials.filter(material=>material.defines?.USE_UV!==undefined).length;v.focus(tc.x,tc.z);return count;});
     assert.ok(construction>0,'the production fixture renders an unfinished textured building');report.interactions.push('Unfinished building textures compile in the real phone renderer');
+  }
+  if(process.env.QA_SOFTWARE_GPU==='1'){
+    // Keep touch handling and the worker active during layout tests.
+    await page.evaluate(()=>{
+      const view=frontier.view,draw=view.render.bind(view);
+      let last=-Infinity;
+      view.render=(...args)=>{if(performance.now()-last<2000)return;last=performance.now();return draw(...args);};
+    });
   }
   for(const viewport of [{width:568,height:320},{width:640,height:360},{width:820,height:360},{width:844,height:390},{width:915,height:412}]){
     await page.setViewportSize(viewport);
@@ -40,7 +49,7 @@ try{
         }).filter(rect=>rect.width&&rect.height);
         return {width:innerWidth,height:innerHeight,freeAreaPercent:(1-covered/total)*100,panels,touchTargets,horizontalOverflow:document.documentElement.scrollWidth>innerWidth,minimap:box('#minimap')};
       });
-      report.checks.push({state,...check});await page.screenshot({path:`artifacts/phone-${phase}-${viewport.width}-${state}.png`});
+      report.checks.push({state,...check});await page.screenshot({path:`test-results/phone-${phase}-${viewport.width}-${state}.png`});
       if(phase==='after'){assert.equal(check.horizontalOverflow,false);assert.ok(check.freeAreaPercent>=60,`${viewport.width} ${state} should leave at least 60% of the battlefield clear`);assert.ok(check.touchTargets.length>0);assert.deepEqual(check.touchTargets.filter(target=>!target.reachable),[],viewport.width+' '+state+' blocked touch controls');assert.ok(Math.abs(check.minimap.width-check.minimap.height)<1,'the minimap remains square');}
     }
   }
@@ -49,9 +58,9 @@ try{
     const select=type=>page.evaluate(type=>{frontier.select([frontier.sim.owned(0,type==='villager'?'unit':'building',type)[0].id]);document.querySelector('#toasts').innerHTML='';},type);
     await select('towncenter');
     const villager=page.locator('#selection-panel [data-train=villager]');await villager.tap();
-    assert.ok(await page.evaluate(()=>frontier.sim.owned(0,'building','towncenter')[0].queue.some(item=>item.type==='villager')),'training works from the compact strip');
+    await page.waitForFunction(()=>frontier.sim.owned(0,'building','towncenter')[0].queue.some(item=>item.type==='villager'),null,{timeout:10000});
     await page.locator('.selection-details').tap();assert.equal(await page.locator('.selection-details').getAttribute('aria-expanded'),'true');
-    await page.locator('#selection-panel [data-research=economy]').tap();assert.ok(await page.evaluate(()=>frontier.sim.owned(0,'building','towncenter')[0].queue.some(item=>item.type==='economy')));
+    await page.locator('#selection-panel [data-research=economy]').tap();await page.waitForFunction(()=>frontier.sim.owned(0,'building','towncenter')[0].queue.some(item=>item.type==='economy'),null,{timeout:10000});
     await page.locator('.selection-details').tap();assert.equal(await page.locator('.selection-details').getAttribute('aria-expanded'),'false');
     report.interactions.push('Train a worker and research from expanded options');
     await page.locator('[data-action=command-options]').tap();
@@ -95,13 +104,20 @@ try{
     await page.locator('[data-action=camera-options]').tap();const angle=await page.evaluate(()=>frontier.view.angle);
     await page.locator('[data-action=camera-left]').tap();assert.notEqual(await page.evaluate(()=>frontier.view.angle),angle);
     await page.locator('[data-action=camera-options]').tap();
-    await page.locator('[data-action=production]').tap();await page.locator('.production-panel [data-action=production]').tap();
+    await page.locator('[data-action=production]').tap();
+    await page.route('**/version.json',route=>route.fulfill({json:{buildId:'99999999999999999999'}}));
+    await page.evaluate(()=>frontier.checkUpdate());
+    await page.locator('.update-later').tap();
+    await page.evaluate(()=>frontier.checkUpdate());
+    assert.ok(await page.locator('#game-update').isHidden());
+    await page.unroute('**/version.json');
+    await page.locator('.production-panel [data-action=production]').tap();
     await page.evaluate(()=>frontier.select([]));
     assert.ok(await page.evaluate(()=>document.elementFromPoint(innerWidth/2,innerHeight-70)===frontier.view.renderer.domElement),'the empty dock passes touches to the battlefield');
     report.interactions.push('Camera options, production and battlefield touch access');
     await page.getByRole('button',{name:'Menu',exact:true}).tap();await page.getByRole('button',{name:'Controls & strategy',exact:true}).tap();
     const touchGuide=await page.locator('#modal-root .help-grid>div').first().textContent();assert.match(touchGuide,/Phone & tablet/);assert.match(touchGuide,/clear your selection/);assert.match(touchGuide,/Cancel or Done exits/);
-    await page.screenshot({path:'artifacts/phone-controls-guide.png'});await page.locator('#modal-root [data-action=close]').tap();
+    await page.screenshot({path:'test-results/phone-controls-guide.png'});await page.locator('#modal-root [data-action=close]').tap();
     report.interactions.push('Pause opens touch-first controls with selection and placement exits');
     for(const viewport of [{width:320,height:568},{width:390,height:844}]){
       await page.setViewportSize(viewport);await page.evaluate(()=>frontier.action('dismiss-rotate'));await select('towncenter');
@@ -112,7 +128,7 @@ try{
       assert.ok(resources.width>150);assert.equal(resources.counts.length,5);assert.ok(resources.counts.every(count=>count.visible&&count.width>8),'all five resource counts remain visible beside the header controls');
       (report.portraitHeaders??=[]).push({viewport,header,resources});
       await page.locator('.selection-details').tap();await page.locator('.selection-details').tap();
-      await page.screenshot({path:`artifacts/phone-${phase}-${viewport.width}-portrait.png`});
+      await page.screenshot({path:`test-results/phone-${phase}-${viewport.width}-portrait.png`});
     }
     report.interactions.push('Portrait fallback fits 320px and 390px widths');
     await page.setViewportSize({width:568,height:320});await page.locator('[data-action=command-options]').tap();await page.locator('[data-action=camera-options]').tap();
@@ -131,4 +147,4 @@ try{
     await desktop.close();report.interactions.push('New matches reset compact panels; desktop retains the full controls');
   }
   assert.deepEqual(report.errors,[]);report.passed=true;console.log(JSON.stringify({phase,passed:report.passed,checks:report.checks.map(check=>({width:check.width,height:check.height,state:check.state,freeAreaPercent:check.freeAreaPercent})),interactions:report.interactions},null,2));
-}finally{fs.writeFileSync(`artifacts/phone-layout-${phase}.json`,JSON.stringify(report,null,2));await browser.close();}
+}finally{fs.writeFileSync(`test-results/phone-layout-${phase}.json`,JSON.stringify(report,null,2));await browser.close();}

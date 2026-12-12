@@ -11,9 +11,9 @@ test('build checks detect a newer host without using cached responses or failing
 });
 
 test('refresh waits for a successful save and leaves a failed save open',async t=>{
-  const target='98765432109876543210',button={},hint={},navigations=[];
+  const target='98765432109876543210',button={},later={},hint={},navigations=[];
   let hidden=true,hosted=target;
-  const notice={classList:{remove(){hidden=false;},add(){hidden=true;}},querySelector:selector=>selector==='button'?button:hint,setAttribute(){},remove(){}};
+  const notice={classList:{remove(){hidden=false;},add(){hidden=true;}},querySelector:selector=>selector==='button'?button:selector==='.update-later'?later:hint,setAttribute(){},remove(){}};
   const globals={
     document:{hidden:true,body:{append(){}},createElement:()=>notice},
     location:{href:'https://example.test/',assign:url=>navigations.push(url)},
@@ -36,11 +36,22 @@ test('refresh waits for a successful save and leaves a failed save open',async t
   assert.equal(finishSave,undefined);
   hosted=target;
   await updates.check();
+  hosted='98765432109876543211';
+  await updates.check();
+  later.onclick();
+  assert.equal(hidden,true);
+  await updates.check();
+  assert.equal(hidden,true,'polls must not cover controls again for the deferred build');
+  hosted=target;
+  await updates.check();
+  assert.equal(hidden,false,'another update can still be offered');
   const failed=button.onclick();
+  assert.equal(later.disabled,true);
   assert.equal(button.disabled,true);
   assert.deepEqual(navigations,[]);
   finishSave(false);
   await failed;
+  assert.equal(later.disabled,false);
   assert.match(hint.textContent,/could not be saved/);
   assert.deepEqual(navigations,[]);
   const successful=button.onclick();

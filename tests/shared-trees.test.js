@@ -15,7 +15,7 @@ const decode=bytes=>new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsyn
 test('the shared forest preserves the detailed Blender trees without changing triangle positions or shading',async()=>{
   const precision=await validateMeshPrecision(composeSharedTrees(read('near')),read('trees'));
   assert.equal(precision.models,24);assert.equal(precision.exactTrianglePositionsAndWinding,true);
-  fs.writeFileSync('artifacts/shared-trees-precision.json',JSON.stringify(precision,null,2)+'\n');
+  fs.mkdirSync('test-results',{recursive:true});fs.writeFileSync('test-results/shared-trees-precision.json',JSON.stringify(precision,null,2)+'\n');
 });
 
 test('all presets render the same tree geometry for every biome, variant and distance while keeping their own troops',async()=>{
