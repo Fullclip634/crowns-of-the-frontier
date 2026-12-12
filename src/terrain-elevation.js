@@ -79,3 +79,9 @@ export function biomeSpeedFactor(map,height=1){
   const t=Math.max(0,Math.min(1,(1.35-height)/1.1));
   return 1-.12*t*t*(3-2*t);
 }
+
+// Only Riverland uses the elevation directly in addition to the slope.
+export function terrainMoveFactor(map,seed,x,z,phase=terrainPhase(seed)){
+  const speed=slopeSpeedFactor(slopeAt(map,seed,x,z,phase));
+  return map==='riverland'?speed*biomeSpeedFactor(map,tacticalHeight(map,seed,x,z,phase)):speed;
+}

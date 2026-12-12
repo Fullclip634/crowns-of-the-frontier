@@ -5,12 +5,32 @@ import {alliedGatePathClearance,fortificationStepClear} from './melee-contact.js
 const MAX_BUILDING_RADIUS=Math.max(...Object.values(BUILDINGS).map(definition=>definition.r||0));
 const constructionGrids=new WeakMap();
 
+function collectContaining(entities,unit,result){
+  for(const entity of entities){
+    if(entity.kind!=='building'||entity.hp<=0||entity.type==='farm'||entity.type==='wall'||entity.type==='gate')continue;
+    const dx=entity.x-unit.x,dz=entity.z-unit.z,radius=entity.r+.9;
+    if(Math.abs(dx)>=radius||Math.abs(dz)>=radius)continue;
+    if(Math.hypot(dx,dz)<radius)(result??=[]).push(entity);
+  }
+  return result;
+}
+
 function containingBuildings(sim,unit){
-  const buckets=sim.entityBuckets,cellSize=sim.entitySpatial?.cellSize||8,reach=MAX_BUILDING_RADIUS+.9,candidates=[];
-  if(buckets){
-    for(let x=Math.floor((unit.x-reach)/cellSize);x<=Math.floor((unit.x+reach)/cellSize);x++)for(let z=Math.floor((unit.z-reach)/cellSize);z<=Math.floor((unit.z+reach)/cellSize);z++)for(const entity of buckets.get(x)?.get(z)||[])if(entity.kind==='building')candidates.push(entity);
-  }else candidates.push(...sim.entities);
-  return candidates.filter(entity=>entity.hp>0&&entity.kind==='building'&&!['farm','wall','gate'].includes(entity.type)&&Math.hypot(entity.x-unit.x,entity.z-unit.z)<entity.r+.9);
+  // Most moves need no escape grid. Allocate only when a footprint overlaps.
+  const buckets=sim.entityBuckets,cellSize=sim.entitySpatial?.cellSize||8,reach=MAX_BUILDING_RADIUS+.9;
+  if(!buckets)return collectContaining(sim.candidatesFor?.('building')??sim.entities,unit,null);
+  const minX=Math.floor((unit.x-reach)/cellSize),maxX=Math.floor((unit.x+reach)/cellSize);
+  const minZ=Math.floor((unit.z-reach)/cellSize),maxZ=Math.floor((unit.z+reach)/cellSize);
+  let result=null;
+  for(let x=minX;x<=maxX;x++){
+    const column=buckets.get(x);
+    if(!column)continue;
+    for(let z=minZ;z<=maxZ;z++){
+      const cell=column.get(z);
+      if(cell?.length)result=collectContaining(cell,unit,result);
+    }
+  }
+  return result;
 }
 
 // A foundation can cover a unit already standing there. Let that unit leave
@@ -19,7 +39,7 @@ export function unitNavigationGrid(sim,unit,normalOverride=null){
   const naval=!!sim.unitDefinition(unit).naval,source=normalOverride||sim.grid(unit.owner,naval),size=sim.gridSize;
   if(naval)return source;const normal=bridgeNavigationGrid(sim,unit,source);
   const containing=containingBuildings(sim,unit);
-  if(!containing.length)return normal;
+  if(!containing)return normal;
   const key=`escape:${sim.players[unit.owner].team??unit.owner}:${containing.map(e=>e.id).join(',')}`,cache=normalOverride?null:(sim.unitEscapeGrids??=new Map());
   const stored=cache?.get(key);if(stored?.source===normal)return stored.data;
   const ignored=new Set(containing),buildings=sim.candidatesFor?.('building')??sim.entities;

@@ -41,6 +41,12 @@ try{
     await press('#objective-body [data-action=journal]');
     await page.locator('.campaign-journal').waitFor();
     assert.match(await page.locator('.campaign-journal').textContent(),/eastern garrison/);
+    const tip=page.locator('.journal-current details');
+    assert.equal(await tip.locator('p').isVisible(),false);
+    await press('.journal-current summary');
+    await tip.locator('p').waitFor();
+    assert.match(await tip.textContent(),/bridge/);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await press('.modal-close');
     await objectives();
     await press('[data-action=mission-goal]');

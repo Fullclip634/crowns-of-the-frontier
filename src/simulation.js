@@ -30,7 +30,7 @@ import {bridgeAt,bridgeFootprint,clearSavedBridgeResources,bridgeRoadHalfWidth} 
 import {blockBridgeNavigation,bridgeStepClear,bridgeUnitClearance,restoreBridgeOccupants} from './bridge-navigation.js';
 import {WORLD, UNITS, BUILDINGS, TECHS, AGE_COSTS, FACTIONS, DIFFICULTIES, MISSIONS, seededRandom,availableTo,classicOpponentFaction} from './data.js';
 import {wallBaseHP,wallArmorBonus,isFortifiable,FORTIFIED_WALL_TECH,wallBuildCost,wallBuildTime,wallTier} from './fortified-walls.js';
-import {tacticalHeight,terrainPhase,highGroundMultiplier,elevationVisionBonus,slopeAt,slopeSpeedFactor,biomeVisionModifier,biomeSpeedFactor,tacticalTerrainEnabled} from './terrain-elevation.js';
+import {tacticalHeight,terrainPhase,highGroundMultiplier,elevationVisionBonus,terrainMoveFactor,biomeVisionModifier,tacticalTerrainEnabled} from './terrain-elevation.js';
 import {barrierHash,stampBarriersOnGrid,barrierCollision,applyMapGeography,buildNaturalFortifiedBase} from './terrain-barriers.js';
 import {channelAt,fordAt,dryBankFootprint,drySettlementStart,landBank,waterChannels} from './map-water.js';
 import {ravineRoadAt} from './terrain-layout.js';
@@ -551,8 +551,8 @@ export class Simulation {
     const d=UNITS[e.type],p=this.players[e.owner];const speed=d.speed*(d.role==='cavalry'?(1+p.tech.husbandry*.2)*(this.players[e.owner].faction==='raven'?1.15:1)*(1+(p.tech.raidingParties||0)*.1):1)*(d.role==='siege'?(1+(p.tech.siegecraft||0)*.15):1)*(d.role==='worker'?(1+(p.tech.wheelbarrow||0)*.15):1)*(d.role==='healer'?(1+(p.tech.sanctuary||0)*.25):1)*((e.buffSpeedUntil||0)>this.time?1.25:1)*(wonderPowerFor(this,e.owner)?.faction==='raven'?1.14:1);
     // Steep cliffs and soft valley lowlands slow troops on tactical-terrain maps;
     // legacy maps keep their published movement speeds.
-    const phase=this.tacticalEnabled()&&!d.naval?this.tacticalPhase():0;
-    const terrainSpeed=this.tacticalEnabled()&&!d.naval?slopeSpeedFactor(slopeAt(this.options.map,this.options.seed,e.x,e.z,phase))*biomeSpeedFactor(this.options.map,tacticalHeight(this.options.map,this.options.seed,e.x,e.z,phase)):1;
+    const terrainSpeed=!d.naval&&this.tacticalEnabled()
+      ?terrainMoveFactor(this.options.map,this.options.seed,e.x,e.z,this.tacticalPhase()):1;
     const step=Math.min(len,speed*terrainSpeed*(d.naval?1+(p.tech.seamanship||0)*.15:1)*dt);
     let nx=e.x+dx/len*step,nz=e.z+dz/len*step;
     const bx=Math.floor(e.x/4),bz=Math.floor(e.z/4),span=d.naval?2:1;

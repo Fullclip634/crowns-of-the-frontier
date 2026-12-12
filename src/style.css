@@ -197,3 +197,8 @@
 
 .room-grid select[data-ai-health-slot]{width:100%;min-height:44px}
 .room-grid label[for^="lobby-ai-health-"]{font-size:10px;color:#b0c3a2}
+
+.campaign-journal .journal-current{padding-top:0}
+.journal-current summary{cursor:pointer;color:var(--gold);font-weight:600;font-size:13px;padding:7px 0}
+.journal-current summary:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.journal-current details[open] p{margin:0;padding:0 0 0 12px;border-left:2px solid var(--gold)}

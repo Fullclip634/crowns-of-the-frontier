@@ -57,6 +57,7 @@ import {isHumanVoiceUnit,formatAttackAlertText} from './voice-system.js';
 import {wallTier,wallBuildCost,wallDisplayName} from './fortified-walls.js';
 import {createCombatListener} from './combat-audio.js';
 import {EdgeScroll} from './edge-scroll.js';
+import {journalMarkup} from './campaign-journal.js';
 import {campaignObjective,CAMPAIGN_SCRIPTS} from './campaigns.js';
 import {mergeCampaignVictory,nextCampaignMissionId,nextChapterAfter} from './campaign-map-data.js';
 import {createStartupSplash} from './startup-loading.js';
@@ -457,7 +458,11 @@ function launchCustom(multiplayer){
     const options=customHostOptions(customDraft),create={type:'create',name:options.hostSpectator?'Host':options.slots[0].name,faction:options.slots[0].faction,options};if(netMode==='nearby')return nearby.hostRoom(create);if(net.socket||net.transport)net.leave();showModal('<h2>Creating room…</h2><button class="secondary" data-action="lan-leave">Cancel</button>','lan');net.connect(create);
   }catch(error){toast(error.message,'warning');}
 }
-function showJournal(){if(!sim.campaignState||sim.campaignState.legacy)return;if(playing)paused=true;showModal('<h2>Campaign journal</h2><div class="campaign-journal">'+sim.campaignState.history.map(entry=>'<article><span>'+esc(entry.speaker)+' · '+formatTime(entry.time)+'</span><p>'+esc(entry.text)+'</p></article>').join('')+'</div><p class="journal-optional">Optional goal: '+esc(CAMPAIGN_SCRIPTS[sim.options.mode].optional.text)+'</p>','journal-game',true);}
+function showJournal(){
+  if(!sim.campaignState||sim.campaignState.legacy)return;
+  if(playing){paused=true;simWorker.clearQueuedSteps();}
+  showModal(journalMarkup(sim,esc),'journal-game',true);
+}
 function clearCommanderDialogue(){clearTimeout(dialogueTimer);const box=$('#commander-dialogue');if(box){box.classList.add('hidden');box.innerHTML='';}}
 function clearChronicleOverlay(){
   clearTimeout(chronicleTimer);
