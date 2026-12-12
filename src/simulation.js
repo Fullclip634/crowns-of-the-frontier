@@ -908,12 +908,18 @@ export class Simulation {
     const revised=(this.options.mode==='dominion'||this.options.mode==='koth')&&usesSkirmishRules(this);
     const eligible=e=>revised?!e.embarked&&!UNITS[e.type].naval&&UNITS[e.type].damage>0:e.type!=='villager';
     for(const s of shrines){
-      const present=[];
+      // Owners are visited in order, so the first ally retains capture priority.
+      // A second team contests the shrine regardless of later arrivals.
+      let side=-1;
       for(let owner=0;owner<this.players.length;owner++){
-        if(this.owned(owner,'unit').some(e=>eligible(e)&&distance(s,e)<7))present.push(owner);
+        let present=false;
+        for(const unit of this.ownedCandidatesFor(owner,'unit')){
+          if(unit.owner===owner&&unit.hp>0&&eligible(unit)&&distance(s,unit)<7){present=true;break;}
+        }
+        if(!present)continue;
+        if(side>=0&&!this.allied(side,owner)){side=-1;break;}
+        if(side<0)side=owner;
       }
-      const teams=new Set(present.map(owner=>this.players[owner]?.team??owner));
-      const side=teams.size===1?(present.includes(0)?0:present[0]):-1;
       if(side>=0&&s.owner!==side){if(s.capturer!==side){s.capturer=side;s.progress=0;}s.progress+=dt;if(s.progress>=18){s.owner=side;s.progress=0;this.emit('capture',{owner:side});}}else if(side<0)s.progress=Math.max(0,s.progress-dt*.5);
       if(s.owner>=0&&this.players[s.owner])this.players[s.owner].resources.gold+=dt*.55;
     }

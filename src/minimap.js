@@ -1,6 +1,6 @@
 import {WORLD} from './data.js';
 import {cameraMapBox} from './map-geometry.js';
-import {campaignObjective} from './campaigns.js';
+import {campaignMapMarker} from './campaigns.js';
 import {bridgeSpans,spanZ,spanOuterHalfWidth} from './bridge-layout.js';
 import {terrainBiome,isSnowBiome,isVolcanicBiome,treePalette} from './terrain-biomes.js';
 import {minimapFilterStyle} from './tactical-ux.js';
@@ -215,7 +215,7 @@ export function drawMinimap(canvas,sim,view,settings,options={}){
     }
   }
   if(settings.fog)ctx.drawImage(view.fogCanvas,0,0,size,size);
-  const goal=campaignObjective(sim)?.marker;if(goal){const x=coord(goal.x),z=coord(goal.z);drawDiamond(ctx,x,z,5,'#f2ce77','#8f7440');}
+  const goal=campaignMapMarker(sim);if(goal){const x=coord(goal.x),z=coord(goal.z);drawDiamond(ctx,x,z,5,'#f2ce77','#8f7440');}
 
   // Pulsing combat alert & tactical flare ripples on minimap
   const ripples=options.ripples??view?.tacticalAlerts?.activeRipples?.()??[];

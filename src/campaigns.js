@@ -20,7 +20,14 @@ const barracksCleared=sim=>rivalBarracks(sim).length===0;
 const conquered=s=>!s.count(1,'building','towncenter');
 const templeShrineHeld=s=>s.entities.some(e=>e.kind==='shrine'&&s.allied(0,e.owner));
 const allHostileCapitalsFallen=s=>s.players.every((p,owner)=>!s.hostile(0,owner)||!s.count(owner,'building','towncenter'));
-const holdsSummit=s=>completed(s,'keep').some(e=>Math.hypot(e.x,e.z)<26)||completed(s,'tower').some(e=>Math.hypot(e.x,e.z)<22)||army(s).filter(e=>Math.hypot(e.x,e.z)<14).length>=8;
+const siegeCount=s=>army(s).filter(e=>['ram','catapult','trebuchet'].includes(e.type)).length;
+const onPass=s=>army(s).filter(e=>Math.hypot(e.x,e.z)<16).length;
+const onSummit=s=>army(s).filter(e=>Math.hypot(e.x,e.z)<14).length;
+const onBank=s=>{
+  const {x,z}=valeMuster(s.options.map);
+  return army(s).filter(e=>Math.hypot(e.x-x,e.z-z)<10&&e.x>8).length;
+};
+const holdsSummit=s=>completed(s,'keep').some(e=>Math.hypot(e.x,e.z)<26)||completed(s,'tower').some(e=>Math.hypot(e.x,e.z)<22)||onSummit(s)>=8;
 const passPositions=[{x:-12,z:96},{x:-12,z:0},{x:-12,z:-104}];
 const nearSunderedPass=e=>passPositions.some(pass=>Math.hypot(e.x-pass.x,e.z-pass.z)<32);
 // Act V total-war wipeout helpers: an enemy base is only defeated when EVERY core/military/economic
@@ -30,15 +37,34 @@ const BASE_STRUCTURE_IGNORE=new Set(['wall','gate','farm']);
 export const baseStructures=(s,owner)=>s.owned(owner,'building').filter(b=>b.hp>0&&!BASE_STRUCTURE_IGNORE.has(b.type));
 export const baseWiped=(s,owner)=>baseStructures(s,owner).length===0;
 export const allHostileBasesWiped=s=>s.players.every((p,owner)=>!s.hostile(0,owner)||baseWiped(s,owner));
-function nearestHostileStructure(s,owners=null){
-  const tc0=s.owned(0,'building','towncenter')[0]||s.players[0]?.start||{x:0,z:0};
-  const candidates=[];
-  for(let owner=1;owner<s.players.length;owner++){
-    if(!s.hostile(0,owner)||(owners&&!owners.includes(owner)))continue;
-    for(const b of baseStructures(s,owner))candidates.push(b);
+// The map and world view need only the target. Count bases for the HUD in
+// the same pass, without sorting a list of every enemy structure per frame.
+function baseTarget(sim,stage,progress){
+  const buildings=sim.candidatesFor('building');
+  const home=buildings.find(b=>b.owner===0&&b.type==='towncenter'&&b.hp>0)||sim.players[0]?.start||{x:0,z:0};
+  let hostile=0,targets=0,standing=0,total=0,left=0,nearest=null,best=Infinity;
+  for(let owner=1;owner<sim.players.length;owner++){
+    if(!sim.allied(0,owner))total++;
+    if(!sim.hostile(0,owner))continue;
+    hostile|=1<<owner;
+    if(!stage.targetOwners||stage.targetOwners.includes(owner))targets|=1<<owner;
   }
-  candidates.sort((a,b)=>Math.hypot(a.x-tc0.x,a.z-tc0.z)-Math.hypot(b.x-tc0.x,b.z-tc0.z));
-  return candidates[0]?{x:Math.round(candidates[0].x),z:Math.round(candidates[0].z)}:null;
+  for(const b of buildings){
+    const bit=1<<b.owner;
+    if(!(bit&hostile)||b.hp<=0||BASE_STRUCTURE_IGNORE.has(b.type))continue;
+    standing|=bit;
+    if(!(bit&targets))continue;
+    left++;
+    const distance=Math.hypot(b.x-home.x,b.z-home.z);
+    // Preserve the previous owner-first, then entity-order tie break.
+    if(distance<best||(distance===best&&b.owner<nearest.owner)){nearest=b;best=distance;}
+  }
+  if(progress){
+    let alive=0;
+    for(;standing;standing&=standing-1)alive++;
+    progress.text=`Enemy bases: ${alive}/${total} · ${left} buildings left`;
+  }
+  return nearest?{x:Math.round(nearest.x),z:Math.round(nearest.z)}:null;
 }
 const DIFFICULTY_ORDER=['story','normal','hard','brutal'];
 const meetsDifficulty=(sim,level)=>DIFFICULTY_ORDER.indexOf(sim.options.difficulty)>=DIFFICULTY_ORDER.indexOf(level);
@@ -72,8 +98,8 @@ function spawnReinforcements(sim,spec){
 export const CAMPAIGN_SCRIPTS={
   campaign1:{speaker:'Marshal Elian',intro:'Our people need a foothold before they need a war. Stock the settlement, raise another roof, and prepare a company to defend it.',
     stages:[
-      {title:'A settlement supplied',text:'Gather 250 resources and complete a third house.',done:s=>s.stats.gathered>=250&&completed(s,'house').length>=3,dialogue:'The storehouses are filling. A settlement survives through many hands; keep your workers safe.'},
-      {title:'A company assembled',text:'Field six land military units. Scouts do not count.',done:s=>army(s).length>=6,dialogue:'Your company is ready. Spears stop riders; a mixed army will survive longer than a single line of troops.'},
+      {title:'A settlement supplied',text:'Gather 250 resources and complete a third house.',progress:s=>'Supplies: '+Math.min(250,Math.floor(s.stats.gathered))+'/250 · Houses: '+Math.min(3,completed(s,'house').length)+'/3',done:s=>s.stats.gathered>=250&&completed(s,'house').length>=3,dialogue:'The storehouses are filling. A settlement survives through many hands; keep your workers safe.'},
+      {title:'A company assembled',text:'Field six land military units. Scouts do not count.',progress:s=>'Troops: '+Math.min(6,army(s).length)+'/6',done:s=>army(s).length>=6,dialogue:'Your company is ready. Spears stop riders; a mixed army will survive longer than a single line of troops.'},
       {title:'Clear the raider settlement',text:'Destroy the rival town center while protecting your own.',marker:{x:106,z:-90},done:conquered,dialogue:'The first frontier settlement stands. This land now has a future.'},
     ],optional:{text:'Finish with at least eight villagers alive.',done:s=>s.count(0,'unit','villager')>=8},
     events:[
@@ -114,7 +140,7 @@ export const CAMPAIGN_SCRIPTS={
     ]},
   campaign5:{speaker:'Marshal Elian',intro:'The enemy capital stands behind gates and stone. Bring siege engines, protect their crews, and open a route for the army.',
     stages:[
-      {title:'Assemble the siege train',text:'Field two siege engines. Rams, mangonels, and trebuchets count.',done:s=>army(s).filter(e=>['ram','catapult','trebuchet'].includes(e.type)).length>=2,dialogue:'The siege train is ready. Keep infantry beside it, and use healers to preserve the escort.'},
+      {title:'Assemble the siege train',text:'Field two siege engines. Rams, mangonels, and trebuchets count.',progress:s=>'Siege engines: '+Math.min(2,siegeCount(s))+'/2',done:s=>siegeCount(s)>=2,dialogue:'The siege train is ready. Keep infantry beside it, and use healers to preserve the escort.'},
       {title:'Breach the defenses',text:'Destroy the enemy gatehouse or a section of its starting wall.',marker:{x:102,z:-61},done:(s,q)=>q.defenses.some(id=>!s.get(id)),dialogue:'There is a breach in the line. Reinforce it before sending the siege engines toward the capital.'},
       {title:'End the northern campaign',text:'Destroy the rival town center and defend your own settlement.',marker:{x:106,z:-90},done:conquered,dialogue:'The capital has fallen. The northern war is won, though the work of rebuilding begins.'},
     ],optional:{text:'Finish with at least one siege engine surviving.',done:s=>army(s).some(e=>['ram','catapult','trebuchet'].includes(e.type))},
@@ -137,7 +163,7 @@ export const CAMPAIGN_SCRIPTS={
     ]},
   campaign7:{speaker:'Warden Ilya',intro:'The ember road is the only crossing through the cinder reach. Hold the ash pass, break the camp that feeds the raiders, and raze their settlement above the fields.',
     stages:[
-      {title:'Hold the ash pass',text:'Complete a watchtower near the marked pass, or move five land military units onto it.',marker:{x:0,z:0},done:s=>completed(s,'tower').some(e=>Math.hypot(e.x,e.z)<24)||army(s).filter(e=>Math.hypot(e.x,e.z)<16).length>=5,dialogue:'The pass is held. The cinder camp can no longer supply raiders freely.'},
+      {title:'Hold the ash pass',text:'Complete a watchtower near the marked pass, or move five land military units onto it.',marker:{x:0,z:0},progress:s=>'Troops on pass: '+Math.min(5,onPass(s))+'/5',done:s=>completed(s,'tower').some(e=>Math.hypot(e.x,e.z)<24)||onPass(s)>=5,dialogue:'The pass is held. The cinder camp can no longer supply raiders freely.'},
       {title:'Break the cinder camp',text:'Destroy all completed rival barracks in the ash fields.',marker:{x:94,z:-80},done:barracksCleared,dialogue:'The barracks is gone. The enemy capital stands exposed above the road.'},
       {title:'Raze the ember settlement',text:'Destroy the rival town center and keep your own settlement standing.',marker:{x:106,z:-90},done:conquered,dialogue:'The ember road is open, and the mountain frontier is yours.'},
     ],optional:{text:'Finish with at least eight villagers alive.',done:s=>s.count(0,'unit','villager')>=8},
@@ -148,7 +174,7 @@ export const CAMPAIGN_SCRIPTS={
     ]},
   campaign8:{speaker:'Forester Brann',intro:'The deepwood has swallowed the border road. Raise a lumber camp, break the rival barracks, and raze the woodfort.',
     stages:[
-      {title:'Raise a lumber camp',text:'Complete a lumber camp and maintain at least four land military units.',marker:{x:-82,z:96},done:s=>completed(s,'camp').length>0&&army(s).length>=4,dialogue:'The camp is cutting and your escort is ready. The deepwood will not give up its road without a fight.'},
+      {title:'Raise a lumber camp',text:'Complete a lumber camp and maintain at least four land military units.',marker:{x:-82,z:96},progress:s=>'Camp: '+Math.min(1,completed(s,'camp').length)+'/1 · Troops: '+Math.min(4,army(s).length)+'/4',done:s=>completed(s,'camp').length>0&&army(s).length>=4,dialogue:'The camp is cutting and your escort is ready. The deepwood will not give up its road without a fight.'},
       {title:'Break the garrison',text:'Destroy all completed rival barracks in the deepwood settlement.',marker:{x:94,z:-80},done:barracksCleared,dialogue:'The barracks is down. Their town center stands exposed beyond the tree line.'},
       {title:'Clear the woodfort',text:'Destroy the rival town center and keep your own settlement standing.',marker:{x:106,z:-90},done:conquered,dialogue:'The woodfort has fallen. The border road is open again.'},
     ],optional:{text:'Finish with at least ten villagers alive.',done:s=>s.count(0,'unit','villager')>=10},
@@ -173,7 +199,7 @@ export const CAMPAIGN_SCRIPTS={
     ]},
   campaign10:{speaker:'Queen Maren',intro:'The rival claim has been pressed to the last ridge above the shattered crown. Take the high ground, raise the Imperial banner, and end the northern war.',
     stages:[
-      {title:'Claim the high ground',text:'Complete a castle or watchtower on the marked ridge, or hold the summit with eight land military units.',marker:{x:0,z:0},done:holdsSummit,dialogue:'The ridge is yours. From here the whole valley is in sight, along with their castle.'},
+      {title:'Claim the high ground',text:'Complete a castle or watchtower on the marked ridge, or hold the summit with eight land military units.',marker:{x:0,z:0},progress:s=>'Troops on summit: '+Math.min(8,onSummit(s))+'/8',done:holdsSummit,dialogue:'The ridge is yours. From here the whole valley is in sight, along with their castle.'},
       {title:'Raise the Imperial banner',text:'Reach the Imperial Age.',done:s=>s.players[0].age>=3,dialogue:'The Imperial banner flies. Your rivals have lost the last advantage they held.'},
       {title:'Break the last claim',text:'Destroy the rival castle and town center.',marker:{x:106,z:-90},done:s=>conquered(s)&&(legacyCampaignReplay(s)||!s.count(1,'building','keep')),dialogue:'The last claim is broken. The highland frontier answers to one banner.'},
     ],optional:{text:'Finish with the ridge still held and twelve villagers alive.',done:s=>(legacyCampaignReplay(s)?completed(s,'keep').length>0||completed(s,'tower').length>0:holdsSummit(s))&&s.count(0,'unit','villager')>=12},
@@ -215,7 +241,7 @@ export const CAMPAIGN_SCRIPTS={
   campaign13:{speaker:'Lady Isolde',intro:'We have no town and no supplies, only our Sovereign and our royal guard. Fight through the Blackwood ambush, clear the raiders outside Oakhold, and liberate the walled village.',
     stages:[
       {title:'Liberate Oakhold',text:'Fight through the forest trail and destroy the Raider Barracks and Watchtower besieging Oakhold.',marker:{x:24,z:48},done:s=>!s.count(1,'building','barracks')&&!s.count(1,'building','tower'),onDone:s=>{triggerOakholdLiberation(s);},dialogue:'Oakhold’s gates open. The walled village and its ten villagers rally to your banner. Build up your town and march north.'},
-      {title:'Rebuild in Oakhold',text:'Grow Oakhold to 14 villagers and complete a Blacksmith, Stable, or Archery range.',marker:{x:-34,z:24},done:s=>s.count(0,'unit','villager')>=14&&(completed(s,'blacksmith').length>0||completed(s,'stable').length>0||completed(s,'range').length>0),dialogue:'Oakhold’s workshops are active again. Push north through the Blackwood trails toward Warlord Malrik’s citadel.'},
+      {title:'Rebuild in Oakhold',text:'Grow Oakhold to 14 villagers and complete a Blacksmith, Stable, or Archery range.',marker:{x:-34,z:24},progress:s=>'Villagers: '+Math.min(14,s.count(0,'unit','villager'))+'/14',done:s=>s.count(0,'unit','villager')>=14&&(completed(s,'blacksmith').length>0||completed(s,'stable').length>0||completed(s,'range').length>0),dialogue:'Oakhold’s workshops are active again. Push north through the Blackwood trails toward Warlord Malrik’s citadel.'},
       {title:'Topple Warlord Malrik',text:'Breach the northern Blackwood citadel and destroy Warlord Malrik’s town center.',marker:{x:108,z:-98},done:s=>!s.count(2,'building','towncenter'),dialogue:'Warlord Malrik has fallen. From a lone guard in the woods, you have reclaimed the Deepwood.'},
     ],optional:{text:'Keep your Sovereign alive through the entire mission.',done:s=>s.count(0,'unit','king')>0},
     events:[
@@ -291,10 +317,7 @@ export const CAMPAIGN_SCRIPTS={
         done:(s,q)=>q.elapsed>=VALE_HOLD_SECONDS&&s.stats.gathered>=VALE_SUPPLIES,
         dialogue:'Our terrace holds and the storehouses are stocked. Lead at least three soldiers across the Limestone Ford to seize the eastern bank.'},
       {title:'Seize the eastern bank',text:'Cross the Limestone Ford with at least three combat soldiers to claim the eastern bank staging ground. Scouts do not count.',marker:valeMuster(LIMESTONE_VALE),
-        done:s=>{
-          const {x,z}=valeMuster(s.options.map);
-          return army(s).filter(e=>Math.hypot(e.x-x,e.z-z)<10&&e.x>8).length>=3;
-        },
+        progress:s=>'Troops on bank: '+Math.min(3,onBank(s))+'/3',done:s=>onBank(s)>=3,
         dialogue:'The eastern bank is ours, and a mangonel is rolling out from our town. Clear Corvin’s toll watchpost, climb the eastern cliff ramp, and bring down his ridge castle.'},
       {title:'Storm Corvin’s ridge castle',text:'Breach Corvin’s ridge gate and destroy both his castle and town center.',targetOwners:[1],
         done:s=>!s.count(1,'building','keep')&&!s.count(1,'building','towncenter'),
@@ -356,8 +379,21 @@ const campaignBuildingTargets={
   campaign13:[[['barracks','tower'],1],null,['towncenter',2]],campaign14:[['towncenter',1,2],['keep',1,2],['towncenter',1,2]],
 };
 
-function campaignMarker(sim,q,stage){
+export function campaignMapMarker(sim,progress=null){
+  const q=sim.campaignState,script=CAMPAIGN_SCRIPTS[sim.options.mode];
+  if(!q||q.legacy||q.finished||!script)return null;
+  const stage=script.stages[Math.min(q.stage,script.stages.length-1)];
   const mode=sim.options.mode;
+  if(sim.mission?.actFive&&(q.stage>0||!stage.seconds)){
+    const target=baseTarget(sim,stage,progress);
+    if(target&&(mode!=='campaign18'||q.stage>0))return target;
+  }
+  if(mode==='campaign5'&&q.stage===1&&sim.battlefieldLayout>=2){
+    for(const id of q.defenses){
+      const gate=sim.get(id);
+      if(gate?.type==='gate')return {x:gate.x,z:gate.z};
+    }
+  }
   if(mode==='campaign20'){
     if(q.stage===1)return valeMuster(sim.options.map);
     if(q.stage===2&&sim.options.valeSettlements===1){
@@ -365,8 +401,8 @@ function campaignMarker(sim,q,stage){
       if(gate)return {x:gate.x,z:gate.z};
     }
   }
-  if(mode==='campaign4'&&q.stage<2||mode==='campaign18'&&q.stage===0){
-    const shrine=sim.entities.find(e=>e.kind==='shrine'&&!sim.allied(0,e.owner));
+  if(mode==='campaign4'||mode==='campaign18'&&q.stage===0){
+    const shrine=sim.candidatesFor('shrine').find(e=>!sim.allied(0,e.owner));
     if(shrine)return {x:shrine.x,z:shrine.z};
   }
   const target=campaignBuildingTargets[mode]?.[q.stage];
@@ -375,7 +411,8 @@ function campaignMarker(sim,q,stage){
     for(const type of Array.isArray(types)?types:[types])for(const owner of owners){
       if(mode==='campaign14'&&type==='keep'&&!sim.count(owner,'building','towncenter'))continue;
       if(type==='barracks'&&barracksMissions.has(mode)){
-        const target=rivalBarracks(sim)[0];
+        const barracks=rivalBarracks(sim),target=barracks[0];
+        if(progress)progress.text='Rival barracks remaining: '+barracks.length;
         return target?{x:target.x,z:target.z}:null;
       }
       const building=sim.owned(owner,'building',type)[0];
@@ -391,31 +428,15 @@ export function campaignObjective(sim){
   const sq=CAMPAIGN_SIDE_QUESTS[sim.options.mode]||null;
   const boss=CAMPAIGN_BOSSES[sim.options.mode]||null;
   const stage=script.stages[Math.min(q.stage,script.stages.length-1)];
-  let marker=campaignMarker(sim,q,stage);
-  if(sim.battlefieldLayout>=2&&sim.options.mode==='campaign5'&&q.stage===1){
-    const gate=q.defenses.map(id=>sim.get(id)).find(entity=>entity?.type==='gate');
-    if(gate)marker={x:gate.x,z:gate.z};
-  }
-  let progressText=sim.mission?.survival&&sim.wave>0?`Attackers still alive: ${sim.count(1,'unit')}`:'';
-  if(q.stage===1&&barracksMissions.has(sim.options.mode)){
-    progressText=`Rival barracks remaining: ${rivalBarracks(sim).length}`;
-  }
+  const progress={text:''},marker=campaignMapMarker(sim,progress);
+  let progressText=progress.text;
+  if(sim.mission?.survival&&sim.wave>0)progressText='Attackers still alive: '+sim.count(1,'unit');
+  if(stage.progress)progressText=stage.progress(sim);
   if(sim.options.mode==='campaign20'&&q.stage===2&&sim.options.valeSettlements===1){
     progressText='Use siege against the gate or breach the wall, then destroy the keep and town center.';
   }
   if(sim.options.mode==='campaign20'&&q.stage===0){
     progressText=`Supplies gathered: ${Math.min(VALE_SUPPLIES,Math.floor(sim.stats.gathered))}/${VALE_SUPPLIES}`;
-  }
-  if(sim.mission?.actFive){
-    const targetOwners=stage.targetOwners||sim.players.map((p,i)=>i).filter(i=>i>0&&sim.hostile(0,i));
-    const totalHostiles=sim.players.filter((p,i)=>i>0&&!sim.allied(0,i)).length;
-    const standingHostiles=sim.players.filter((p,i)=>i>0&&sim.hostile(0,i)&&!baseWiped(sim,i)).length;
-    const standingStructs=targetOwners.reduce((n,o)=>n+(sim.hostile(0,o)?baseStructures(sim,o).length:0),0);
-    if(q.stage>0||!stage.seconds){
-      const dyn=nearestHostileStructure(sim,stage.targetOwners||null);
-      if(dyn&&(sim.options.mode!=='campaign18'||q.stage>0))marker=dyn;
-      progressText=`Enemy bases: ${standingHostiles}/${totalHostiles} · ${standingStructs} buildings left`;
-    }
   }
   return {...stage,marker,progressText,index:q.stage,total:script.stages.length,optional:script.optional.text,cart:q.cartId?sim.get(q.cartId):null,fish:q.fish,elapsed:q.elapsed||0,sideQuest:sq?{id:sq.id,title:sq.title,text:sq.text,rewardText:sq.rewardText,done:!!q.sideQuestDone}:null,boss};
 }
