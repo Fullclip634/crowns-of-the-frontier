@@ -1,3 +1,4 @@
+import {campaignRulesVersion} from './campaign-balance.js';
 import {LIMESTONE_VALE,VALE_HOLD_SECONDS,VALE_SUPPLIES,valeMuster} from './limestone-vale.js';
 import {UNITS} from './data.js';
 import {CAMPAIGN_BOSSES,CAMPAIGN_SIDE_QUESTS,applyCampaignRelic,campaignSideQuestBaseline,campaignSideQuestDone,ironVanguardUnit} from './campaign-relics.js';
@@ -140,7 +141,7 @@ export const CAMPAIGN_SCRIPTS={
   campaign8:{speaker:'Forester Brann',intro:'The deepwood has swallowed the border road. Raise a lumber camp, break the rival barracks, and raze the woodfort.',
     stages:[
       {title:'Raise a lumber camp',text:'Complete a lumber camp and maintain at least four land military units.',marker:{x:-82,z:96},done:s=>completed(s,'camp').length>0&&army(s).length>=4,dialogue:'The camp is cutting and your escort is ready. The deepwood will not give up its road without a fight.'},
-      {title:'Break the garrison',text:'Destroy the rival barracks inside the deepwood settlement.',marker:{x:94,z:-80},done:s=>!s.count(1,'building','barracks'),dialogue:'The barracks is down. Their town center stands exposed beyond the tree line.'},
+      {title:'Break the garrison',text:'Destroy the rival barracks inside the deepwood settlement.',marker:{x:94,z:-80},done:(s,q)=>q.originalBarracks!=null?!(s.get(q.originalBarracks)?.hp>0):!s.count(1,'building','barracks'),dialogue:'The barracks is down. Their town center stands exposed beyond the tree line.'},
       {title:'Clear the woodfort',text:'Destroy the rival town center and keep your own settlement standing.',marker:{x:106,z:-90},done:conquered,dialogue:'The woodfort has fallen. The border road is open again.'},
     ],optional:{text:'Finish with at least ten villagers alive.',done:s=>s.count(0,'unit','villager')>=10},
     events:[
@@ -316,7 +317,7 @@ export const CAMPAIGN_SCRIPTS={
 
 function initializeStory(sim){
   const script=CAMPAIGN_SCRIPTS[sim.options.mode];if(!script)return;
-  if(!sim.options.replay)sim.options.campaignSimulation=1;
+  if(!sim.options.replay)sim.options.campaignSimulation=campaignRulesVersion(sim.options);
   const q=sim.campaignState={stage:0,stageAt:0,elapsed:0,fish:0,clock:0,finished:false,route:'objectives',history:[{time:0,speaker:script.speaker,text:script.intro}],defenses:sim.owned(1,'building').filter(e=>['wall','gate'].includes(e.type)).map(e=>e.id),optional:false,fired:[],resolved:[],sideQuestDone:false,relic:sim.options.relic||null,sideQuestBaseline:campaignSideQuestBaseline(sim.entities)};
   if(!legacyCampaignReplay(sim))rememberObjectiveBuildings(sim,q,sim.entities);
   if(script.cart){const cart=sim.addUnit('cart',0,script.cart.x,script.cart.z);cart.displayName=script.cart.name;q.cartId=cart.id;}
@@ -326,6 +327,9 @@ function initializeStory(sim){
 
 function rememberObjectiveBuildings(sim,q,entities){
   const mode=sim.options.mode,buildings=entities.filter(e=>e.hp>0&&e.kind==='building');
+  if(mode==='campaign8'&&sim.options.campaignSimulation>=2&&sim.options.difficulty==='story'){
+    q.originalBarracks??=buildings.find(e=>e.owner===1&&e.type==='barracks')?.id;
+  }
   if(mode==='campaign11')q.originalKeep??=buildings.find(e=>e.owner===0&&e.type==='keep')?.id;
   if(mode==='campaign12')q.originalPassDefenses??=buildings.filter(e=>e.owner===0&&['tower','wall','gate'].includes(e.type)).map(e=>e.id);
   if(mode==='campaign16')q.originalWatchtowers??=buildings.filter(e=>e.type==='tower'&&sim.hostile(0,e.owner)).map(e=>e.id);
@@ -356,6 +360,10 @@ function campaignMarker(sim,q,stage){
   if(mode==='campaign4'&&q.stage<2||mode==='campaign18'&&q.stage===0){
     const shrine=sim.entities.find(e=>e.kind==='shrine'&&!sim.allied(0,e.owner));
     if(shrine)return {x:shrine.x,z:shrine.z};
+  }
+  if(mode==='campaign8'&&q.stage===1&&q.originalBarracks!=null){
+    const barracks=sim.get(q.originalBarracks);
+    return barracks?.hp>0?{x:barracks.x,z:barracks.z}:null;
   }
   const target=campaignBuildingTargets[mode]?.[q.stage];
   if(target){
@@ -398,7 +406,8 @@ export function campaignObjective(sim){
       progressText=`Enemy bases: ${standingHostiles}/${totalHostiles} · ${standingStructs} buildings left`;
     }
   }
-  return {...stage,marker,progressText,index:q.stage,total:script.stages.length,optional:script.optional.text,cart:q.cartId?sim.get(q.cartId):null,fish:q.fish,elapsed:q.elapsed||0,sideQuest:sq?{id:sq.id,title:sq.title,text:sq.text,rewardText:sq.rewardText,done:!!q.sideQuestDone}:null,boss};
+  const text=q.stage===1&&q.originalBarracks!=null?'Destroy the original barracks marked in the deepwood settlement.':stage.text;
+  return {...stage,text,marker,progressText,index:q.stage,total:script.stages.length,optional:script.optional.text,cart:q.cartId?sim.get(q.cartId):null,fish:q.fish,elapsed:q.elapsed||0,sideQuest:sq?{id:sq.id,title:sq.title,text:sq.text,rewardText:sq.rewardText,done:!!q.sideQuestDone}:null,boss};
 }
 
 function captureCheckpoint(sim,campaignState){
@@ -572,7 +581,7 @@ export function installCampaigns(Simulation){
       sim.campaignCheckpoint=copy({...rest,barriers:data.barriers||[]});
     }else sim.campaignCheckpoint=checkpoint?copy(checkpoint):data.checkpointTag?copy(data):null;
     if(sim.campaignState&&!sim.campaignState.legacy&&!sim.options.replay){
-      sim.options.campaignSimulation=1;
+      sim.options.campaignSimulation??=1;
       const startingCheckpoint=sim.campaignCheckpoint;
       migrateCampaignOpening(sim,data,startingCheckpoint);
       if(startingCheckpoint?.campaignState?.stage===0)rememberObjectiveBuildings(sim,sim.campaignState,startingCheckpoint.entities);

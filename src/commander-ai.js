@@ -1,3 +1,4 @@
+import {campaignMasonryLimit} from './campaign-balance.js';
 import {LIMESTONE_VALE,VALE_AI_START} from './limestone-vale.js';
 import {UNITS,BUILDINGS,TECHS,AGE_COSTS,DIFFICULTIES,availableTo} from './data.js';
 import {customOpening,alliedSupport,customAttackTarget} from './allied-ai.js';
@@ -504,6 +505,7 @@ export function installCommanderAI(Simulation){
       if(player.age<TECHS[tech].age)continue;
       if(!unitUpgradePrerequisitesMet(player,tech))continue;
       if(player.tech[tech]>=Math.min(TECHS[tech].max,player.age+1))continue;
+      if(tech==='fortification'&&player.tech[tech]>=campaignMasonryLimit(this.options,owner))continue;
       // Fortifying an empty kingdom is wasted spending; only upgrade a real perimeter.
       if(tech==='fortifiedWall'&&!buildings.some(b=>b.type==='wall'||b.type==='gate'))continue;
       const allowQueued=isUnitUpgradeTech(tech);
