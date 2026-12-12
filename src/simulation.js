@@ -11,7 +11,7 @@ import {findPath,clearSegment,unitNavigationGrid,navigationRegions} from './navi
 import {installTactics,formationSlot,formationDestinations} from './tactics.js';
 import {installCommanderAI} from './commander-ai.js';
 import {installCampaigns} from './campaigns.js';
-import {installCustomBattle,normalizeBattle,BATTLE_SIZES,PLAYER_COLORS} from './custom-battle.js';
+import {installCustomBattle,normalizeBattle,BATTLE_SIZES} from './custom-battle.js';
 import {SpatialBuckets,forEachNearbyUnit} from './spatial-buckets.js';
 import {placementCollision,recordPlacementAppend} from './placement-obstacles.js';
 import {connectWall,restoreWallLinks,blockWallConnections,wallLinePoints,wallEndpointTree} from './walls.js';
@@ -47,7 +47,7 @@ import {unitAttackRange,ensureGuardPost,applyRallyOrder,alertNearbyDefenders,pic
 
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export const distance=(a,b)=>Math.sqrt((a.x-b.x)**2+(a.z-b.z)**2);
-const CELL=2, GRID=WORLD/CELL;
+const CELL=2;
 const FIELD_RECOVERY_DELAY=8,FIELD_RECOVERY_RADIUS=18,FIELD_RECOVERY_RATE=.015;
 const landGrids=new Map();
 
@@ -855,7 +855,7 @@ export class Simulation {
     const limit=this.halfWorld-9;
     for(let i=0;i<24;i++){const angle=this.rng()*Math.PI*2,r=12+this.rng()*23,x=clamp(tc.x+Math.cos(angle)*r,-limit,limit),z=clamp(tc.z+Math.sin(angle)*r,-limit,limit);if(this.buildValid(type,x,z,owner))return this.build(type,x,z,[worker.id],owner);}return false;
   }
-  tickAI(){const m=this.options.mode;if(this.options.multiplayer||['sandbox','tutorial','survival','endless'].includes(m)||this.mission?.survival)return;const owner=1,p=this.players[1],difficulty=DIFFICULTIES[this.options.difficulty],tc=this.owned(1,'building','towncenter')[0];if(!tc)return;
+  tickAI(){const m=this.options.mode;if(this.options.multiplayer||['sandbox','tutorial','survival','endless'].includes(m)||this.mission?.survival)return;const p=this.players[1],difficulty=DIFFICULTIES[this.options.difficulty],tc=this.owned(1,'building','towncenter')[0];if(!tc)return;
     this.assignEconomy(1);const workers=this.owned(1,'unit','villager');
     if(workers.length<22&&!tc.queue.some(q=>q.kind==='unit'))this.train(tc.id,'villager');
     if(this.capacity(1)-this.population(1)-this.reservedPopulation(1)<5&&!this.owned(1,'building','house').some(b=>b.progress<1))this.aiBuild('house');

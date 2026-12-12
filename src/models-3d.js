@@ -276,7 +276,7 @@ export function buildingModel(view,e){
     if(age>=3){for(const x of [-2.2,2.2]){b.rod(m.gold,[x,3.7,3.3],[x,5.5,3.3],.055);const banner=b.piece(view.geo.cloth3d,team,x,4.9,3.35,.65,1.25,1);banner.userData.flag=true;}b.piece(view.geo.dome3d,m.gold,0,7.9,-2.5,.65,.8,.65);}
   }else if(type==='mill'){
     cottage(view,g,o,0,-.4,3.6,3.8,5.1);
-    const blades=new THREE.Group(),a=builder(view,blades);
+    const blades=new THREE.Group();builder(view,blades);
     for(let i=0;i<4;i++){const arm=new THREE.Group(),r=builder(view,arm);r.rod(m.wood,[0,0,0],[0,3.1,0],.095);for(let k=0;k<5;k++)r.box(m.canvas,.28,1.35+k*.33,.02,.8,.2,.07);arm.rotation.z=i*Math.PI/2;blades.add(arm);}
     // Keep the whole swept blade volume forward of the gable and roof trim.
     // The catalogue pipeline authors its mounts in Blender after refinement.

@@ -122,45 +122,6 @@ export function biomeAccentGeometry(){
   geometry.computeBoundingBox();geometry.computeBoundingSphere();return geometry;
 }
 
-function accentPaletteFor(map){
-  const biome=terrainBiome(map);
-  if(isSnowBiome(map))return [0xc6d5dc,0x95adb4,0xdce6ea,0x7d9491];
-  if(biome.ash)return [0x4c403c,0x664c3d,0x3a3330,0x7c553b];
-  if(biome.sand)return [0xd8be78,0xc4a562,0x8f9468,0xe2cd94];
-  return [0xebd05a,0xf1ebd0,0xb29ad2,0x497336,0x628844,0xe0b553];
-}
-
-function scatterAccents(land,capacity){
-  if(!capacity)return [];
-  const rng=seededRandom(land.seed+4391),palette=accentPaletteFor(land.map),entries=[],edge=land.half-4;
-  const plant=(x,z,scale,height)=>{
-    if(Math.max(Math.abs(x),Math.abs(z))>edge||roadDistance(x,z,land,2.3)<2.3||bridgeFootprint(land.map,x,z,3.2))return;
-    const y=land.surfaceHeightAt(x,z);
-    if(y<.24)return;
-    entries.push({x,y,z,angle:rng()*Math.PI*2,scale,height,color:palette[Math.floor(rng()*palette.length)],shade:.84+rng()*.26});
-  };
-  const cluster=(x,z,r,n,lim)=>{
-    for(let i=0;i<n&&entries.length<lim;i++){
-      const a=rng()*Math.PI*2,d=Math.sqrt(rng())*r;
-      plant(x+Math.cos(a)*d,z+Math.sin(a)*d,.75+rng()*.70,.75+rng()*.65);
-    }
-  };
-  const roads=terrainRoadPaths(land),vergeLim=Math.floor(capacity*.34);
-  for(const road of roads){
-    const count=Math.max(2,Math.ceil(vergeLim/Math.max(1,roads.length)/4));
-    for(let i=0;i<count&&entries.length<vergeLim;i++){
-      const seg=road.segments[Math.floor(rng()*road.segments.length)],t=rng(),side=i%2?1:-1;
-      const off=side*(2.9+rng()*2.6)/Math.max(.001,Math.sqrt(seg.length));
-      cluster(seg.x+t*seg.dx-seg.dz*off,seg.z+t*seg.dz+seg.dx*off,1.8,4,vergeLim);
-    }
-  }
-  for(let i=0;i<capacity*2&&entries.length<capacity;i++){
-    const x=(rng()-.5)*edge*2,z=(rng()-.5)*edge*2;
-    cluster(x,z,2.1,2+Math.floor(rng()*4),capacity);
-  }
-  return entries;
-}
-
 function scatterCover(land,capacity){
   const rng=seededRandom(land.seed+19),biome=terrainBiome(land.map),winter=isSnowBiome(land.map);
   const meadow=!winter&&!biome.sand&&!biome.ash,entries=[],edge=land.half-3;

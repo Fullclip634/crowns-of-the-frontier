@@ -1,7 +1,7 @@
 import {WORLD} from './data.js';
-import {MAP_HALF,cameraMapBox} from './map-geometry.js';
+import {cameraMapBox} from './map-geometry.js';
 import {campaignObjective} from './campaigns.js';
-import {bridgeOuterHalfWidth,bridgeSpans,spanZ,spanOuterHalfWidth} from './bridge-layout.js';
+import {bridgeSpans,spanZ,spanOuterHalfWidth} from './bridge-layout.js';
 import {terrainBiome,isSnowBiome,isVolcanicBiome,treePalette} from './terrain-biomes.js';
 import {minimapFilterStyle} from './tactical-ux.js';
 

@@ -1,4 +1,4 @@
-import {BUILDINGS,UNITS} from './data.js';
+import {UNITS} from './data.js';
 import {mechanicalUnit} from './maintenance.js';
 
 export const DECAL_COLORS=Object.freeze({

@@ -61,7 +61,7 @@ export function buildDamagedStructureGeometry(baseGeometry,type,stage,options={}
   const geo=baseGeometry.clone();
   if(!geo.boundingBox)geo.computeBoundingBox();
   const bb=geo.boundingBox;
-  const minY=Math.min(0,bb.min.y),maxY=Math.max(1.2,bb.max.y);
+  const maxY=Math.max(1.2,bb.max.y);
   const height=Math.max(1,maxY);
   const spanX=Math.max(1,bb.max.x-bb.min.x);
   const spanZ=Math.max(1,bb.max.z-bb.min.z);
@@ -72,7 +72,7 @@ export function buildDamagedStructureGeometry(baseGeometry,type,stage,options={}
     let x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
     if(y<=.08)continue; // Keep buried terrain footings & ground base watertight!
 
-    let cutY=Infinity,scorch=1,leanX=0,leanZ=0;
+    let cutY,scorch=1,leanX=0,leanZ=0;
     const hFrac=Math.max(0,Math.min(1,y/height));
     const jag=Math.sin(x*9.4+z*7.1)*.16+Math.cos(x*17.2-z*13.6)*.09;
 

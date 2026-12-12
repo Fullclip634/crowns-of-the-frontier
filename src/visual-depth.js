@@ -4,7 +4,7 @@ import {applyBiomeAtmosphere,createSkyDome,updateSkyDome} from './sky-atmosphere
 import {ensureAtmosphereUniforms,applyAnalyticIblToMaterial} from './atmosphere-uniforms.js';
 import {UNITS} from './data.js';
 import {decorateMaterials} from './world-polish.js';
-import {nearViewport,markInstancePrefix} from './render-batches.js';
+import {nearViewport} from './render-batches.js';
 import {renderPosition} from './motion-smoothing.js';
 
 // Shared materials and one instanced shadow pass keep the depth cues affordable.

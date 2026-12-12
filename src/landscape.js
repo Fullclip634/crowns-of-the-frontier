@@ -1,6 +1,6 @@
 import {LIMESTONE_VALE,VALE_ART,isLimestoneVale} from './limestone-vale.js';
 import * as THREE from 'three';
-import {standardMaterial,nodeRuntime} from './render-runtime.js';
+import {standardMaterial} from './render-runtime.js';
 import {seededRandom} from './data.js';
 import {insideMap} from './map-geometry.js';
 import {GroundCover} from './ground-cover.js';
@@ -15,7 +15,7 @@ import {highlandsMeadow,terrainMeadow} from './terrain-fields.js';
 import {terrainClarityPixels} from './terrain-clarity.js';
 import {waterChannels,waterFords,fordAt} from './map-water.js';
 import {isSnowBiome,isAridBiome,isRockyBiome,isVolcanicBiome,isJungleBiome,terrainBiome} from './terrain-biomes.js';
-import {bridgeAt,bridgeDeckHeight,bridgeSpans,bridgeArtwork,bridgeRoadHalfWidth,bridgeOuterHalfWidth,spanZ,spanRoadHalfWidth,spanOuterHalfWidth} from './bridge-layout.js';
+import {bridgeAt,bridgeDeckHeight,bridgeSpans,bridgeArtwork,bridgeOuterHalfWidth,spanZ,spanRoadHalfWidth,spanOuterHalfWidth} from './bridge-layout.js';
 import {buildBridges} from './bridge-art.js';
 import {shadeBattlefieldFog} from './fog-surface.js';
 import {buildFrontierFeatures,updateFrontierFeatures} from './frontier-features.js';

@@ -1,4 +1,3 @@
-import {seededRandom} from './data.js';
 import {waterChannels,waterFords} from './map-water.js';
 import {bridgeSpans,spanRoadHalfWidth,spanZ} from './bridge-layout.js';
 import {terrainBiome,treePalette,isSnowBiome,isAridBiome,isVolcanicBiome,isJungleBiome} from './terrain-biomes.js';

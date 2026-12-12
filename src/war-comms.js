@@ -701,7 +701,7 @@ export class WarCommsController{
         return {ok:false,message:'Your ally needs a moment before sending another supply wagon.'};
       }
       let sent=false;
-      for(const {player,owner} of allies){
+      for(const {player} of allies){
         const gifts=[['food',150],['wood',150],['gold',100],['stone',100]];
         for(const [res,amt] of gifts){
           if((player.resources?.[res]||0)>=amt+120){
@@ -720,7 +720,7 @@ export class WarCommsController{
       return {ok:false,message:'Your ally does not have spare resources to send yet.'};
     }
 
-    let target={x:0,z:0};
+    let target;
     if(kind==='attack'){
       const enemies=this.activeEnemies(sim);
       const enemyTargets=enemies.flatMap(e=>sim.owned(e.owner,'building').filter(b=>b.hp>0&&!['wall','gate','farm'].includes(b.type))).sort((a,b)=>((a.type==='towncenter'||a.type==='keep')?-18:0)+Math.hypot(a.x-p0.x,a.z-p0.z)-(((b.type==='towncenter'||b.type==='keep')?-18:0)+Math.hypot(b.x-p0.x,b.z-p0.z)));

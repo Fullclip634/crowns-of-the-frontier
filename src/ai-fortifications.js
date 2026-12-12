@@ -91,7 +91,7 @@ function routable(sim,unit,target,range=0){
 export function fortificationRoutesSafe(sim,plan,owner,displaced=null,currentPiece=null,sharedPreview=null){
   const base=sim.get(plan.base);if(!base)return false;
   const preview=sharedPreview||plannedSimulation(sim,plan,owner),gate=plan.pieces[0],normal={x:Math.sin(plan.angle),z:Math.cos(plan.angle)};
-  const inside={x:gate.x-normal.x*9,z:gate.z-normal.z*9},outside={x:gate.x+normal.x*9,z:gate.z+normal.z*9};
+  const outside={x:gate.x+normal.x*9,z:gate.z+normal.z*9};
   for(const opening of plan.pieces.filter(piece=>piece.type==='gate')){
     const angle=opening.angle??plan.angle,n={x:Math.sin(angle),z:Math.cos(angle)},crossing=plan.layout==='perimeter'?5:9;
     const from={x:opening.x-n.x*crossing,z:opening.z-n.z*crossing},to={x:opening.x+n.x*crossing,z:opening.z+n.z*crossing};

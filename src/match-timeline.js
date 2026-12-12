@@ -139,7 +139,7 @@ export function matchSummaryMarkup(sim,result,{samples=[],tab='overview',metric=
     {id:'details',label:'Economy & Military'},
   ].map(t=>`<button type="button" class="summary-tab ${t.id===tab?'active':''}" data-summary-tab="${t.id}" aria-pressed="${t.id===tab}">${t.label}</button>`).join('');
 
-  let bodyHtml='';
+  let bodyHtml;
   if(tab==='overview'){
     bodyHtml=`<div class="result-stats">
       <div><strong>${formatTime(sim.time)}</strong><span>TIME IN BATTLE</span></div>

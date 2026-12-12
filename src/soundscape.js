@@ -36,7 +36,7 @@ function setParamSmooth(param,value,time,tc=.18){
 }
 
 export function installSoundscape(AudioEngine){
-  const p=AudioEngine.prototype,unlock=p.unlock,play=p.play,tick=p.tick;
+  const p=AudioEngine.prototype,unlock=p.unlock,play=p.play;
 
   p.unlock=function(){
     unlock.call(this);

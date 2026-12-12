@@ -1,6 +1,6 @@
 import {isLimestoneVale} from './limestone-vale.js';
 import {tacticalHeight,elevationVisionBonus,biomeVisionModifier} from './terrain-elevation.js';
-import {UNITS,BUILDINGS,DIFFICULTIES,TECHS} from './data.js';
+import {UNITS,BUILDINGS,TECHS} from './data.js';
 import {disembarkSlots} from './disembark.js';
 import {bridgeFootprint} from './bridge-layout.js';
 import {navigationRegions} from './navigation.js';

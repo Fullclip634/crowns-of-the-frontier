@@ -216,6 +216,13 @@
   #hud .selection-panel:not(.selection-expanded)>.hero-strip .hero-skill-btn strong{font-size:8.5px}
   #hud .selection-panel:not(.selection-expanded)>.hero-strip .hero-skill-btn small{font-size:7.5px}
 
+  /* Let the title give way before clipping Shelter or Auto gather. */
+  #hud .selection-panel:not(.selection-expanded):has(>.worker-actions)>.selection-title{
+    flex:0 1 auto;min-width:54px;
+  }
+  #hud .selection-panel:not(.selection-expanded)>.worker-actions{
+    flex:1 1 auto;min-width:min(182px,calc(100% - 140px));
+  }
   /* Building training & worker quick-actions */
   #hud .selection-panel>.worker-actions,#hud .selection-panel>.production-actions{
     flex:1 1 auto;min-width:0;

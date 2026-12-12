@@ -589,10 +589,10 @@ export class WorldView {
     const wind=this.atmosphereUniforms?.wind?.value;
     const remembered=menu?null:this.sim.resourceMemory;
     const renderEntities=!this.treeIndices?.size&&typeof this.sim.candidatesFor==='function'?this.sim.candidatesFor('nonWood'):this.sim.entities;
-    for(const entity of renderEntities){const e=remembered?.get(entity.id)??entity;let node=this.nodes.get(e.id);if(e.kind==='resource'&&e.type==='wood'){
+    for(const entity of renderEntities){const e=remembered?.get(entity.id)??entity;if(e.kind==='resource'&&e.type==='wood'){
         if(e.hp<=0&&this.treeIndices.has(e.id)){const i=this.treeIndices.get(e.id),dummy=new THREE.Object3D();dummy.scale.set(0,0,0);dummy.updateMatrix();this.treeTrunks.setMatrixAt(i,dummy.matrix);this.treeLeaves.setMatrixAt(i*2,dummy.matrix);this.treeLeaves.setMatrixAt(i*2+1,dummy.matrix);this.treeTrunks.instanceMatrix.needsUpdate=true;this.treeLeaves.instanceMatrix.needsUpdate=true;this.treeIndices.delete(e.id);}continue;
       }
-      const visible=menu||e.owner===0||e.kind==='shrine'||this.sim.isVisible(e.x,e.z)||((e.kind==='resource'||e.kind==='relic')&&this.sim.isExplored(e.x,e.z));node=sceneNodeFor(this,e,visible);if(!node)continue;
+      const visible=menu||e.owner===0||e.kind==='shrine'||this.sim.isVisible(e.x,e.z)||((e.kind==='resource'||e.kind==='relic')&&this.sim.isExplored(e.x,e.z));let node=sceneNodeFor(this,e,visible);if(!node)continue;
       if(node.userData.batch&&node.userData.unitVariant!==workerVisualTask(this,e)){releaseSceneNode(this,e,node);node=this.createNode(e);}
       node.visible=visible&&!e.embarked;
       // Hidden and embarked units keep their authoritative simulation state;

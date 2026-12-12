@@ -323,7 +323,6 @@ export class SelectionOverlays {
       if(e.embarked)return;
       seen.add(e.id);
 
-      const aff=selectionAffiliation(sim,e);
       const colorHex=selectionColorHex(sim,e,e.kind==='building');
       const water=!!(e.water||UNITS[e.type]?.naval);
 

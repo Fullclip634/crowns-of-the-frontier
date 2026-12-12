@@ -38,7 +38,7 @@ function waitForLiveFrame(video,timeoutMs=2800){
 async function openLiveStream(video){
   let lastError=null;
   for(const constraints of CAMERA_ATTEMPTS){
-    let stream=null;
+    let stream;
     try{
       stream=await navigator.mediaDevices.getUserMedia(constraints);
     }catch(error){
@@ -78,12 +78,12 @@ export async function startQrScanner(video,onResult,{onReady}={}){
     stream=await openLiveStream(video);
   }catch(error){
     if(error?.name==='NotAllowedError'||error?.name==='PermissionDeniedError'){
-      throw new Error('Camera access was blocked. Allow camera permission for this game, or use the paste box below.');
+      throw new Error('Camera access was blocked. Allow camera permission for this game, or use the paste box below.',{cause:error});
     }
     if(error?.message==='NO_FRAMES'){
-      throw new Error('Camera opened without a video picture. Close other camera apps or check camera permissions, or use the paste box below.');
+      throw new Error('Camera opened without a video picture. Close other camera apps or check camera permissions, or use the paste box below.',{cause:error});
     }
-    throw new Error('The camera could not start. Use the paste box below instead.');
+    throw new Error('The camera could not start. Use the paste box below instead.',{cause:error});
   }
   let stopped=false,timer=0,detector=null,decode=null;
   const stop=()=>{if(stopped)return;stopped=true;clearTimeout(timer);stopTracks(stream);video.srcObject=null;};

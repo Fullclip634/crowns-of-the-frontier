@@ -1,7 +1,7 @@
 import {mergeSnapshotEntities} from './snapshot-entities.js';
 import {customHostOptions} from './custom-host.js';
 import {refreshRoomLobby} from './lobby-ui.js';
-import {setUIText,difficultyLabel} from './ui-format.js';
+import {setUIText} from './ui-format.js';
 import {menuButtonCue} from './menu-audio.js';
 import {UI_ICONS as ICONS,uiIcon,uiVectorIcon,unitLineIcon,unitLineIconKey,buildingIcon,entityPortraitIcon,heroSkillIcon,productionIconKey,productionItemIcon} from './ui-icons.js';
 import {LanClient} from './network.js';
@@ -13,11 +13,10 @@ import './battle-chat.css';
 import {warCommsMarkup,WarCommsController} from './war-comms.js';
 import './war-comms.css';
 import {WEATHER_NAMES} from './weather.js';
-import {LIGHTING_MODES} from './day-night.js';
-import {battlePreset,normalizeBattle,BATTLE_SIZES,playerPalette} from './custom-battle.js';
+import {battlePreset,normalizeBattle,playerPalette} from './custom-battle.js';
 import {isSpectatingAI,spectatorActionAllowed} from './spectator-controls.js';
 import {installBattleZoomGuard} from './battle-zoom-guard.js';
-import {customBattleMarkup,readBattleSetup,updateBattlePreview,battleObjectiveMarkup,battleResultMarkup,roomLobbyMarkup} from './custom-battle-ui.js';
+import {customBattleMarkup,readBattleSetup,updateBattlePreview,battleObjectiveMarkup,roomLobbyMarkup} from './custom-battle-ui.js';
 import './style.css';
 import './interface.css';
 import './wall-placement.css';
@@ -70,7 +69,7 @@ import {appendKeyboardSettings,settingsBindings,activeControlsMarkup} from './ke
 import {insideMap,minimapPoint} from './map-geometry.js';
 import {drawMinimap} from './minimap.js';
 import {productionBuildings,trainingBuildings,trainAcrossBuildings} from './production.js';
-import {FRAME_RATES,normalizeFrameRate,targetFrameRate,FramePacer} from './frame-pacing.js';
+import {normalizeFrameRate,targetFrameRate,FramePacer} from './frame-pacing.js';
 import {SimulationPacer,SIMULATION_STEP} from './simulation-pacing.js';
 import {installGameUpdates} from './game-updates.js';
 import {updateResourceBar} from './resource-bar.js';
@@ -91,7 +90,7 @@ import {entityAffiliation,entityBarRatio,entityDisplayName,entityStatusText,insp
 import {AGE_ROMAN,resourceWorkerCounts,ageProgressState,globalProductionItems,updateGlobalQueueStrip,scoreboardMarkup,categorizedBuildMarkup,multiSelectCardsMarkup,queuedResearchStates,researchButtonMarkup,demolitionConfirmationMarkup,selectableHero} from './hud-macro.js';
 import {MINIMAP_FILTERS,TacticalAlerts,canRequestDemolition,resolveCommandDecalKind,resolveCursorState} from './tactical-ux.js';
 import {selectionDetailsMarkup,closeCompactCommands,toggleCompactCommands,toggleSelectionDetails,closeSelectionDetails,toggleMinimapSize,resetCompactHud,isCompactHUD,shouldAutoCollapseObjectives,watchObjectiveLayout,watchPlacementLayout} from './compact-hud.js';
-import {WORLD,AGES,UNITS,BUILDINGS,TECHS,MAPS,RELEASE,AGE_COSTS,FACTIONS,DIFFICULTIES,MODES,MISSIONS,costText,formatTime,availableTo,mapDefinition} from './data.js';
+import {AGES,UNITS,BUILDINGS,TECHS,MAPS,AGE_COSTS,FACTIONS,DIFFICULTIES,MODES,MISSIONS,costText,formatTime,availableTo,mapDefinition} from './data.js';
 
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))||fallback;}catch{return fallback;}};
@@ -130,7 +129,7 @@ document.querySelector('#app').innerHTML=`
 
 const worldEl=$('#world'),graphicsStatusEl=$('#graphics-status'),hudEl=$('#hud'),healthLayerEl=$('#health-layer'),weatherLabelEl=$('#weather-label'),weatherButtonEl=weatherLabelEl?.parentElement||null;
 let lastGraphicsBusy=null,lastGraphicsText='',lastWeatherText='',lastWeatherTitle='';
-let selectionKey='',productionKey='',objectiveKey='',renderedObjectiveKey='',controlGroupKey='',activeSubgroup=null,productionOpen=false,buildCategory='economy',scoreboardOpen=false,globalQueueKey='',scoreboardKey='',idleCycleIndex=0,tcCycleIndex=0,minimapFilter='all',pingMode=false,longPressTimer=0,longPressFired=false,alertClearTimer=0,atlasSelectedId=null,atlasActFilter='all',atlasFreeSelect=false,dialogueTimer=0;
+let selectionKey='',productionKey='',objectiveKey='',renderedObjectiveKey='',controlGroupKey='',activeSubgroup=null,productionOpen=false,buildCategory='economy',scoreboardOpen=false,scoreboardKey='',idleCycleIndex=0,tcCycleIndex=0,minimapFilter='all',pingMode=false,longPressTimer=0,longPressFired=false,alertClearTimer=0,atlasSelectedId=null,atlasActFilter='all',atlasFreeSelect=false,dialogueTimer=0;
 const tacticalAlerts=new TacticalAlerts(),matchTimeline=new MatchTimeline(),replayRecorder=new MatchReplayRecorder(),simWorker=new SimWorkerClient();
 let workerReplayRecord=null;
 const replayActions={
@@ -159,7 +158,7 @@ let unloadMode=false;
 let view,sim,playing=false,paused=false,speed=1,selection=[],buildType=null,attackMove=false,groups={},modal=null,uiTime=0,mapTime=0,accumulator=0,last=performance.now(),lastAutosave=0;
 const wallDraft=new WallPlacement();let wallPlaced=false,wallPlanAt=-Infinity,wallPlanKey='',wallPlan=null,wallControlsKey='';
 const simulationPacer=new SimulationPacer();
-let pointer=null,hover=null,keys=new Set(),touches=new Map(),pinch=null,portraitDismissed=false,setupOptions={faction:'alder',difficulty:'normal',map:'highlands',mapSize:'large',seed:Math.floor(Math.random()*999999)};
+let pointer=null,keys=new Set(),touches=new Map(),pinch=null,portraitDismissed=false,setupOptions={faction:'alder',difficulty:'normal',map:'highlands',mapSize:'large',seed:Math.floor(Math.random()*999999)};
 const chat=new BattleChatPanel($('#hud'),{send:(text,channel,requestId)=>net.chat(text,channel,requestId),onOpen:()=>{keys.clear();pointer=null;touches.clear();pinch=null;edgeScroll.reset();$('#selection-box').style.display='none';},onMessage:message=>{audio.play(message.channel==='team'?'chat-team':'chat-all');}});
 const warComms=new WarCommsController($('#hud'),{audio,settings,onPing:(x,z,kind,label)=>dropTacticalPing(x,z,kind,label)});
 
@@ -297,7 +296,7 @@ async function bootBattlefield(){
   const splash=startupSplash||(startupSplash=createStartupSplash($('#app')));
   if(landingEl){landingEl.inert=true;for(const b of landingEl.querySelectorAll('button'))b.disabled=true;}
   splash.setStatus(startupLabel,startupPercent);
-  let ready=false;
+  let ready;
   try{
     ready=await prepareBattlefield();
     while(!ready&&!startupFailure&&!renderClosed){
@@ -332,7 +331,7 @@ function withBattlefield(callback){
   splash.el.focus({preventScroll:true});
 
   startupAction=(async()=>{
-    let ready=false;
+    let ready;
     try{
       ready=await prepareBattlefield();
       while(!ready&&!startupFailure&&!renderClosed){
@@ -429,10 +428,6 @@ function updateAffordability(){
 function setSelection(ids){selectionKey='';selection=[...new Set(ids)].filter(id=>{const e=selectionEntity(id);return e&&!e.embarked;});const types=[...new Set(selected().map(e=>e.type))];if(!types.includes(activeSubgroup))activeSubgroup=types[0]||null;view.selection=new Set(selection);$('#selection-panel').scrollTop=0;$('#selection-panel').classList.remove('selection-expanded');const firstSelected=selection.length?selectionEntity(selection[0]):null;const firstLead=selection.map(id=>sim.get(id)).find(e=>e&&e.owner===0&&isHumanVoiceUnit(e));if(firstLead){audio.play('select');audio.voice?.('select',firstLead,sim.players[0]?.faction);}else if(firstSelected&&(firstSelected.kind==='building'||UNITS[firstSelected.type]?.naval)){audio.buildingSelect?.(firstSelected);}else{audio.play('select');}renderSelection();renderControlGroups();}
 function selectionEntity(id){return sim.resourceMemory?.get(id)??sim.get(id);}
 function selected(){return selection.map(selectionEntity).filter(Boolean);}
-function resourceAmountText(site){
-  const amount=Math.round(site.amount);
-  return sim.isVisible(site.x,site.z)?`${amount} remaining`:`${amount} last seen`;
-}
 function workers(){return selected().filter(e=>e.owner===0&&e.type==='villager').map(e=>e.id);}
 function updateCameraLabel(){const label=$('#camera-view-label');if(label)label.textContent=(CAMERA_PRESETS[settings.cameraPreset]||CAMERA_PRESETS.balanced).label;}
 let modalLoadSeq=0;
@@ -553,7 +548,7 @@ function startGame(options,save=null){
     toast('Match artwork could not load. Check your connection and try again.','warning');
   });
 }
-function activateGame(options,save,replayRec,game){clearChronicleOverlay();const willShowChronicle=Boolean(options?.showBriefing&&!save&&!activeReplay&&!net.active&&!game.options.multiplayer);if(willShowChronicle)openChronicleOverlay(game.options);simWorker.detach();workerReplayRecord=null;replayRecorder.detach();activeReplay=null;lastReplayRecord=null;$('#replay-banner')?.classList.add('hidden');chat.close(false);if(!net.active)chat.reset();resetCompactHud(document);objectivesUserToggled=false;objectiveChangedAt=0;audio.clearCombat();edgeScroll.reset();audio.lastThunder=undefined;tacticalMode=null;unloadMode=false;pingMode=false;tacticalAlerts.clear();minimapFilter='all';view.tacticalAlerts=tacticalAlerts;view.minimapFilter='all';for(const b of document.querySelectorAll('[data-map-filter]')){const on=b.dataset.mapFilter==='all';b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));}$('#map-flare-btn')?.classList.remove('active');$('#map-flare-btn')?.setAttribute('aria-pressed','false');$('#alert-line').innerHTML='';clearTimeout(alertClearTimer);productionOpen=false;productionKey='';scoreboardOpen=false;scoreboardKey='';globalQueueKey='';idleCycleIndex=0;tcCycleIndex=0;$('#production-panel').classList.add('hidden');$('#production-toggle').setAttribute('aria-expanded','false');$('#scoreboard-panel')?.classList.add('hidden');$('#scoreboard-toggle')?.setAttribute('aria-expanded','false');$('#global-queue-strip')?.classList.add('hidden');$('#hud').classList.remove('panels-hidden');$('[data-action=camera-panels]').setAttribute('aria-pressed','false');$('#landing').classList.add('hidden');closeModal();sim=game;if(replayRec){activeReplay=new ReplayDriver(replayRec,replayActions);$('#replay-banner')?.classList.remove('hidden');$('#replay-toggle-btn').disabled=false;setUIText($('#replay-toggle-btn'),'Pause');setUIText($('#replay-speed-btn'),'1×');}else{setupOptions={...setupOptions,...options};}
+function activateGame(options,save,replayRec,game){clearChronicleOverlay();const willShowChronicle=Boolean(options?.showBriefing&&!save&&!activeReplay&&!net.active&&!game.options.multiplayer);if(willShowChronicle)openChronicleOverlay(game.options);simWorker.detach();workerReplayRecord=null;replayRecorder.detach();activeReplay=null;lastReplayRecord=null;$('#replay-banner')?.classList.add('hidden');chat.close(false);if(!net.active)chat.reset();resetCompactHud(document);objectivesUserToggled=false;objectiveChangedAt=0;audio.clearCombat();edgeScroll.reset();audio.lastThunder=undefined;tacticalMode=null;unloadMode=false;pingMode=false;tacticalAlerts.clear();minimapFilter='all';view.tacticalAlerts=tacticalAlerts;view.minimapFilter='all';for(const b of document.querySelectorAll('[data-map-filter]')){const on=b.dataset.mapFilter==='all';b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));}$('#map-flare-btn')?.classList.remove('active');$('#map-flare-btn')?.setAttribute('aria-pressed','false');$('#alert-line').innerHTML='';clearTimeout(alertClearTimer);productionOpen=false;productionKey='';scoreboardOpen=false;scoreboardKey='';idleCycleIndex=0;tcCycleIndex=0;$('#production-panel').classList.add('hidden');$('#production-toggle').setAttribute('aria-expanded','false');$('#scoreboard-panel')?.classList.add('hidden');$('#scoreboard-toggle')?.setAttribute('aria-expanded','false');$('#global-queue-strip')?.classList.add('hidden');$('#hud').classList.remove('panels-hidden');$('[data-action=camera-panels]').setAttribute('aria-pressed','false');$('#landing').classList.add('hidden');closeModal();sim=game;if(replayRec){activeReplay=new ReplayDriver(replayRec,replayActions);$('#replay-banner')?.classList.remove('hidden');$('#replay-toggle-btn').disabled=false;setUIText($('#replay-toggle-btn'),'Pause');setUIText($('#replay-speed-btn'),'1×');}else{setupOptions={...setupOptions,...options};}
   if(net.active&&save?.options?.spectator===true)sim.options.spectator=true;
   $('#world').classList.add('world-poster');presentingMatch=null;
   if(net.active&&save?.visible){sim.visible=save.visible;sim.explored=save.explored;}
@@ -710,7 +705,6 @@ function confirmWallPlacement(){
   if(buildType!=='wall')return;updateWallPlacement(true);if(!wallPlan.canBuild)return;const plan=wallPlan,built=sim.buildWallDraft(plan.start,plan.end,workers());
   if(built===true||Array.isArray(built)&&built.length){wallPlaced=true;wallDraft.clear();wallPlan=null;wallPlanKey='';view.wallPreview?.hide();updateWallPlacement(true);toast(built===true?'Wall construction requested.':`${built.length} wall ${built.length===1?'section':'sections'} ordered. ${touchDevice?'Tap':'Click'} a new start or choose Done.`);renderHUD();}
 }
-function attributes(e){return inspectorStatsMarkup(sim,e);}
 function applyAccessibility(){document.documentElement.classList.toggle('high-contrast',!!settings.highContrast);document.documentElement.classList.toggle('reduced-motion',!!settings.reducedMotion);}
 function refreshShortcutLabels(){for(const button of document.querySelectorAll('[data-action],[data-keybind-action]')){const key=settings.bindings[button.dataset.keybindAction||button.dataset.action];if(key){const label=keyLabel(key);if(button.id!=='idle-villager-pill')button.title=button.title.replace(/ \([^)]*\)$/,'')+' ('+label+')';const badge=button.querySelector('.cmd-key');if(badge)badge.textContent=label.length<=3?label.toUpperCase():label.slice(0,3).toUpperCase();}}}
 applyAccessibility();refreshShortcutLabels();
@@ -876,7 +870,7 @@ async function menuReturn(){
     leavingMatch=false;
     if(!saved){if(sim===match)toast('Your kingdom could not be saved. The match is still open.','warning');return false;}
   }
-  pendingLocalLaunch=null;clearChronicleOverlay();warComms.reset(null);audio.clearCombat();simWorker.detach();workerReplayRecord=null;replayRecorder.detach();activeReplay=null;$('#replay-banner')?.classList.add('hidden');if(net.active)net.leave();closeModal();playing=false;paused=false;exploringEnd=false;lastEndResult=null;$('#explore-banner')?.classList.add('hidden');clearCommanderDialogue();cancelBuild();pingMode=false;tacticalAlerts.clear();$('#alert-line').innerHTML='';clearTimeout(alertClearTimer);selection=[];view.selection.clear();controlGroupKey='';activeSubgroup=null;scoreboardOpen=false;scoreboardKey='';globalQueueKey='';renderedObjectiveKey='';$('#scoreboard-panel')?.classList.add('hidden');$('#global-queue-strip')?.classList.add('hidden');$('#control-groups-bar')?.classList.add('hidden');$('#hud').classList.add('hidden');$('#landing').classList.remove('hidden');$('#world').classList.add('world-poster');presentingMatch=null;refreshLanding();applyHudPreferences();updateRotate();return true;
+  pendingLocalLaunch=null;clearChronicleOverlay();warComms.reset(null);audio.clearCombat();simWorker.detach();workerReplayRecord=null;replayRecorder.detach();activeReplay=null;$('#replay-banner')?.classList.add('hidden');if(net.active)net.leave();closeModal();playing=false;paused=false;exploringEnd=false;lastEndResult=null;$('#explore-banner')?.classList.add('hidden');clearCommanderDialogue();cancelBuild();pingMode=false;tacticalAlerts.clear();$('#alert-line').innerHTML='';clearTimeout(alertClearTimer);selection=[];view.selection.clear();controlGroupKey='';activeSubgroup=null;scoreboardOpen=false;scoreboardKey='';renderedObjectiveKey='';$('#scoreboard-panel')?.classList.add('hidden');$('#global-queue-strip')?.classList.add('hidden');$('#control-groups-bar')?.classList.add('hidden');$('#hud').classList.add('hidden');$('#landing').classList.remove('hidden');$('#world').classList.add('world-poster');presentingMatch=null;refreshLanding();applyHudPreferences();updateRotate();return true;
 }
 // The browser only offers installation once it has decided the page qualifies.
 // Keep that event so the landing screen can offer it in place. An install button
@@ -1206,7 +1200,7 @@ function bindBattlefieldInput(){const canvas=view.renderer.domElement;canvas.add
     clearTimeout(longPressTimer);longPressFired=false;
     if(pointer.touch&&!buildType&&!pingMode&&!attackMove&&!tacticalMode){const lx=e.clientX,ly=e.clientY;longPressTimer=setTimeout(()=>{if(!pointer||pointer.dragged||pointer.pinched)return;const hit=view.pick(lx,ly)||touchUnitAt(view,lx,ly);if(hit){longPressFired=true;setSelection([hit.id]);}},420);}
   });
-  canvas.addEventListener('pointermove',e=>{hover={x:e.clientX,y:e.clientY};if(!playing||(paused&&!exploringEnd)){view.hoverEntityId=null;updateWorldCursor(null);return;}if(e.pointerType!=='touch'&&!pointer&&!buildType&&!exploringEnd){const now=performance.now();if(now-hoverPickAt>=70){hoverPickAt=now;const hit=view.pick(e.clientX,e.clientY);view.hoverEntityId=hit?.id??null;updateWorldCursor(hit);}}const p=buildType==='gate'?placementPointerPoint(e):view.groundPoint(e.clientX,e.clientY);if(buildType&&(buildType!=='wall'||!wallDraft.start&&!wallDraft.panning)){const preview=placementPreview(buildType,p);if(preview)view.showGhost(buildType,preview.x,preview.z,preview.valid,preview.angle);else view.hideGhost();}
+  canvas.addEventListener('pointermove',e=>{if(!playing||(paused&&!exploringEnd)){view.hoverEntityId=null;updateWorldCursor(null);return;}if(e.pointerType!=='touch'&&!pointer&&!buildType&&!exploringEnd){const now=performance.now();if(now-hoverPickAt>=70){hoverPickAt=now;const hit=view.pick(e.clientX,e.clientY);view.hoverEntityId=hit?.id??null;updateWorldCursor(hit);}}const p=buildType==='gate'?placementPointerPoint(e):view.groundPoint(e.clientX,e.clientY);if(buildType&&(buildType!=='wall'||!wallDraft.start&&!wallDraft.panning)){const preview=placementPreview(buildType,p);if(preview)view.showGhost(buildType,preview.x,preview.z,preview.valid,preview.angle);else view.hideGhost();}
     if(touches.has(e.pointerId))touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(pinch){if(touches.size===2){const pts=[...touches.values()],d=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);if(pinch.distance!==null)view.zoomBy((pinch.distance-d)*.1);pinch.distance=d;}return;}
     if(!pointer||pointer.pinched)return;const dx=e.clientX-pointer.lastX,dy=e.clientY-pointer.lastY;if(Math.hypot(e.clientX-pointer.x,e.clientY-pointer.y)>8)pointer.dragged=true;

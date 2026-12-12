@@ -89,7 +89,7 @@ export async function transitionRendererQuality(view,quality,prepare,rebuild,cap
     if(!latest()){if(!view.renderingReleased&&!graphicsNeedsReload(view.graphicsFatal))restore();return false;}
     applyRendererQuality(view,quality);view.graphicsBaseline={...rendererTargets(view),quality};view.graphicsFatal=null;view.graphicsRestoredQuality=null;return true;
   }catch(error){
-    if(!view.renderingReleased&&!graphicsNeedsReload(view.graphicsFatal)&&(mutated||owns())){try{restore();}catch(recovery){throw new AggregateError([error,recovery],'The graphics change and its recovery both failed.');}}
+    if(!view.renderingReleased&&!graphicsNeedsReload(view.graphicsFatal)&&(mutated||owns())){try{restore();}catch(recovery){throw new AggregateError([error,recovery],'The graphics change and its recovery both failed.',{cause:recovery});}}
     throw error;
   }
   finally{checkpoint?.release();if(view.graphicsRebuilding===request)view.graphicsRebuilding=null;unlock?.();if(owns())view.graphicsLoading=null;}

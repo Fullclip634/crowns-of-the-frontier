@@ -1,6 +1,6 @@
 import {BUILDINGS,seededRandom} from './data.js';
 import {PLAYER_COLORS} from './custom-battle.js';
-import {addNaturalBarrier,addCliffRidge,addCurvedCliffChain,addMountainMassif,addDenseForestBelt,buildNaturalFortifiedBase,buildWoodlandCampPerimeter,buildWoodlandGladePocket,connectCliffPassWall,scatterBiomeCliffs,applyMapGeography} from './terrain-barriers.js';
+import {addCliffRidge,addCurvedCliffChain,addMountainMassif,addDenseForestBelt,buildNaturalFortifiedBase,buildWoodlandCampPerimeter,buildWoodlandGladePocket,connectCliffPassWall,scatterBiomeCliffs,applyMapGeography} from './terrain-barriers.js';
 import {plantStartingForests} from './starting-forests.js';
 import {groupFieldForests} from './field-forests.js';
 import {seedDeerHerds} from './wildlife.js';

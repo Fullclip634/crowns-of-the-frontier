@@ -16,7 +16,7 @@ function containingBuildings(sim,unit){
 // A foundation can cover a unit already standing there. Let that unit leave
 // the containing ordinary buildings, without opening them for other troops.
 export function unitNavigationGrid(sim,unit,normalOverride=null){
-  const naval=!!sim.unitDefinition(unit).naval,source=normalOverride||sim.grid(unit.owner,naval),cell=sim.cell(unit.x,unit.z),size=sim.gridSize;
+  const naval=!!sim.unitDefinition(unit).naval,source=normalOverride||sim.grid(unit.owner,naval),size=sim.gridSize;
   if(naval)return source;const normal=bridgeNavigationGrid(sim,unit,source);
   const containing=containingBuildings(sim,unit);
   if(!containing.length)return normal;

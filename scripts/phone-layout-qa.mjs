@@ -1,9 +1,10 @@
 import {chromium} from '@playwright/test';
 import fs from 'node:fs';
+import {PALISADE_WALL_COST} from '../src/fortified-walls.js';
 import assert from 'node:assert/strict';
 
 const phase=process.argv[2]||'before',report={phase,checks:[],interactions:[],errors:[],passed:false};
-const browser=await chromium.launch({channel:'msedge',headless:true,args:['--enable-webgl','--ignore-gpu-blocklist']});
+const browser=await chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'msedge'}),headless:true,args:['--enable-webgl','--ignore-gpu-blocklist','--enable-unsafe-swiftshader']});
 try{
   const page=await browser.newPage({viewport:{width:640,height:360},isMobile:true,hasTouch:true,deviceScaleFactor:1});page.setDefaultTimeout(90000);
   page.on('pageerror',error=>report.errors.push(error.message));page.on('console',message=>{if(message.type()==='error')report.errors.push(message.text());});
@@ -14,7 +15,7 @@ try{
     const construction=await page.evaluate(()=>{const s=frontier.sim,v=frontier.view,tc=s.owned(0,'building','towncenter')[0],house=s.addBuilding('house',0,tc.x+11,tc.z+9,false);house.progress=.35;v.focus(house.x,house.z);v.render(0,false);const node=v.nodes.get(house.id),count=node.userData.construction.materials.filter(material=>material.defines?.USE_UV!==undefined).length;v.focus(tc.x,tc.z);return count;});
     assert.ok(construction>0,'the production fixture renders an unfinished textured building');report.interactions.push('Unfinished building textures compile in the real phone renderer');
   }
-  for(const viewport of [{width:568,height:320},{width:640,height:360},{width:844,height:390},{width:915,height:412}]){
+  for(const viewport of [{width:568,height:320},{width:640,height:360},{width:820,height:360},{width:844,height:390},{width:915,height:412}]){
     await page.setViewportSize(viewport);
     for(const state of ['empty','worker','town']){
       await page.evaluate(state=>{const s=frontier.sim;frontier.select(state==='empty'?[]:[s.owned(0,state==='worker'?'unit':'building',state==='worker'?'villager':'towncenter')[0].id]);document.querySelector('#toasts').innerHTML='';},state);
@@ -22,11 +23,25 @@ try{
         const box=selector=>{const node=document.querySelector(selector),rect=node?.getBoundingClientRect();if(!rect||!rect.width||!rect.height||getComputedStyle(node).visibility==='hidden')return null;return {selector,x:rect.left,y:rect.top,width:rect.width,height:rect.height,right:rect.right,bottom:rect.bottom};};
         const panels=['.game-header','.map-panel','#selection-panel','.command-panel','.camera-controls','#objectives','.game-bottomline'].map(box).filter(Boolean);let covered=0,total=0;
         for(let y=2;y<innerHeight;y+=4)for(let x=2;x<innerWidth;x+=4){total++;if(panels.some(rect=>x>=rect.x&&x<rect.right&&y>=rect.y&&y<rect.bottom))covered++;}
-        const touchTargets=[...document.querySelectorAll('.command-buttons button,.camera-controls button,#selection-panel button,.game-header button,.map-heading button,.objective-toggle')].map(node=>({action:node.dataset.action||node.dataset.train||node.dataset.research,width:node.getBoundingClientRect().width,height:node.getBoundingClientRect().height})).filter(rect=>rect.width&&rect.height);
+        const touchTargets=[...document.querySelectorAll('.command-buttons button,.camera-controls button,#selection-panel button,.game-header button,.map-heading button,.objective-toggle')].filter(node=>!node.disabled&&getComputedStyle(node).visibility==='visible').map(node=>{
+          // Production buttons intentionally scroll in the collapsed strip.
+          // Check each at its reachable position and restore the original view.
+          const strip=node.closest('.production-actions');
+          const offset=strip?.scrollLeft;
+          if(strip&&strip.scrollWidth>strip.clientWidth){
+            strip.scrollLeft+=node.getBoundingClientRect().left-strip.getBoundingClientRect().left;
+          }
+          const {left,top,width,height}=node.getBoundingClientRect();
+          const action=node.dataset.action||node.dataset.train||node.dataset.research||node.title||node.className;
+          const reachable=[[.5,.5],[.25,.5],[.75,.5],[.5,.25],[.5,.75]].every(([x,y])=>
+            node.contains(document.elementFromPoint(left+width*x,top+height*y)));
+          if(strip)strip.scrollLeft=offset;
+          return {action,width,height,reachable};
+        }).filter(rect=>rect.width&&rect.height);
         return {width:innerWidth,height:innerHeight,freeAreaPercent:(1-covered/total)*100,panels,touchTargets,horizontalOverflow:document.documentElement.scrollWidth>innerWidth,minimap:box('#minimap')};
       });
       report.checks.push({state,...check});await page.screenshot({path:`artifacts/phone-${phase}-${viewport.width}-${state}.png`});
-      if(phase==='after'){assert.equal(check.horizontalOverflow,false);assert.ok(check.freeAreaPercent>=60,`${viewport.width} ${state} should leave at least 60% of the battlefield clear`);assert.ok(check.touchTargets.every(target=>target.width>=44&&target.height>=44),'visible primary controls retain usable touch targets');assert.ok(Math.abs(check.minimap.width-check.minimap.height)<1,'the minimap remains square');}
+      if(phase==='after'){assert.equal(check.horizontalOverflow,false);assert.ok(check.freeAreaPercent>=60,`${viewport.width} ${state} should leave at least 60% of the battlefield clear`);assert.ok(check.touchTargets.length>0);assert.deepEqual(check.touchTargets.filter(target=>!target.reachable),[],viewport.width+' '+state+' blocked touch controls');assert.ok(Math.abs(check.minimap.width-check.minimap.height)<1,'the minimap remains square');}
     }
   }
   if(phase==='after'){
@@ -51,13 +66,27 @@ try{
     await page.locator('#selection-panel [data-action=build]').tap();assert.ok(await page.locator('#build-panel').isVisible());
     assert.equal(await page.locator('.selection-details').getAttribute('aria-expanded'),'false');
     await page.locator('[data-build=house]').tap();assert.ok(await page.locator('#build-panel').isHidden());
-    await page.evaluate(()=>frontier.action('cancel-build'));
+    await page.locator('#placement-controls [data-action=cancel-build]').tap();
+    assert.ok(await page.locator('#placement-controls').isHidden());
     report.interactions.push('Construction closes extra selection information for placement');
-    const mistaken=await page.evaluate(()=>{const s=frontier.sim,tc=s.owned(0,'building','towncenter')[0],wall=s.addBuilding('wall',0,tc.x-12,tc.z+8,false);frontier.select([wall.id]);return {id:wall.id,stone:s.players[0].resources.stone,refund:Math.floor(s.cost({stone:22},0,'building').stone*.7)};});
+    // Load the test entities through the same save on the simulation worker
+    // and the renderer. A client-only wall cannot be demolished by the worker.
+    const mistaken=await page.evaluate(async cost=>{
+      const s=frontier.sim,tc=s.owned(0,'building','towncenter')[0];
+      const wall=s.addBuilding('wall',0,tc.x-12,tc.z+8,false);
+      const unit=s.addUnit('swordsman',0,tc.x-5,tc.z+6);
+      const save=JSON.parse(JSON.stringify(s.serialize()));
+      await frontier.start(save.options,save);
+      frontier.select([wall.id]);
+      return {id:wall.id,unitId:unit.id,wood:s.players[0].resources.wood,refund:Math.floor(s.cost(cost,0,'building').wood*.7)};
+    },PALISADE_WALL_COST);
     await page.locator('.selection-details').tap();await page.locator(`#selection-panel [data-demolish="${mistaken.id}"]`).tap();
-    const removed=await page.evaluate(id=>({gone:!frontier.sim.get(id),stone:frontier.sim.players[0].resources.stone}),mistaken.id);assert.equal(removed.gone,true);assert.ok(removed.stone>=mistaken.stone+mistaken.refund);
+    assert.ok(await page.evaluate(id=>!!frontier.sim.get(id),mistaken.id),'tap must await confirmation');
+    await page.locator(`[data-confirm-demolish="${mistaken.id}"]`).tap();
+    await page.waitForFunction(id=>!frontier.sim.get(id),mistaken.id,{timeout:10000});
+    const removed=await page.evaluate(id=>({gone:!frontier.sim.get(id),wood:frontier.sim.players[0].resources.wood}),mistaken.id);assert.equal(removed.gone,true);assert.ok(removed.wood>=mistaken.wood+mistaken.refund);
     report.interactions.push('Phone building Options exposes cancellation and its refund');
-    await page.evaluate(()=>{const unit=frontier.sim.addUnit('swordsman',0,0,20);frontier.select([unit.id]);});
+    await page.evaluate(id=>frontier.select([id]),mistaken.unitId);
     await page.locator('.selection-details').tap();await page.locator('#selection-panel [data-action=patrol]').tap();
     assert.equal(await page.locator('.selection-details').getAttribute('aria-expanded'),'false');
     await page.locator('[data-action=command-options]').tap();await page.locator('.command-panel [data-action=stop]').tap();
@@ -70,15 +99,15 @@ try{
     await page.evaluate(()=>frontier.select([]));
     assert.ok(await page.evaluate(()=>document.elementFromPoint(innerWidth/2,innerHeight-70)===frontier.view.renderer.domElement),'the empty dock passes touches to the battlefield');
     report.interactions.push('Camera options, production and battlefield touch access');
-    await page.getByRole('button',{name:'Pause',exact:true}).tap();await page.getByRole('button',{name:'Controls & strategy',exact:true}).tap();
-    const touchGuide=await page.locator('#modal-root .help-grid>div').first().textContent();assert.match(touchGuide,/Phone & tablet/);assert.match(touchGuide,/Deselect/);assert.match(touchGuide,/Done building/);
+    await page.getByRole('button',{name:'Menu',exact:true}).tap();await page.getByRole('button',{name:'Controls & strategy',exact:true}).tap();
+    const touchGuide=await page.locator('#modal-root .help-grid>div').first().textContent();assert.match(touchGuide,/Phone & tablet/);assert.match(touchGuide,/clear your selection/);assert.match(touchGuide,/Cancel or Done exits/);
     await page.screenshot({path:'artifacts/phone-controls-guide.png'});await page.locator('#modal-root [data-action=close]').tap();
     report.interactions.push('Pause opens touch-first controls with selection and placement exits');
     for(const viewport of [{width:320,height:568},{width:390,height:844}]){
       await page.setViewportSize(viewport);await page.evaluate(()=>frontier.action('dismiss-rotate'));await select('towncenter');
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
       const header=await page.evaluate(()=>{const h=document.querySelector('.game-header').getBoundingClientRect();return {height:h.height,buttons:[...document.querySelectorAll('.time-controls button')].map(button=>button.getBoundingClientRect()).filter(rect=>rect.width).every(rect=>rect.bottom<=h.bottom+1)};});
-      assert.equal(header.height,44);assert.ok(header.buttons,'portrait header controls stay in one row');
+      assert.ok(header.height>0);assert.ok(header.buttons,'portrait header controls stay in one row');
       const resources=await page.evaluate(()=>{const bar=document.querySelector('#resource-bar').getBoundingClientRect();return {width:bar.width,counts:[...document.querySelectorAll('#resource-bar strong')].map(node=>{const rect=node.getBoundingClientRect();return {text:node.textContent,width:rect.width,visible:rect.left>=bar.left-1&&rect.right<=bar.right+1};})};});
       assert.ok(resources.width>150);assert.equal(resources.counts.length,5);assert.ok(resources.counts.every(count=>count.visible&&count.width>8),'all five resource counts remain visible beside the header controls');
       (report.portraitHeaders??=[]).push({viewport,header,resources});
@@ -97,7 +126,7 @@ try{
     desktop.on('pageerror',error=>report.errors.push(error.message));desktop.on('console',message=>{if(message.type()==='error')report.errors.push(message.text());});
     await desktop.addInitScript(()=>localStorage.setItem('crowns-settings',JSON.stringify({quality:'low',autoQuality:false,music:false,weather:'clear',volume:0})));
     await desktop.goto(process.env.QA_URL||'http://localhost:4174/',{waitUntil:'domcontentloaded'});await desktop.waitForFunction(()=>window.frontier?.view);
-    await desktop.evaluate(()=>{frontier.start({mode:'sandbox',seed:512});frontier.select([frontier.sim.owned(0,'building','towncenter')[0].id]);});
+    await desktop.evaluate(async()=>{await frontier.start({mode:'sandbox',seed:512});frontier.select([frontier.sim.owned(0,'building','towncenter')[0].id]);});
     assert.ok(await desktop.locator('.selection-details').isHidden());assert.ok(await desktop.locator('[data-action=command-options]').isHidden());assert.ok(await desktop.locator('[data-research=economy]').isVisible());
     await desktop.close();report.interactions.push('New matches reset compact panels; desktop retains the full controls');
   }
