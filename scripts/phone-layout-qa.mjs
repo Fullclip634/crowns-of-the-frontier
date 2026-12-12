@@ -1,5 +1,6 @@
 import {chromium} from '@playwright/test';
 import fs from 'node:fs';
+import {Simulation} from '../src/simulation.js';
 import {PALISADE_WALL_COST} from '../src/fortified-walls.js';
 import assert from 'node:assert/strict';
 
@@ -78,21 +79,21 @@ try{
     await page.locator('#placement-controls [data-action=cancel-build]').tap();
     assert.ok(await page.locator('#placement-controls').isHidden());
     report.interactions.push('Construction closes extra selection information for placement');
-    // Load the test entities through the same save on the simulation worker
-    // and the renderer. A client-only wall cannot be demolished by the worker.
-    const mistaken=await page.evaluate(async cost=>{
-      const s=frontier.sim,tc=s.owned(0,'building','towncenter')[0];
-      const wall=s.addBuilding('wall',0,tc.x-12,tc.z+8,false);
-      const unit=s.addUnit('swordsman',0,tc.x-5,tc.z+6);
-      const save=JSON.parse(JSON.stringify(s.serialize()));
-      await frontier.start(save.options,save);
-      frontier.select([wall.id]);
-      return {id:wall.id,unitId:unit.id,wood:s.players[0].resources.wood,refund:Math.floor(s.cost(cost,0,'building').wood*.7)};
-    },PALISADE_WALL_COST);
+    // Start from a pristine save, independent of renderer-only entities and
+    // resource collection during the preceding layout and training checks.
+    const fixture=new Simulation({mode:'custom',map:'highlands',mapSize:'huge',seed:2026});
+    const tc=fixture.owned(0,'building','towncenter')[0];
+    const wall=fixture.addBuilding('wall',0,tc.x-12,tc.z+8,false);
+    const unit=fixture.addUnit('swordsman',0,tc.x-5,tc.z+6);
+    const mistaken={id:wall.id,unitId:unit.id,wood:fixture.players[0].resources.wood,refund:Math.floor(fixture.cost(PALISADE_WALL_COST,0,'building').wood*.7)};
+    await page.evaluate(save=>frontier.start(save.options,save),JSON.parse(JSON.stringify(fixture.serialize())));
+    await page.waitForFunction(id=>frontier.worker.ready&&frontier.sim.time>0&&frontier.sim.get(id)?.type==='wall',wall.id);
+    await page.evaluate(id=>frontier.select([id]),wall.id);
     await page.locator('.selection-details').tap();await page.locator(`#selection-panel [data-demolish="${mistaken.id}"]`).tap();
     assert.ok(await page.evaluate(id=>!!frontier.sim.get(id),mistaken.id),'tap must await confirmation');
     await page.locator(`[data-confirm-demolish="${mistaken.id}"]`).tap();
-    await page.waitForFunction(id=>!frontier.sim.get(id),mistaken.id,{timeout:10000});
+    await page.locator('[data-confirm-demolish]').waitFor({state:'hidden'});
+    await page.waitForFunction(id=>!frontier.sim.get(id),mistaken.id);
     const removed=await page.evaluate(id=>({gone:!frontier.sim.get(id),wood:frontier.sim.players[0].resources.wood}),mistaken.id);assert.equal(removed.gone,true);assert.ok(removed.wood>=mistaken.wood+mistaken.refund);
     report.interactions.push('Phone building Options exposes cancellation and its refund');
     await page.evaluate(id=>frontier.select([id]),mistaken.unitId);
