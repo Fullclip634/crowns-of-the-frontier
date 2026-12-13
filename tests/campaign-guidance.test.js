@@ -83,3 +83,70 @@ test('newly defeated bases disappear from marker and counts without a stale cach
   assert.equal(next.progressText,'Enemy bases: 3/4 · '+baseStructures(sim,2).length+' buildings left');
   assert.ok(baseStructures(sim,2).some(b=>Math.round(b.x)===next.marker.x&&Math.round(b.z)===next.marker.z));
 });
+
+test('II points back home if the enemy falls before Castle Age and reports escort health',()=>{
+  const s=chapter(2),cart=s.get(s.campaignState.cartId);
+  cart.hp=cart.maxHp/2;
+  assert.match(campaignObjective(s).progressText,/Caravan: 50%/);
+  s.campaignState.stage=1;
+  assert.match(campaignObjective(s).progressText,/Troops east of river: \d\/5/);
+  s.campaignState.stage=2;
+  const rival=s.owned(1,'building','towncenter')[0];
+  s.hurt(rival,rival.hp,s.owned(0,'unit')[0]);
+  const restored=Simulation.restore(JSON.parse(JSON.stringify(s.serialize())));
+  const home=restored.owned(0,'building','towncenter')[0];
+  assert.deepEqual(campaignMapMarker(restored),{x:home.x,z:home.z});
+  assert.match(campaignObjective(restored).progressText,/Capital fallen · Reach Castle Age/);
+  restored.players[0].age=2;
+  assert.equal(campaignMapMarker(restored),null);
+  assert.doesNotMatch(campaignObjective(restored).progressText,/Reach Castle Age/);
+});
+
+test('XX follows the last required building even if the gate was bypassed',()=>{
+  for(const first of ['keep','towncenter']){
+    const s=chapter(20);
+    s.campaignState.stage=2;
+    const target=s.owned(1,'building',first)[0];
+    const remaining=s.owned(1,'building',first==='keep'?'towncenter':'keep')[0];
+    s.hurt(target,target.hp,s.owned(0,'unit')[0]);
+    const restored=Simulation.restore(JSON.parse(JSON.stringify(s.serialize())));
+    assert.ok(restored.count(1,'building','gate'));
+    assert.deepEqual(campaignMapMarker(restored),{x:remaining.x,z:remaining.z});
+    assert.equal(campaignObjective(restored).progressText,first==='keep'?'Castle: fallen · Town center: standing':'Castle: standing · Town center: fallen');
+    restored.hurt(restored.get(remaining.id),remaining.hp,restored.owned(0,'unit')[0]);
+    assert.equal(campaignMapMarker(restored),null);
+  }
+});
+
+test('the last capital cannot respawn before victory evaluation, including after save/load',()=>{
+  for(const version of [1,2]){
+    const s=new Simulation({mode:'campaign13',seed:4313,difficulty:'brutal',replay:true,campaignSimulation:version});
+    s.campaignState.stage=2;
+    const capital=s.owned(2,'building','towncenter')[0];
+    s.hurt(capital,capital.hp,s.owned(0,'unit')[1]);
+    const restored=Simulation.restore(JSON.parse(JSON.stringify(s.serialize())));
+    restored.players[2].aiClock=10;
+    restored.tickCustomAI(.1);
+    assert.equal(restored.count(2,'building','towncenter'),version===1?1:0);
+  }
+});
+
+test('Act V enemies can rebuild until the last non-wall, non-farm building is gone',()=>{
+  const s=chapter(18);
+  const capital=s.owned(2,'building','towncenter')[0],attacker=s.owned(0,'unit')[0];
+  s.hurt(capital,capital.hp,attacker);
+  assert.equal(s.campaignDefeatPending(2),false);
+  for(const b of baseStructures(s,2))s.hurt(b,b.hp,attacker);
+  assert.equal(s.campaignDefeatPending(2),true);
+  assert.equal(s.campaignDefeatPending(3),false);
+});
+
+test('XII tracks the central capital if it was rebuilt while marching east',()=>{
+  const s=chapter(12);
+  s.campaignState.stage=2;
+  const east=s.owned(2,'building','towncenter')[0];
+  s.hurt(east,east.hp,s.owned(0,'unit')[0]);
+  const central=s.owned(1,'building','towncenter')[0];
+  assert.equal(campaignObjective(s).done(s),false);
+  assert.deepEqual(campaignMapMarker(s),{x:central.x,z:central.z});
+});

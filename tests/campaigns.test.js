@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Simulation} from '../src/simulation.js';
 import {campaignObjective,CAMPAIGN_SCRIPTS} from '../src/campaigns.js';
-import {DIFFICULTIES} from '../src/data.js';
+import {DIFFICULTIES,MISSIONS} from '../src/data.js';
 const advance=(s,seconds)=>{for(let i=0;i<seconds*10;i++)s.tick(.1);};
 const quiet=mode=>{const s=new Simulation({mode,difficulty:'story'});s.tickAI=()=>{};return s;};
 
@@ -228,7 +228,20 @@ test('Emerald Temple Lagoon describes the route taken and awards the first-stage
   }
 });
 
-const laterChapters={
+// Controlled objective fixtures. These test transitions and restoration, not
+// tactical difficulty. Use the actual mission seed, map and difficulty rules.
+function muster(s,count,x,z){
+  for(let i=0;i<count;i++)s.addUnit('spearman',0,x+i%3,z+Math.floor(i/3));
+}
+const capital=s=>destroy(s,1,'towncenter');
+const scenarios={
+  campaign1:[s=>{s.stats.gathered=250;s.addBuilding('house',0,-70,80,true);},s=>muster(s,6,-70,70),capital],
+  campaign2:[s=>{Object.assign(s.get(s.campaignState.cartId),{x:20,z:-8});},s=>muster(s,5,20,-8),s=>{s.players[0].age=2;capital(s);}],
+  campaign3:[s=>s.addBuilding('keep',0,-70,80,true),s=>{s.wave=4;},s=>{s.wave=8;}],
+  campaign4:[s=>{s.candidatesFor('shrine')[0].owner=0;},s=>{for(const shrine of s.candidatesFor('shrine'))shrine.owner=0;},s=>{s.hold=180;}],
+  campaign5:[s=>{for(let i=0;i<2;i++)s.addUnit('ram',0,-70+i*4,70);},s=>destroy(s,1,'gate'),capital],
+  campaign6:[s=>s.emit('gathered',{owner:0,source:'fishingboat',resource:'food',amount:150}),s=>muster(s,4,26,-58),capital],
+  campaign20:[s=>{s.stats.gathered=300;hold(s);},s=>{const point=campaignObjective(s).marker;muster(s,3,point.x,point.z);},s=>destroy(s,1,'keep','towncenter')],
   campaign7:[s=>s.addBuilding('tower',0,10,0,true),s=>destroy(s,1,'barracks'),s=>destroy(s,1,'towncenter')],
   campaign8:[s=>s.addBuilding('camp',0,-82,96,true),s=>destroy(s,1,'barracks'),s=>destroy(s,1,'towncenter')],
   campaign9:[hold,s=>destroy(s,1,'barracks'),s=>destroy(s,1,'towncenter')],
@@ -282,22 +295,37 @@ const laterChapters={
   campaign19:[s=>destroy(s,1),s=>destroy(s,2),s=>destroy(s,3)],
 };
 
-test('Chapters VII–XIX advance all three objectives, create checkpoints, and award victory',()=>{
-  for(const [mode,completeStages] of Object.entries(laterChapters)){
-    const s=quiet(mode);
-    for(const [i,complete] of completeStages.entries()){
-      assert.equal(campaignObjective(s)?.index,i,`${mode} shows objective ${i+1}`);
+for(const mission of MISSIONS)for(const difficulty of Object.keys(DIFFICULTIES)){
+  const mode=mission.id;
+  test(mode+' '+difficulty+' advances all objectives through checkpoint retries and victory',()=>{
+    let s=new Simulation({mode,difficulty,seed:mission.seed,map:mission.map||'highlands'});
+    s.tickAI=()=>{};
+    assert.equal(scenarios[mode].length,CAMPAIGN_SCRIPTS[mode].stages.length);
+    for(const [i,complete] of scenarios[mode].entries()){
+      const goal=campaignObjective(s);
+      assert.equal(goal?.index,i);
+      assert.equal(s.ended,null);
+      assert.equal(s.options.difficulty,difficulty);
       complete(s);
       advance(s,1);
-      assert.equal(s.campaignState.stage,i+1,`${mode} completes objective ${i+1}`);
-      if(i<2){
-        assert.equal(s.ended,null,`${mode} remains active`);
-        assert.equal(s.campaignCheckpoint?.campaignState.stage,i+1,`${mode} saves its checkpoint`);
-      }
+      assert.equal(s.campaignState.stage,i+1,mode+' completes '+goal.title);
+      if(i+1===goal.total)break;
+      assert.equal(s.ended,null);
+      const saved=Simulation.restore(JSON.parse(JSON.stringify(s.serialize())));
+      assert.equal(campaignObjective(saved).index,i+1);
+      const checkpoint=JSON.parse(JSON.stringify(saved.campaignCheckpoint));
+      s=Simulation.restore(checkpoint);
+      s.tickAI=()=>{};
+      assert.equal(s.campaignState.stage,i+1);
+      assert.equal(s.campaignCheckpoint.campaignState.stage,i+1);
+      assert.equal(campaignObjective(s).title,campaignObjective(saved).title);
+      assert.deepEqual(campaignObjective(s).marker,campaignObjective(saved).marker);
     }
-    assert.equal(s.ended?.won,true,`${mode} awards victory after its last objective`);
-  }
-});
+    assert.equal(s.ended?.won,true);
+    assert.equal(s.campaignState.finished,true);
+    assert.equal(campaignObjective(s),null);
+  });
+}
 
 test('every chapter survives a real opening without throwing or firing unknown events',()=>{
   for(const mode of Object.keys(CAMPAIGN_SCRIPTS)){

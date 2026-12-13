@@ -417,6 +417,7 @@ export function installCustomBattle(Simulation){
       const player=this.players[owner];
       player.aiClock-=interval;
       const tc=this.owned(owner,'building','towncenter')[0];
+      if(!tc&&this.mission&&this.campaignDefeatPending(owner))continue;
       if(!tc){const worker=this.owned(owner,'unit','villager').find(e=>e.order?.type!=='build');if(worker&&!this.owned(owner,'building','towncenter').length)for(let i=0;i<16;i++){const angle=i*2.4,r=12+Math.floor(i/4)*6,x=player.start.x+Math.cos(angle)*r,z=player.start.z+Math.sin(angle)*r;if(this.buildValid('towncenter',x,z,owner)){this.build('towncenter',x,z,[worker.id],owner);break;}}this.assignEconomy(owner);continue;}
       tickAI.call(this,owner);
     }

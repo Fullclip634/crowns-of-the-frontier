@@ -438,6 +438,7 @@ export function installCommanderAI(Simulation){
     const state=stateFor(this,owner),player=this.players[owner],profile=applyPersonalityProfile(AI_PROFILES[this.difficulty(owner)],player?.aiPersonality||this.options.aiPersonality);
     const capital=this.owned(owner,'building','towncenter')[0];
     if(!capital){
+      if(this.mission&&this.campaignDefeatPending(owner))return;
       // Recover a razed capital instead of idling. The remembered home keeps the
       // replacement near the original settlement rather than wherever the last
       // surviving villager happens to stand.

@@ -21,6 +21,8 @@ const conquered=s=>!s.count(1,'building','towncenter');
 const templeShrineHeld=s=>s.entities.some(e=>e.kind==='shrine'&&s.allied(0,e.owner));
 const allHostileCapitalsFallen=s=>s.players.every((p,owner)=>!s.hostile(0,owner)||!s.count(owner,'building','towncenter'));
 const siegeCount=s=>army(s).filter(e=>['ram','catapult','trebuchet'].includes(e.type)).length;
+const troopsEast=(s,x)=>army(s).filter(e=>e.x>x).length;
+const oakholdReady=s=>['blacksmith','stable','range'].some(type=>completed(s,type).length>0);
 const onPass=s=>army(s).filter(e=>Math.hypot(e.x,e.z)<16).length;
 const onSummit=s=>army(s).filter(e=>Math.hypot(e.x,e.z)<14).length;
 const onBank=s=>{
@@ -110,7 +112,7 @@ export const CAMPAIGN_SCRIPTS={
   campaign2:{speaker:'Quartermaster Sera',intro:'The eastern garrison has cut the supply road. Take the caravan across the central bridge and establish a safe bridgehead. Its loss ends the mission.',cart:{name:'Bridge caravan',x:-74,z:48},
     stages:[
       {title:'Escort the supplies',text:'Escort the caravan to the marked eastern bridgehead. Keep it alive.',marker:{x:20,z:-8},done:(s,q)=>{const cart=s.get(q.cartId);return cart&&!cart.embarked&&Math.hypot(cart.x-20,cart.z+8)<7;},onDone:(s,q)=>{if(!legacyCampaignReplay(s)){const cart=s.get(q.cartId);q.escortIntact=cart.hp>cart.maxHp*.5;}},dialogue:'The supplies have reached the far bank. Establish a position before pushing toward the garrison.'},
-      {title:'Secure the bridgehead',text:'Complete a watchtower east of the river, or move five land military units onto the eastern bank.',marker:{x:20,z:-8},done:s=>completed(s,'tower').some(e=>e.x>10)||army(s).filter(e=>e.x>10).length>=5,dialogue:'The bridgehead is secure. The garrison can no longer isolate our settlement.'},
+      {title:'Secure the bridgehead',text:'Complete a watchtower east of the river, or move five land military units onto the eastern bank.',marker:{x:20,z:-8},progress:s=>'Troops east of river: '+Math.min(5,troopsEast(s,10))+'/5',done:s=>completed(s,'tower').some(e=>e.x>10)||troopsEast(s,10)>=5,dialogue:'The bridgehead is secure. The garrison can no longer isolate our settlement.'},
       {title:'Break the garrison',text:'Reach the Castle Age and destroy the rival town center. Protect the caravan throughout.',marker:{x:102,z:-84},done:s=>s.players[0].age>=2&&conquered(s),dialogue:'The supply road is open. The caravan will carry word of your victory.'},
     ],optional:{text:'Complete the escort with the caravan above half health.',done:(s,q)=>q.escortIntact??((s.get(q.cartId)?.hp||0)>s.get(q.cartId)?.maxHp*.5)},
     events:[
@@ -154,7 +156,7 @@ export const CAMPAIGN_SCRIPTS={
   campaign6:{speaker:'Admiral Iven',intro:'The frontier war reaches the water. Secure a fishing economy, prepare the fleet, then choose a landing force or long-range naval siege.',
     stages:[
       {title:'Secure the fishing grounds',text:'Bring home 150 food with fishing boats.',done:(s,q)=>q.fish>=150,dialogue:'The fishing crews are supplying the fleet. Protect them; ships cannot replace a working economy.'},
-      {title:'Choose the invasion',text:'Land four military units on the eastern coast, or field an Imperial siege galleon.',marker:{x:24,z:-56},done:s=>army(s).filter(e=>e.x>17).length>=4||s.count(0,'unit','warship')>0,dialogue:'The invasion is underway. Establish a harbor on the far shore or use the fleet to support your land troops.'},
+      {title:'Choose the invasion',text:'Land four military units on the eastern coast, or field an Imperial siege galleon.',marker:{x:24,z:-56},progress:s=>'Troops ashore: '+Math.min(4,troopsEast(s,17))+'/4',done:s=>troopsEast(s,17)>=4||s.count(0,'unit','warship')>0,dialogue:'The invasion is underway. Establish a harbor on the far shore or use the fleet to support your land troops.'},
       {title:'Beyond the horizon',text:'Destroy the rival coastal town center. Land troops and naval artillery can both achieve victory.',marker:{x:102,z:-84},done:conquered,dialogue:'The coast is secure. From a frontier village, your kingdom has reached the horizon.'},
     ],optional:{text:'Complete a harbor on the eastern shore.',done:s=>completed(s,'dock').some(e=>e.x>17)},
     events:[
@@ -231,7 +233,7 @@ export const CAMPAIGN_SCRIPTS={
         return towers.some(e=>newDefense(e)&&nearSunderedPass(e))||passPositions.some(pass=>walls.filter(e=>newDefense(e)&&Math.hypot(e.x-pass.x,e.z-pass.z)<32).length>=4);
       },dialogue:'The mountain passes are secured. Prepare siege engines and assault the central fortress.'},
       {title:'Break the central fortress',text:'Destroy Iron-Marshal Garen’s central fortress town center to open the pass.',marker:{x:36,z:-6},done:s=>!s.count(1,'building','towncenter'),onDone:s=>{s.players[0].resources.gold+=300;s.players[0].resources.stone+=200;spawnReinforcements(s,{owner:3,type:'knight',count:4});},dialogue:'The central fortress has fallen. War chests seized (+300 Gold, +200 Stone), and our Northern Ally sends knights through the gap.'},
-      {title:'Conquer the Eastern Empire',text:'March through the Sundered Pass and destroy the Eastern Empire capital.',marker:{x:138,z:-66},done:allHostileCapitalsFallen,dialogue:'The Sundered Pass is open from summit to valley. The eastern frontier is secured.'},
+      {title:'Conquer the Eastern Empire',text:'Destroy the Eastern Empire capital and any rebuilt rival town centers.',marker:{x:138,z:-66},done:allHostileCapitalsFallen,dialogue:'The Sundered Pass is open from summit to valley. The eastern frontier is secured.'},
     ],optional:{text:'Win while your Northern Ally still controls its town center.',done:s=>s.count(3,'building','towncenter')>0},
     events:[
       {at:50,id:'c12-ally-rally',text:'Your Northern Ally sends archers to reinforce the upper pass.',reinforce:{owner:3,type:'archer',count:3}},
@@ -241,7 +243,7 @@ export const CAMPAIGN_SCRIPTS={
   campaign13:{speaker:'Lady Isolde',intro:'We have no town and no supplies, only our Sovereign and our royal guard. Fight through the Blackwood ambush, clear the raiders outside Oakhold, and liberate the walled village.',
     stages:[
       {title:'Liberate Oakhold',text:'Fight through the forest trail and destroy the Raider Barracks and Watchtower besieging Oakhold.',marker:{x:24,z:48},done:s=>!s.count(1,'building','barracks')&&!s.count(1,'building','tower'),onDone:s=>{triggerOakholdLiberation(s);},dialogue:'Oakhold’s gates open. The walled village and its ten villagers rally to your banner. Build up your town and march north.'},
-      {title:'Rebuild in Oakhold',text:'Grow Oakhold to 14 villagers and complete a Blacksmith, Stable, or Archery range.',marker:{x:-34,z:24},progress:s=>'Villagers: '+Math.min(14,s.count(0,'unit','villager'))+'/14',done:s=>s.count(0,'unit','villager')>=14&&(completed(s,'blacksmith').length>0||completed(s,'stable').length>0||completed(s,'range').length>0),dialogue:'Oakhold’s workshops are active again. Push north through the Blackwood trails toward Warlord Malrik’s citadel.'},
+      {title:'Rebuild in Oakhold',text:'Grow Oakhold to 14 villagers and complete a Blacksmith, Stable, or Archery range.',marker:{x:-34,z:24},progress:s=>'Villagers: '+Math.min(14,s.count(0,'unit','villager'))+'/14 · Building: '+(oakholdReady(s)?'1/1':'0/1'),done:s=>s.count(0,'unit','villager')>=14&&oakholdReady(s),dialogue:'Oakhold’s workshops are active again. Push north through the Blackwood trails toward Warlord Malrik’s citadel.'},
       {title:'Topple Warlord Malrik',text:'Breach the northern Blackwood citadel and destroy Warlord Malrik’s town center.',marker:{x:108,z:-98},done:s=>!s.count(2,'building','towncenter'),dialogue:'Warlord Malrik has fallen. From a lone guard in the woods, you have reclaimed the Deepwood.'},
     ],optional:{text:'Keep your Sovereign alive through the entire mission.',done:s=>s.count(0,'unit','king')>0},
     events:[
@@ -319,7 +321,7 @@ export const CAMPAIGN_SCRIPTS={
       {title:'Seize the eastern bank',text:'Cross the Limestone Ford with at least three combat soldiers to claim the eastern bank staging ground. Scouts do not count.',marker:valeMuster(LIMESTONE_VALE),
         progress:s=>'Troops on bank: '+Math.min(3,onBank(s))+'/3',done:s=>onBank(s)>=3,
         dialogue:'The eastern bank is ours, and a mangonel is rolling out from our town. Clear Corvin’s toll watchpost, climb the eastern cliff ramp, and bring down his ridge castle.'},
-      {title:'Storm Corvin’s ridge castle',text:'Breach Corvin’s ridge gate and destroy both his castle and town center.',targetOwners:[1],
+      {title:'Storm Corvin’s ridge castle',text:'Destroy Corvin’s castle and town center. Breach the gate or a wall if you need a way in.',targetOwners:[1],
         done:s=>!s.count(1,'building','keep')&&!s.count(1,'building','towncenter'),
         dialogue:'Corvin’s stronghold lies in rubble and our banners fly over Limestone vale.'},
     ],
@@ -349,7 +351,7 @@ export const CAMPAIGN_SCRIPTS={
 function initializeStory(sim){
   const script=CAMPAIGN_SCRIPTS[sim.options.mode];if(!script)return;
   if(!sim.options.replay){
-    sim.options.campaignSimulation=1;
+    sim.options.campaignSimulation=2;
     if(barracksMissions.has(sim.options.mode))sim.options.completedBarracksOnly=true;
   }
   const q=sim.campaignState={stage:0,stageAt:0,elapsed:0,fish:0,clock:0,finished:false,route:'objectives',history:[{time:0,speaker:script.speaker,text:script.intro}],defenses:sim.owned(1,'building').filter(e=>['wall','gate'].includes(e.type)).map(e=>e.id),optional:false,fired:[],resolved:[],sideQuestDone:false,relic:sim.options.relic||null,sideQuestBaseline:campaignSideQuestBaseline(sim.entities)};
@@ -375,7 +377,7 @@ const campaignBuildingTargets={
   campaign5:[null,null,['towncenter',1]],campaign6:[null,null,['towncenter',1]],
   campaign7:[null,['barracks',1],['towncenter',1]],campaign8:[null,['barracks',1],['towncenter',1]],
   campaign9:[null,['barracks',1],['towncenter',1]],campaign10:[null,null,[['keep','towncenter'],1]],
-  campaign11:[null,['towncenter',1],['towncenter',1,2]],campaign12:[null,['towncenter',1],['towncenter',2]],
+  campaign11:[null,['towncenter',1],['towncenter',1,2]],campaign12:[null,['towncenter',1],['towncenter',2,1]],
   campaign13:[[['barracks','tower'],1],null,['towncenter',2]],campaign14:[['towncenter',1,2],['keep',1,2],['towncenter',1,2]],
 };
 
@@ -394,11 +396,18 @@ export function campaignMapMarker(sim,progress=null){
       if(gate?.type==='gate')return {x:gate.x,z:gate.z};
     }
   }
+  if(mode==='campaign2'&&q.stage===2&&conquered(sim)){
+    // The capital can fall before the player finishes researching Castle Age.
+    const home=sim.owned(0,'building','towncenter').find(b=>b.progress>=1);
+    return home&&sim.players[0].age<2?{x:home.x,z:home.z}:null;
+  }
   if(mode==='campaign20'){
     if(q.stage===1)return valeMuster(sim.options.map);
-    if(q.stage===2&&sim.options.valeSettlements===1){
-      const gate=q.defenses.map(id=>sim.get(id)).find(entity=>entity?.displayName==='Corvin’s ridge gate');
-      if(gate)return {x:gate.x,z:gate.z};
+    if(q.stage===2&&sim.options.valeSettlements===1&&sim.count(1,'building','keep')&&sim.count(1,'building','towncenter')){
+      for(const id of q.defenses){
+        const gate=sim.get(id);
+        if(gate?.displayName==='Corvin’s ridge gate')return {x:gate.x,z:gate.z};
+      }
     }
   }
   if(mode==='campaign4'||mode==='campaign18'&&q.stage===0){
@@ -432,8 +441,22 @@ export function campaignObjective(sim){
   let progressText=progress.text;
   if(sim.mission?.survival&&sim.wave>0)progressText='Attackers still alive: '+sim.count(1,'unit');
   if(stage.progress)progressText=stage.progress(sim);
-  if(sim.options.mode==='campaign20'&&q.stage===2&&sim.options.valeSettlements===1){
-    progressText='Use siege against the gate or breach the wall, then destroy the keep and town center.';
+  if(sim.options.mode==='campaign2'){
+    const cart=sim.get(q.cartId);
+    const health=cart?'Caravan: '+Math.ceil(100*cart.hp/cart.maxHp)+'%':'';
+    if(q.stage===2){
+      const ready=sim.players[0].age>=2;
+      progressText=ready?'Castle Age reached':'Reach Castle Age';
+      if(conquered(sim))progressText='Capital fallen · '+progressText;
+    }
+    progressText=[progressText,health].filter(Boolean).join(' · ');
+  }
+  if(sim.options.mode==='campaign12'&&q.stage===2&&sim.count(1,'building','towncenter')){
+    progressText='The central fortress has rebuilt its town center.';
+  }
+  if(q.stage===2&&(sim.options.mode==='campaign10'||sim.options.mode==='campaign20')){
+    const keep=sim.count(1,'building','keep'),capital=sim.count(1,'building','towncenter');
+    progressText='Castle: '+(keep?'standing':'fallen')+' · Town center: '+(capital?'standing':'fallen');
   }
   if(sim.options.mode==='campaign20'&&q.stage===0){
     progressText=`Supplies gathered: ${Math.min(VALE_SUPPLIES,Math.floor(sim.stats.gathered))}/${VALE_SUPPLIES}`;
@@ -474,6 +497,20 @@ function migrateCampaignOpening(sim,data,checkpoint){
 
 export function installCampaigns(Simulation){
   const p=Simulation.prototype,initialize=p.initialize,tick=p.tick,end=p.end,emit=p.emit,serialize=p.serialize,restore=Simulation.restore;
+  // AI turns can fall between a fatal hit and the half-second objective check.
+  // Only a missing capital is checked here. Surviving Act V bases may rebuild.
+  p.campaignDefeatPending=function(owner){
+    const q=this.campaignState;
+    if(!q||q.legacy||q.finished||!(this.options.campaignSimulation>=2)||!this.hostile(0,owner))return false;
+    if(this.mission?.actFive)return baseWiped(this,owner);
+    const mode=this.options.mode,script=CAMPAIGN_SCRIPTS[mode];
+    if(script.alternativeConquest)return conquered(this);
+    const target=campaignBuildingTargets[mode]?.[q.stage];
+    if(!target||!target.includes(owner))return false;
+    const types=target[0];
+    if(!(Array.isArray(types)?types.includes('towncenter'):types==='towncenter'))return false;
+    return script.stages[q.stage].done(this,q);
+  };
   p.initialize=function(){
     initialize.call(this);
     if(this.mission)applyCampaignScenario(this);
@@ -612,7 +649,7 @@ export function installCampaigns(Simulation){
       sim.campaignCheckpoint=copy({...rest,barriers:data.barriers||[]});
     }else sim.campaignCheckpoint=checkpoint?copy(checkpoint):data.checkpointTag?copy(data):null;
     if(sim.campaignState&&!sim.campaignState.legacy&&!sim.options.replay){
-      sim.options.campaignSimulation=1;
+      sim.options.campaignSimulation=2;
       if(barracksMissions.has(sim.options.mode))sim.options.completedBarracksOnly=true;
       const startingCheckpoint=sim.campaignCheckpoint;
       migrateCampaignOpening(sim,data,startingCheckpoint);
