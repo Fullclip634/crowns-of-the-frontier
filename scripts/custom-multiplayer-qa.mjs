@@ -1,6 +1,7 @@
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {once} from 'node:events';
 import http from 'node:http';
 import path from 'node:path';
 import WebSocket from 'ws';
@@ -67,7 +68,14 @@ try{
   const radar=await ally.locator('#minimap').boundingBox();assert.equal(radar.width,radar.height);await ally.screenshot({path:'test-results/custom-multiplayer-phone.png'});
   console.log('Phone rejoined; checking continued play after the host is defeated.');await host.evaluate(()=>frontier.action('resign'));await host.waitForFunction(()=>frontier.sim.players[0].defeated);assert.equal(room.sim.ended,null);assert.ok(await host.locator('.battle-spectating').isVisible());
   rival.send(JSON.stringify({type:'action',method:'resign',args:[]}));await ally.waitForFunction(()=>frontier.sim.players.find(player=>player.name==='Rival commander')?.defeated);assert.equal(room.sim.ended,null);room.sim.resign(3);
-  await host.waitForFunction(()=>frontier.sim.ended?.won===true);await ally.waitForFunction(()=>frontier.sim.ended?.won===true);assert.equal(rivalState.ended.won,false);await ally.locator('.summary-standings .standing-row').first().waitFor({state:'visible'});
+  await host.waitForFunction(()=>frontier.sim.ended?.won===true);
+  await ally.waitForFunction(()=>frontier.sim.ended?.won===true);
+  // Each connection receives its own snapshot. A win on both allied clients
+  // does not mean the rival's final frame has reached its message handler yet.
+  const signal=AbortSignal.timeout(10000);
+  while(!rivalState?.ended)await once(rival,'message',{signal});
+  assert.equal(rivalState.ended.won,false);
+  await ally.locator('.summary-standings .standing-row').first().waitFor({state:'visible'});
   reports.push({twoHumanBrowsers:true,backgroundHostRenderingSuspended:true,threeHumanConnections:true,oneIndependentAI:true,guestSlotSelection:true,readyGate:true,ownership:true,phoneProduction:true,phoneReconnect:true,hostDefeatContinues:true,correctTeamResults:true});assert.deepEqual(errors,[]);fs.writeFileSync('test-results/custom-multiplayer-qa.json',JSON.stringify({reports,errors},null,2));console.log(JSON.stringify({reports,errors},null,2));
 }catch(error){
   console.log(JSON.stringify({errors,rooms:[...service.rooms.values()].map(room=>({started:!!room.sim,options:room.options,players:room.players.map(player=>({side:player.side,name:player.name,ready:player.ready,connected:player.ws?.readyState}))}))},null,2));
