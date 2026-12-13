@@ -24,8 +24,27 @@ try{
     page.setDefaultTimeout(60000);
     page.on('pageerror',e=>errors.push(e.message));
     await page.addInitScript(()=>localStorage.setItem('crowns-settings',JSON.stringify({quality:'low',autoQuality:false,music:false,volume:0})));
+    await page.addInitScript(()=>localStorage.setItem('crowns-progress',JSON.stringify({
+      campaign1:{won:true,difficulty:'brutal',seconds:330,byDifficulty:{story:{seconds:330},brutal:{seconds:720}}}
+    })));
     await page.goto(base,{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.frontier?.view);
+    await page.evaluate(()=>frontier.action('campaign'));
+    const selectChapter=id=>phone?page.locator('#atlas-chapter').selectOption(id):press(`[data-atlas-node="${id}"]`);
+    await selectChapter('campaign1');
+    assert.match(await page.locator('.brief-medal').textContent(),/Overall best 05:30/);
+    assert.match(await page.locator('#atlas-difficulty option[value=brutal]').textContent(),/12:00/);
+    await page.locator('#atlas-faction').selectOption('sun');
+    await page.locator('#atlas-difficulty').selectOption('hard');
+    await page.locator('#atlas-relic').selectOption('iron-vanguard');
+    assert.match(await page.locator('.brief-relic-desc').textContent(),/12% maximum health/);
+    await press('.atlas-chip[data-action=atlas-free-select]');
+    await selectChapter('campaign2');
+    assert.equal(await page.locator('#atlas-faction').inputValue(),'sun');
+    assert.equal(await page.locator('#atlas-difficulty').inputValue(),'hard');
+    assert.equal(await page.locator('#atlas-relic').inputValue(),'iron-vanguard');
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.evaluate(()=>frontier.action('close'));
     // Keep the real worker, HUD and inputs. Limit expensive software GPU draws.
     await page.evaluate(async()=>{
       const view=frontier.view,draw=view.render.bind(view);

@@ -140,23 +140,73 @@ export const ATLAS_LANDMARKS=Object.freeze([
 export function difficultyMedalFor(record){
   if(!record)return null;
   const diff=typeof record==='object'&&record.difficulty?record.difficulty:'normal';
-  return DIFFICULTY_MEDALS[diff]||DIFFICULTY_MEDALS.silver||DIFFICULTY_MEDALS.normal;
+  return validLevel(diff)?DIFFICULTY_MEDALS[diff]:DIFFICULTY_MEDALS.normal;
 }
 
-/** Merge new campaign victory progress while preserving best time, optional crown, and highest difficulty medal. */
+const validLevel=level=>typeof level==='string'&&Object.prototype.hasOwnProperty.call(DIFFICULTY_RANK,level);
+const validTime=value=>Number.isFinite(value)&&value>=0;
+function faster(a,b){
+  if(!validTime(a))return validTime(b)?b:null;
+  return validTime(b)?Math.min(a,b):a;
+}
+
+export function difficultyBest(record,level){
+  const entry=validLevel(level)?record?.byDifficulty?.[level]:null;
+  return validTime(entry?.seconds)?entry:null;
+}
+
+// Older saves combine the highest medal and fastest time from potentially
+// different runs. Only assign a time to a tier when that tier is known.
+function combineRecords(previous,current){
+  const a=previous===true?{difficulty:'normal'}:previous||{};
+  const b=current===true?{difficulty:'normal'}:current||{};
+  const byDifficulty={};
+  let difficulty=null,seconds=faster(a.seconds,b.seconds),optional=Boolean(a.optional||b.optional);
+  for(const level of Object.keys(DIFFICULTY_RANK)){
+    const x=difficultyBest(a,level),y=difficultyBest(b,level);
+    if(x||y){
+      const best={seconds:faster(x?.seconds,y?.seconds),optional:Boolean(x?.optional||y?.optional)};
+      byDifficulty[level]=best;
+      seconds=faster(seconds,best.seconds);
+      optional=optional||best.optional;
+    }
+    if(x||y||a.difficulty===level||b.difficulty===level)difficulty=level;
+  }
+  return {won:true,optional,route:b.route||a.route||null,seconds,difficulty:difficulty||'normal',byDifficulty};
+}
+
 export function mergeCampaignVictory(previous,next){
-  const prevObj=previous&&typeof previous==='object'?previous:(previous===true?{won:true,difficulty:'normal'}:{});
-  const prevRank=DIFFICULTY_RANK[prevObj.difficulty]||0;
-  const nextRank=DIFFICULTY_RANK[next.difficulty]||2;
-  const bestDiff=nextRank>=prevRank?(next.difficulty||'normal'):prevObj.difficulty;
-  const bestTime=Number.isFinite(prevObj.seconds)&&Number.isFinite(next.seconds)?Math.min(prevObj.seconds,next.seconds):(next.seconds??prevObj.seconds??null);
-  return {
-    won:true,
-    optional:Boolean(prevObj.optional||next.optional),
-    route:next.route||prevObj.route||null,
-    seconds:bestTime,
-    difficulty:bestDiff,
-  };
+  const difficulty=validLevel(next.difficulty)?next.difficulty:'normal';
+  return combineRecords(previous,{...next,difficulty,byDifficulty:{[difficulty]:next}});
+}
+
+export function progressObject(value){
+  return value&&typeof value==='object'&&!Array.isArray(value)?value:{};
+}
+
+const hasVictory=value=>value===true||value?.won===true;
+
+// Read again on victory so another tab's completed chapters survive a later save.
+export function recordVictory(progress,mode,victory,storage){
+  let saved;
+  try{
+    storage=storage||globalThis.localStorage;
+    const raw=storage.getItem('crowns-progress');
+    saved=progressObject(raw===null?{}:JSON.parse(raw));
+    for(const [key,value] of Object.entries(saved)){
+      if(!Object.prototype.hasOwnProperty.call(progress,key)||(!hasVictory(progress[key])&&hasVictory(value))){
+        Object.defineProperty(progress,key,{value,writable:true,enumerable:true,configurable:true});
+      }else if(value!==progress[key]&&hasVictory(value)&&hasVictory(progress[key])&&CAMPAIGN_NODES.some(node=>node.id===key)){
+        progress[key]=combineRecords(progress[key],value);
+      }
+    }
+  }catch{saved=null;}
+  progress[mode]=victory?mergeCampaignVictory(progress[mode],victory):true;
+  if(!saved)return false;
+  try{
+    storage.setItem('crowns-progress',JSON.stringify(progress));
+    return true;
+  }catch{return false;}
 }
 
 /**

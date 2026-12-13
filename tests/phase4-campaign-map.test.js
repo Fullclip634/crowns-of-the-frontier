@@ -7,6 +7,7 @@ import {
   CAMPAIGN_NODES,
   campaignAtlasState,
   mergeCampaignVictory,
+  recordVictory,progressObject,
   nextCampaignMissionId,
   nextChapterAfter,
 } from '../src/campaign-map-data.js';
@@ -101,4 +102,52 @@ test('campaignMapMarkup renders the atlas, every chapter, briefing drawer, and z
 
   const css=fs.readFileSync(new URL('../src/campaign-map.css',import.meta.url),'utf8');
   assert.doesNotMatch(css,/backdrop-filter:\s*blur/i,'campaign atlas avoids laggy backdrop-filter blur');
+});
+
+test('each chapter tracks independent difficulty times and crowns across reloads',()=>{
+  for(const {id} of MISSIONS){
+    let record={won:true,difficulty:'brutal',seconds:90,optional:true};
+    record=mergeCampaignVictory(record,{difficulty:'story',seconds:300});
+    assert.equal(record.byDifficulty.brutal,undefined,'legacy best has no known tier');
+    assert.equal(record.difficulty,'brutal');
+    for(const [index,difficulty] of ['story','normal','hard','brutal'].entries()){
+      for(const seconds of [150,120,210]){
+        record=mergeCampaignVictory(JSON.parse(JSON.stringify(record)),{difficulty,seconds:seconds+index,optional:index===2&&seconds===210});
+      }
+      assert.deepEqual(record.byDifficulty[difficulty],{seconds:120+index,optional:index===2},id);
+    }
+    assert.equal(record.seconds,90);
+    assert.equal(record.optional,true);
+    const html=campaignMapMarkup({progress:{[id]:record},selectedId:id,freeSelect:true});
+    assert.match(html,/Overall best 01:30/);
+    assert.match(html,/✓ 02:02 ♛/);
+    assert.match(html,/✓ 02:03</);
+  }
+});
+
+test('victories preserve other tabs, old records and unrelated modes',()=>{
+  let raw=JSON.stringify({campaign3:true,campaign4:{won:false},skirmish:true});
+  const storage={getItem:()=>raw,setItem:(_,value)=>{raw=value;}};
+  const first={},second={};
+  assert.ok(recordVictory(first,'campaign1',{difficulty:'hard',seconds:400,optional:true},storage));
+  assert.ok(recordVictory(second,'campaign1',{difficulty:'story',seconds:100},storage));
+  assert.ok(recordVictory(first,'campaign2',{difficulty:'normal',seconds:200},storage));
+  const result=JSON.parse(raw);
+  assert.equal(result.campaign1.difficulty,'hard');
+  assert.equal(result.campaign1.byDifficulty.story.seconds,100);
+  assert.equal(result.campaign1.byDifficulty.hard.optional,true);
+  assert.equal(result.campaign2.seconds,200);
+  assert.equal(result.skirmish,true);
+  assert.equal(result.campaign3,true);
+  assert.equal(result.campaign4.won,false);
+});
+
+test('storage errors preserve the in-memory victory and report failure',()=>{
+  for(const value of [null,[],false,'bad'])assert.deepEqual(progressObject(value),{});
+  const progress={};
+  const fail=()=>{throw new Error('storage disabled');};
+  for(const storage of [{getItem:fail},{getItem:()=>null,setItem:fail},{getItem:()=>'{'}]){
+    assert.equal(recordVictory(progress,'campaign1',{difficulty:'story',seconds:11},storage),false);
+    assert.equal(progress.campaign1.byDifficulty.story.seconds,11);
+  }
 });

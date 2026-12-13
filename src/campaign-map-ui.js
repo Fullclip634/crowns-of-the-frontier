@@ -1,7 +1,7 @@
 import {DIFFICULTIES,FACTIONS,formatTime} from './data.js';
 import {difficultyLabel} from './ui-format.js';
 import {uiIcon,uiVectorIcon} from './ui-icons.js';
-import {ATLAS_LANDMARKS,CAMPAIGN_ACTS,campaignAtlasState} from './campaign-map-data.js';
+import {ATLAS_LANDMARKS,CAMPAIGN_ACTS,campaignAtlasState,difficultyBest} from './campaign-map-data.js';
 import {CAMPAIGN_BOSSES,CAMPAIGN_SIDE_QUESTS,unlockedCampaignRelics} from './campaign-relics.js';
 import {commanderPortraitSvg,commanderProfile} from './commander-portraits.js';
 
@@ -248,7 +248,7 @@ export function campaignMapMarkup({progress={},selectedId='campaign1',actFilter=
   </label>`;
 
   const stagesHtml=selected.stages.map((st,i)=>`<li><span class="brief-step">${i+1}</span><div><strong>${esc(st.title)}</strong><p>${esc(st.text)}</p></div></li>`).join('');
-  const medalHtml=selected.medal?`<div class="brief-medal tier-${selected.medal.tier}">${uiVectorIcon(selected.optional?'trophy':'shield-check')}<span><strong>${esc(selected.medal.label)}</strong>${selected.seconds?` · Best ${formatTime(selected.seconds)}`:''}${selected.optional?' · Bonus Crown':''}</span></div>`:'';
+  const medalHtml=selected.medal?`<div class="brief-medal tier-${selected.medal.tier}">${uiVectorIcon(selected.optional?'trophy':'shield-check')}<span><strong>${esc(selected.medal.label)}</strong>${selected.seconds!==null?` · Overall best ${formatTime(selected.seconds)}`:''}${selected.optional?' · Bonus Crown':''}</span></div>`:'';
   const boss=CAMPAIGN_BOSSES[selected.id]||null;
   const sideQuest=CAMPAIGN_SIDE_QUESTS[selected.id]||null;
   const relics=unlockedCampaignRelics(progress,freeSelect);
@@ -325,8 +325,8 @@ export function campaignMapMarkup({progress={},selectedId='campaign1',actFilter=
 
         <div class="brief-relic-box">
           <label class="field-label" for="atlas-relic">CAMPAIGN RELIC <small>(${relics.filter(r=>r.unlocked).length}/${relics.length} UNLOCKED · ${atlas.optionalCount||0} CROWNS)</small></label>
-          <select id="atlas-relic">${relics.map(r=>`<option value="${r.id}" ${r.id===selectedRelic?'selected':''} ${r.unlocked?'':'disabled'}>${esc(r.name)} · ${esc(r.badge)}${r.unlocked?'':` (Unlock: ${r.unlockWins} wins or ${r.unlockCrowns} crowns)`}</option>`).join('')}</select>
-          <small class="brief-relic-desc">${esc(activeRelicObj?.desc||'')}</small>
+          <select id="atlas-relic">${relics.map(r=>`<option value="${r.id}" data-description="${esc(r.desc)}" ${r.id===selectedRelic?'selected':''} ${r.unlocked?'':'disabled'}>${esc(r.name)} · ${esc(r.badge)}${r.unlocked?'':` (Unlock: ${r.unlockWins} wins or ${r.unlockCrowns} crowns)`}</option>`).join('')}</select>
+          <small class="brief-relic-desc" aria-live="polite">${esc(activeRelicObj?.desc||'')}</small>
         </div>
 
         <div class="brief-actions">
@@ -337,7 +337,11 @@ export function campaignMapMarkup({progress={},selectedId='campaign1',actFilter=
             </div>
             <div>
               <label class="field-label" for="atlas-difficulty">DIFFICULTY</label>
-              <select id="atlas-difficulty">${Object.entries(DIFFICULTIES).map(([id,d])=>`<option value="${id}" ${id===diffVal?'selected':''}>${esc(difficultyLabel(id,d.name))}</option>`).join('')}</select>
+              <select id="atlas-difficulty">${Object.entries(DIFFICULTIES).map(([id,d])=>{
+                const best=difficultyBest(progress[selected.id],id);
+                const result=best?` · ✓ ${formatTime(best.seconds)}${best.optional?' ♛':''}`:'';
+                return `<option value="${id}" ${id===diffVal?'selected':''}>${esc(difficultyLabel(id,d.name))}${result}</option>`;
+              }).join('')}</select>
             </div>
           </div>
           ${selected.unlocked
