@@ -249,6 +249,8 @@ test('Phone selection drawer and setup/multiplayer modals keep aligned inputs, r
   const phoneCss=fs.readFileSync(new URL('../src/phone-hud.css',import.meta.url),'utf8');
   assert.match(phoneCss,/#hud \.selection-panel\.selection-expanded \.production-actions>button\{[^}]*grid-template-columns:28px minmax\(0,1fr\)/,'expanded research/train cards reserve dedicated 28px icon track');
   assert.match(phoneCss,/#hud \.selection-panel\.selection-expanded \.production-actions>button strong\{[^}]*white-space:normal/,'expanded research/train titles wrap cleanly without truncation');
+  const resourceCss=fs.readFileSync(new URL('../src/resource-presentation.css',import.meta.url),'utf8');
+  assert.match(resourceCss,/#hud \.resource-icon \.ui-icon-painted>\.ui-icon-fallback\{display:none\}/,'painted resource icons hide their Lucide fallback even under the resource SVG rule');
 
   // 3. Modals prevent Android font-boosting inflation, unify input/select heights & fills, and keep custom-launch 100% opaque
   const ifaceCss=fs.readFileSync(new URL('../src/interface.css',import.meta.url),'utf8');
