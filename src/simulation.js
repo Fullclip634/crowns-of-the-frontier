@@ -548,7 +548,22 @@ export class Simulation {
     if(!e.path.length&&e.pathStatus==='blocked'&&e.pathRevision===this.revision&&e.repath>0&&!navigationChanged&&!rangeChanged&&!targetChanged){this.blockedMovement(e,dt);return false;}
     if(!e.path.length||e.pathRevision!==this.revision||navigationChanged||rangeChanged||targetChanged||e.repath<=0&&Math.hypot(dest.x-(e.pathTargetX??Infinity),dest.z-(e.pathTargetZ??Infinity))>2){e.path=normalOverride?findPath(this,e,dest,stop,normalOverride):this.pathTo(e,dest,stop);e.repath=1.5;e.pathRevision=this.revision;e.pathNavigationKey=navigationKey;e.pathTargetX=dest.x;e.pathTargetZ=dest.z;e.pathTargetId=targetId;e.pathRange=stop;}
     let point=e.path[0];if(!point){this.blockedMovement(e,dt);return false;}let dx=point.x-e.x,dz=point.z-e.z,len=Math.hypot(dx,dz);
-    if(len<(e.path.length>1?.5:.05)){e.path.shift();point=e.path[0];if(!point){if(distance(e,dest)<=Math.max(stop,precise?.05:1.5)){e.stuckTime=0;return true;}this.blockedMovement(e,dt);return false;}dx=point.x-e.x;dz=point.z-e.z;len=Math.hypot(dx,dz);}
+    if(len<(e.path.length>1?.5:.05)){
+      // A snapped start and its first goal can refer to the same grid cell.
+      // Consume coincident points before normalizing the movement vector.
+      do{
+        e.path.shift();
+        point=e.path[0];
+        if(!point){
+          if(distance(e,dest)<=Math.max(stop,precise?.05:1.5)){e.stuckTime=0;return true;}
+          this.blockedMovement(e,dt);
+          return false;
+        }
+        dx=point.x-e.x;
+        dz=point.z-e.z;
+        len=Math.hypot(dx,dz);
+      }while(len===0);
+    }
     const d=UNITS[e.type],p=this.players[e.owner];const speed=d.speed*(d.role==='cavalry'?(1+p.tech.husbandry*.2)*(this.players[e.owner].faction==='raven'?1.15:1)*(1+(p.tech.raidingParties||0)*.1):1)*(d.role==='siege'?(1+(p.tech.siegecraft||0)*.15):1)*(d.role==='worker'?(1+(p.tech.wheelbarrow||0)*.15):1)*(d.role==='healer'?(1+(p.tech.sanctuary||0)*.25):1)*((e.buffSpeedUntil||0)>this.time?1.25:1)*(wonderPowerFor(this,e.owner)?.faction==='raven'?1.14:1);
     // Steep cliffs and soft valley lowlands slow troops on tactical-terrain maps;
     // legacy maps keep their published movement speeds.

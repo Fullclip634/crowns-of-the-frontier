@@ -23,7 +23,11 @@ sim.on(event=>{
 });
 const support=[],projectiles={shots:0,garrisonArrows:0,impacts:0,siegeImpacts:0,primarySiegeMisses:0,maxPending:0};sim.on(event=>{if(event.type==='order-blocked')blocked[event.entity.owner]=(blocked[event.entity.owner]||0)+1;if(event.type==='ally-support')support.push({time:sim.time,owner:event.owner,ally:event.ally,count:event.count});if(event.type==='attack'&&event.pendingImpact){if(event.garrisonArrow)projectiles.garrisonArrows++;else projectiles.shots++;}if(event.type==='projectile-impact'){projectiles.impacts++;if(event.siege){projectiles.siegeImpacts++;if(!event.damage)projectiles.primarySiegeMisses++;}}});
 const summary=()=>sim.players.map((p,owner)=>({owner,age:p.age,defeated:p.defeated,units:sim.population(owner),buildings:sim.owned(owner,'building').length,resources:Object.fromEntries(Object.entries(p.resources).map(([key,value])=>[key,Math.round(value)])),phase:sim.aiStates[owner]?.phase,stats:p.battleStats}));
-while(sim.time<seconds&&!sim.ended){const before=performance.now();sim.tick(.1);samples.push(performance.now()-before);projectiles.maxPending=Math.max(projectiles.maxPending,sim.projectiles?.length||0);if(sim.time-lastReport>=60){lastReport=sim.time;console.log(JSON.stringify({time:Math.round(sim.time),elapsed:Math.round((performance.now()-start)/1000),ages:sim.players.map(p=>p.age),units:sim.players.map((p,i)=>sim.population(i)),dead:sim.players.filter(p=>p.defeated).length}));if(process.env.BENCH_SAVE)fs.writeFileSync(process.env.BENCH_SAVE,JSON.stringify(sim.serialize()));}}
+while(sim.time<seconds&&!sim.ended){const before=performance.now();sim.tick(.1);samples.push(performance.now()-before);
+  for(const unit of sim.candidatesFor('unit')){
+    if(!Number.isFinite(unit.x)||!Number.isFinite(unit.z))throw Error('Invalid coordinates for unit '+unit.id+' at '+sim.time);
+  }
+  projectiles.maxPending=Math.max(projectiles.maxPending,sim.projectiles?.length||0);if(sim.time-lastReport>=60){lastReport=sim.time;console.log(JSON.stringify({time:Math.round(sim.time),elapsed:Math.round((performance.now()-start)/1000),ages:sim.players.map(p=>p.age),units:sim.players.map((p,i)=>sim.population(i)),dead:sim.players.filter(p=>p.defeated).length}));if(process.env.BENCH_SAVE)fs.writeFileSync(process.env.BENCH_SAVE,JSON.stringify(sim.serialize()));}}
 samples.sort((a,b)=>a-b);const at=percent=>samples[Math.min(samples.length-1,Math.floor(samples.length*percent))];
 const result={
   mostFrequentStalls:[...stalls.values()].sort((a,b)=>b.count-a.count).slice(0,30),

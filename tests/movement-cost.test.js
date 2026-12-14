@@ -39,3 +39,17 @@ test('escape grids use the same open footprint boundary with or without spatial 
     house.hp=1;
   }
 });
+
+test('a repeated waypoint cannot corrupt unit coordinates or consume a movement step twice',()=>{
+  const sim=new Simulation({mode:'sandbox',seed:512}),hero=sim.addUnit('hero_alder',0,1,1);
+  sim.pathTo=()=>[{x:1,z:1},{x:1,z:1},{x:1,z:1},{x:4,z:1}];
+  sim.move(hero,{x:6,z:1},.1);
+  assert.ok(hero.x>1&&hero.x<2);
+  assert.equal(hero.z,1);
+  assert.deepEqual(hero.path,[{x:4,z:1}]);
+  hero.path=[{x:hero.x,z:1},{x:hero.x,z:1}];
+  const x=hero.x;
+  assert.equal(sim.move(hero,{x:6,z:1},.1),false);
+  assert.equal(hero.x,x);
+  assert.equal(hero.z,1);
+});
