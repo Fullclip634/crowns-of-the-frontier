@@ -356,3 +356,18 @@ test('a failed rotation still permits the primary autosave to be written',async(
   assert.equal(await writeSaveSlotAsync('auto',sim,options),'saved');
   assert.equal((await readSaveSlotAsync('auto',options)).time,.1);
 });
+
+test('manual saves reject a swapped but otherwise decodable compressed payload',async()=>{
+  const options={storage:createMemoryStorage(),idb:createMockIndexedDB()};
+  const sim=new Simulation({mode:'campaign4',seed:4304});
+  await writeSaveSlotAsync('slot1',sim,options);
+  sim.tick(.1);
+  await writeSaveSlotAsync('slot2',sim,options);
+  const rows=options.idb._stores.get(SAVES_STORE);
+  assert.ok(rows.get('slot1').digest);
+  rows.get('slot1').payload=rows.get('slot2').payload;
+  assert.equal(await readSaveSlotAsync('slot1',options),null);
+  assert.equal((await readSaveSlotAsync('slot2',options)).time,.1);
+  delete rows.get('slot1').digest;
+  assert.equal((await readSaveSlotAsync('slot1',options)).time,.1,'pre-digest saves still load');
+});

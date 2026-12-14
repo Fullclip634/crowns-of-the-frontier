@@ -99,6 +99,15 @@ try{
     await page.waitForFunction(()=>frontier.sim.ended?.won===false);
     const checkpoint='#modal-root [data-action=checkpoint]';
     await page.locator(checkpoint).waitFor();
+    await press('.retry-tip summary');
+    assert.ok(await page.locator('.retry-tip p').isVisible());
+    await press('[data-summary-tab="timeline"]');
+    for(const metric of ['population','ages','gathered']){
+      await press(`[data-summary-metric="${metric}"]`);
+      assert.equal(await page.evaluate(()=>document.activeElement?.dataset?.summaryMetric),metric);
+      assert.match(await page.locator('.timeline-legend').textContent(),/peak/);
+    }
+    await press('[data-summary-tab="overview"]');
     await page.locator(checkpoint).scrollIntoViewIfNeeded();
     const box=await page.locator(checkpoint).boundingBox();
     assert.ok(box&&box.y>=0&&box.y+box.height<=page.viewportSize().height+1);
@@ -110,9 +119,12 @@ try{
     assert.equal(await page.evaluate(()=>frontier.save()),true);
     await page.reload({waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.frontier?.view);
+    await page.evaluate(()=>frontier.action('saves'));
+    await page.locator('.save-slot-card .holdings-map').first().waitFor();
+    await press('#modal-root .modal-close');
     await press('#resume');
     await page.waitForFunction(()=>frontier.playing&&frontier.sim.campaignState?.stage>=1);
-    reports.push({label,escort:true,journal:true,goalNavigation:true,checkpointRecovery:true,saveResume:true});
+    reports.push({label,escort:true,journal:true,goalNavigation:true,charts:true,retryTip:true,savePreview:true,checkpointRecovery:true,saveResume:true});
     await page.close();
   }
   assert.deepEqual(errors,[]);

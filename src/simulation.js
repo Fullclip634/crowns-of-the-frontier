@@ -1,3 +1,4 @@
+import {captureFog,restoreFog} from './fog-snapshot.js';
 import {LIMESTONE_VALE,LEGACY_VALE,LEGACY_VALE_SIZE,isLimestoneVale,valeCliffAt,valeBuildBlocked} from './limestone-vale.js';
 import {buildLimestoneScenario} from './limestone-scenario.js';
 import {EPIC_TERRAIN_RULES_VERSION,MEDIEVAL_EXPANSION_RULES_VERSION,IMPERIAL_UPGRADES_RULES_VERSION,STARTING_SETTLEMENT_RULES_VERSION,SIMULATION_RULES_VERSION} from './replay.js';
@@ -1047,7 +1048,7 @@ export class Simulation {
     if(this.events.length>200)this.events.splice(0,100);
     }finally{this.ownerIndexActive=false;}
   }
-  serialize(){return {version:1,bridgeRoadHalfWidth,navigationRevision:this.revision,routeReservations:saveApproaches(this),nextSurvivalAttackCheck:this.nextSurvivalAttackCheck,rngState:this.rng.state,commanderAI:this.commanderAI||null,campaignRelicVisionBonus:this.campaignRelicVisionBonus||null,options:this.options,entities:this.entities,barriers:this.barriers||[],battlefieldProps:this.battlefieldProps||[],players:this.players,nextId:this.nextId,time:this.time,wave:this.wave,nextWave:this.nextWave,nextAttack:this.nextAttack,hold:this.hold,enemyHold:this.enemyHold,wonderTime:this.wonderTime,...(this.wonderTargets?{wonderTargets:this.wonderTargets}:{}),...(this._announcedWonders?{announcedWonders:{...this._announcedWonders}}:{}),...(Number.isFinite(this._heroScanClock)?{heroScanClock:this._heroScanClock}:{}),...(Number.isFinite(this._wonderClock)?{wonderClock:this._wonderClock}:{}),...(Number.isFinite(this._oilClock)?{oilClock:this._oilClock}:{}),stats:this.stats,tutorialFlags:this.tutorialFlags,explored:Array.from(this.explored),ended:this.ended,...serializeResourceMemory(this)};}
+  serialize(){return {version:1,bridgeRoadHalfWidth,fogSnapshot:captureFog(this),navigationRevision:this.revision,routeReservations:saveApproaches(this),nextSurvivalAttackCheck:this.nextSurvivalAttackCheck,rngState:this.rng.state,commanderAI:this.commanderAI||null,campaignRelicVisionBonus:this.campaignRelicVisionBonus||null,options:this.options,entities:this.entities,barriers:this.barriers||[],battlefieldProps:this.battlefieldProps||[],players:this.players,nextId:this.nextId,time:this.time,wave:this.wave,nextWave:this.nextWave,nextAttack:this.nextAttack,hold:this.hold,enemyHold:this.enemyHold,wonderTime:this.wonderTime,...(this.wonderTargets?{wonderTargets:this.wonderTargets}:{}),...(this._announcedWonders?{announcedWonders:{...this._announcedWonders}}:{}),...(Number.isFinite(this._heroScanClock)?{heroScanClock:this._heroScanClock}:{}),...(Number.isFinite(this._wonderClock)?{wonderClock:this._wonderClock}:{}),...(Number.isFinite(this._oilClock)?{oilClock:this._oilClock}:{}),stats:this.stats,tutorialFlags:this.tutorialFlags,explored:Array.from(this.explored),ended:this.ended,...serializeResourceMemory(this)};}
   static restore(data){
     if(data.version!==1||!Array.isArray(data.entities)||!data.players)throw new Error('Unsupported save file');
     const s=new Simulation(data.options,true);
@@ -1095,8 +1096,9 @@ export class Simulation {
     if(!s.ended&&!s.options.skirmishSimulation&&['dominion','koth'].includes(s.options.mode)&&usesSkirmishRules(s))placeSkirmishShrines(s,{repairOnly:true});
     s.index=null;
     if(s.revision===data.navigationRevision)restoreApproaches(s,data.routeReservations);
+    s.revealedOwners=data.revealedOwners||[];
     restoreResourceMemory(s,data.resourceMemory);
-    s.updateFog();
+    if(s.revision!==data.navigationRevision||!restoreFog(s,data.fogSnapshot))s.updateFog();
     return s;
   }
 }

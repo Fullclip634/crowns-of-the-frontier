@@ -1,3 +1,4 @@
+import {holdingsMarkup} from './save-preview.js';
 import {DIFFICULTIES,FACTIONS,MAPS,MISSIONS,MODES,TECHS,UNITS,formatTime} from './data.js';
 import {BATTLE_SIZES} from './custom-battle.js';
 import {WEATHER_NAMES} from './weather.js';
@@ -246,7 +247,7 @@ export function settingsModalMarkup({settings,graphicsMode,rendererStatusText,gr
   const volPct=v=>`${Math.round((v??1)*100)}%`;
 
   return `<h2>Settings</h2>
-    <nav class="settings-tabs" role="tablist" aria-label="Settings categories">${tabsHtml}</nav>
+    <nav class="settings-tabs" aria-label="Settings categories">${tabsHtml}</nav>
 
     <div class="${pane('graphics')}" data-pane="graphics">
       <label class="field-label" for="quality">GRAPHICS QUALITY</label>
@@ -283,10 +284,10 @@ export function settingsModalMarkup({settings,graphicsMode,rendererStatusText,gr
         <option value="1" ${String(settings.hudScale||'1')==='1'?'selected':''}>100% · Standard balanced</option>
         <option value="1.1" ${String(settings.hudScale||'1')==='1.1'?'selected':''}>110% · Large & legible</option>
       </select>
-      <label class="field-label" for="minimap-side">MINIMAP CORNER (DESKTOP)</label>
+      <label class="field-label" for="minimap-side">MINIMAP &amp; COMMANDS</label>
       <select id="minimap-side">
         <option value="left" ${(settings.minimapSide||'left')==='left'?'selected':''}>Bottom-left (Default)</option>
-        <option value="right" ${settings.minimapSide==='right'?'selected':''}>Bottom-right (Classic RTS)</option>
+        <option value="right" ${settings.minimapSide==='right'?'selected':''}>Bottom-right (Classic RTS) · Commands on left</option>
       </select>
       <label class="field-label" for="camera-preset">CAMERA VIEW</label>
       <select id="camera-preset">${Object.entries(CAMERA_PRESETS).map(([id,p])=>`<option value="${id}" ${settings.cameraPreset===id?'selected':''}>${esc(p.label)}</option>`).join('')}</select>
@@ -339,7 +340,8 @@ export function saveManagerMarkup(slots,{canSave=false,networkActive=false,repla
       </div>
       ${s.exists
         ? `<p>${s.chapter?`Chapter ${esc(s.chapter)} · `:''}${esc(s.modeName)} · ${esc(s.factionName)}</p>
-           <small>${esc(s.ageName)} · ${esc(s.mapName)} · ${formatTime(s.time)}</small>`
+           <small>${esc(s.ageName)} · ${esc(s.mapName)} · ${formatTime(s.time)}</small>
+           ${holdingsMarkup(s.holdings)}`
         : `<p class="save-slot-blank">Empty slot · ready to save a match.</p>`}
     </div>
     <div class="save-slot-actions">

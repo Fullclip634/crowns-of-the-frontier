@@ -27,7 +27,9 @@ try{
   }
   for(const viewport of [{width:568,height:320},{width:640,height:360},{width:820,height:360},{width:844,height:390},{width:915,height:412}]){
     await page.setViewportSize(viewport);
-    for(const state of ['empty','worker','town']){
+    for(const side of ['right','left']){
+      await page.evaluate(side=>document.querySelector('#hud').dataset.minimapSide=side,side);
+      for(const state of ['empty','worker','town']){
       await page.evaluate(state=>{const s=frontier.sim;frontier.select(state==='empty'?[]:[s.owned(0,state==='worker'?'unit':'building',state==='worker'?'villager':'towncenter')[0].id]);document.querySelector('#toasts').innerHTML='';},state);
       const check=await page.evaluate(()=>{
         const box=selector=>{const node=document.querySelector(selector),rect=node?.getBoundingClientRect();if(!rect||!rect.width||!rect.height||getComputedStyle(node).visibility==='hidden')return null;return {selector,x:rect.left,y:rect.top,width:rect.width,height:rect.height,right:rect.right,bottom:rect.bottom};};
@@ -50,8 +52,11 @@ try{
         }).filter(rect=>rect.width&&rect.height);
         return {width:innerWidth,height:innerHeight,freeAreaPercent:(1-covered/total)*100,panels,touchTargets,horizontalOverflow:document.documentElement.scrollWidth>innerWidth,minimap:box('#minimap')};
       });
-      report.checks.push({state,...check});await page.screenshot({path:`test-results/phone-${phase}-${viewport.width}-${state}.png`});
+      report.checks.push({side,state,...check});
+      if(phase==='after')assert.equal(check.minimap.x<viewport.width/2,side==='left','minimap side');
+      if(side==='left')await page.screenshot({path:`test-results/phone-${phase}-${viewport.width}-${state}.png`});
       if(phase==='after'){assert.equal(check.horizontalOverflow,false);assert.ok(check.freeAreaPercent>=60,`${viewport.width} ${state} should leave at least 60% of the battlefield clear`);assert.ok(check.touchTargets.length>0);assert.deepEqual(check.touchTargets.filter(target=>!target.reachable),[],viewport.width+' '+state+' blocked touch controls');assert.ok(Math.abs(check.minimap.width-check.minimap.height)<1,'the minimap remains square');}
+      }
     }
   }
   if(phase==='after'){

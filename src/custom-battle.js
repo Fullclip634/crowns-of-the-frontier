@@ -463,7 +463,6 @@ export function installCustomBattle(Simulation){
     const sim=restore.call(this,data);
     sim.aiStates=data.aiStates?JSON.parse(JSON.stringify(data.aiStates)):sim.options.mode==='custom'?{}:null;
     sim.teamAlarms=JSON.parse(JSON.stringify(data.teamAlarms||{}));
-    sim.revealedOwners=data.revealedOwners||[];
     sim.customRelicHold=data.customRelicHold?{...data.customRelicHold}:{team:null,seconds:0};
     sim.customShrineHold=data.customShrineHold?{...data.customShrineHold}:{team:null,seconds:0};
     if(sim.options.mode==='custom'){
@@ -471,7 +470,6 @@ export function installCustomBattle(Simulation){
       if(!data.options.aiPace)sim.options.aiPace='aggressive';
       sim.players.forEach(player=>{player.battleStats??=emptyStats();player.aiClock??=0;});
     }
-    sim.updateFog();
     return sim;
   };
 }

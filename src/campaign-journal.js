@@ -105,6 +105,10 @@ const advice={
   ]
 };
 
+export function campaignTip(mode,stage){
+  return advice[mode]?.[stage]||'';
+}
+
 export function journalMarkup(sim,escape){
   const mode=sim.options.mode,goal=campaignObjective(sim);
   const history=sim.campaignState.history.map(entry=>
@@ -112,7 +116,7 @@ export function journalMarkup(sim,escape){
   ).join('');
   let current='';
   if(goal){
-    const hint=advice[mode]?.[goal.index];
+    const hint=campaignTip(mode,goal.index);
     const parts=[goal.progressText];
     if(goal.seconds&&goal.elapsed<goal.seconds)parts.push(formatTime(Math.ceil(goal.seconds-goal.elapsed))+' remaining');
     if(mode==='campaign6'&&goal.index===0)parts.push('Fishing catch: '+Math.min(150,Math.floor(goal.fish))+'/150');

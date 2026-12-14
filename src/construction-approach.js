@@ -51,7 +51,15 @@ function approach(sim,worker,target,dt,cache,positions,segmentClear,resolveGrid=
   }
   if(!approach||approach.key!==key||sim.time>=approach.retryAt&&(!approach.point||worker.stuckTime>1.8)){
     const grid=unitNavigationGrid(sim,worker),workGrid=constructionNavigationGrid(sim,target,worker.owner),limit=sim.halfWorld-3;
-    const others=sim.entities.filter(e=>e!==worker&&e.hp>0&&e.kind==='unit'&&!e.embarked&&Math.hypot(e.x-target.x,e.z-target.z)<target.r+8),candidates=[];
+    // Preserve entity order for tie breaks. Most units are too far away to
+    // affect the work face, so reject them before the exact distance test.
+    const others=[],candidates=[],reach=target.r+8;
+    for(const e of sim.candidatesFor('unit')){
+      if(e===worker||e.hp<=0||e.embarked)continue;
+      const dx=e.x-target.x,dz=e.z-target.z;
+      if(Math.abs(dx)>=reach||Math.abs(dz)>=reach)continue;
+      if(Math.hypot(dx,dz)<reach)others.push(e);
+    }
     for(const point of positions(worker,target)){
       if(Math.abs(point.x)>limit||Math.abs(point.z)>limit)continue;
       const cell=sim.cell(point.x,point.z),id=cell.z*sim.gridSize+cell.x;if(workGrid[id]&&!resolveGrid)continue;

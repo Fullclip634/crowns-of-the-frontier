@@ -369,7 +369,10 @@ button.biome-card:hover{border-color:rgba(232,198,122,.54)}
 .standing-age{text-align:center;font-family:var(--serif);font-size:14px;font-weight:700;color:#ebcb7c}
 .standing-score{font-size:14px;color:#fff2cc}
 
-.timeline-metrics{display:flex;gap:6px;margin-bottom:8px}
+.retry-tip{font-size:13px;color:#f3ddb0;margin-bottom:8px}
+.retry-tip summary{cursor:pointer;padding-block:5px}
+.retry-tip p{line-height:1.45;margin:4px 0}
+.timeline-metrics{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 .timeline-metrics button{padding:5px 10px;border-radius:3px;border:1px solid rgba(224,185,110,.24);background:rgba(12,21,17,.8);color:#bfd0b6;font-size:10px;font-weight:600;cursor:pointer}
 .timeline-metrics button.active{border-color:#f0cf7b;color:#fff4ce;background:rgba(72,58,22,.86)}
 .timeline-svg{display:block;width:100%;height:auto}
@@ -828,3 +831,6 @@ button.biome-card:hover{border-color:rgba(232,198,122,.54)}
   #modal-root .modal .keybind-grid input[data-keybind]{width:96px;min-width:96px;max-width:96px;height:34px;min-height:34px;font-size:12px!important}
   #modal-root .custom-dialog .custom-launch{bottom:-20px;margin:12px -16px -20px;padding:10px 16px 14px}
 }
+.holdings{display:flex;align-items:center;gap:7px;margin-top:5px;font-size:11px;color:#e3d7b4}
+.holdings-map{width:40px;height:40px;background:#112320;border:1px solid #89734a;border-radius:4px}
+@media(max-height:460px){.holdings-map{width:28px;height:28px}}

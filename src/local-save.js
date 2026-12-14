@@ -1,3 +1,4 @@
+import {summarizeHoldings} from './save-preview.js';
 import {AGES,FACTIONS,mapDefinition,MISSIONS,MODES} from './data.js';
 import {SAVES_STORE,encodeJsonPayload,decodePayload,withStorageMutation,idbPutRecord,idbUpdateRecords,idbGetRecord,idbDeleteRecord,idbGetAllRecords} from './idb-store.js';
 
@@ -52,6 +53,7 @@ function summarizeSnapshot(data,slotId,customLabel=''){
     age,
     ageName:AGES[age]||AGES[0],
     time:Number.isFinite(data.time)?data.time:0,
+    holdings:summarizeHoldings(data),
     savedAt:Date.now(),
   };
 }
@@ -148,6 +150,14 @@ async function saveDigest(record){
   }catch{return null;}
 }
 
+async function verifiedPayload(record){
+  if(record?.digest){
+    const actual=await saveDigest(record);
+    if(actual&&actual!==record.digest)return null;
+  }
+  return decodePayload(record);
+}
+
 async function canRotate(record){
   if(record.digest){
     const digest=await saveDigest(record);
@@ -175,7 +185,7 @@ export async function writeSaveSlotAsync(slotId='auto',sim,{label='',storage,idb
     const encoded=await encodeJsonPayload(json);
     const record={id:spec.id,meta:summary,...encoded};
     let saved=false;
-    if(spec.id==='auto')record.digest=await saveDigest(record);
+    record.digest=await saveDigest(record);
     if(spec.id==='auto'&&!hasLocalSave(store,spec)&&readMetaMap(store).auto?.storage!=='deleted'){
       const previous=await idbGetRecord(SAVES_STORE,'auto',idb);
       if(previous?.payload&&previous.meta?.slotId==='auto'&&
@@ -212,7 +222,7 @@ export async function readSaveSlotAsync(slotId='auto',{storage,idb}={}){
   if(slotId===RECOVERY_ID){
     const store=localStore(storage);
     if(readMetaMap(store).auto?.storage==='deleted'||hasLocalSave(store,slotSpec()))return null;
-    const backup=await decodePayload(await idbGetRecord(SAVES_STORE,RECOVERY_ID,idb));
+    const backup=await verifiedPayload(await idbGetRecord(SAVES_STORE,RECOVERY_ID,idb));
     return backup?.version===1&&!backup.options?.multiplayer&&Array.isArray(backup.entities)&&Array.isArray(backup.players)?backup:null;
   }
   const spec=slotSpec(slotId);
@@ -222,7 +232,7 @@ export async function readSaveSlotAsync(slotId='auto',{storage,idb}={}){
   // than an IndexedDB copy even after IndexedDB becomes available again.
   const local=readSaveSlot(spec.id,store);
   if(local)return local;
-  const decoded=await decodePayload(await idbGetRecord(SAVES_STORE,spec.id,idb));
+  const decoded=await verifiedPayload(await idbGetRecord(SAVES_STORE,spec.id,idb));
   if(readMetaMap(store)[spec.id]?.storage==='deleted')return null;
   return readSaveSlot(spec.id,store)??(decoded&&!decoded.options?.multiplayer?decoded:null);
 }

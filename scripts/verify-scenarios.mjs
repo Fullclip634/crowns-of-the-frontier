@@ -1,3 +1,4 @@
+import {advance,check,verifyResume} from './simulation-checks.mjs';
 // Extended release check. Keep slow seed sweeps outside the interactive test run.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -7,31 +8,64 @@ import {BATTLE_SIZES,battlePreset} from '../src/custom-battle.js';
 import {SIMULATION_STEP} from '../src/simulation-pacing.js';
 
 const campaigns=[],maps=[],victories=[];
-const restore=s=>Simulation.restore(JSON.parse(JSON.stringify(s.serialize())));
-const state=s=>s.entities.filter(e=>e.hp>0).map(e=>[e.id,e.owner,e.type,e.hp,e.x,e.z,e.amount]);
-function check(s){
-  const ids=new Set();
-  for(const e of s.entities){
-    assert.ok(!ids.has(e.id),'duplicate entity '+e.id);
-    ids.add(e.id);
-    if(e.hp<=0)continue;
-    assert.ok([e.x,e.z,e.hp].every(Number.isFinite),'non-finite entity '+e.id);
-    assert.ok(Math.max(Math.abs(e.x),Math.abs(e.z))<=s.halfWorld,'outside world '+e.id);
+// Sunward opening: maintain three barracks and two ranges, then advance
+// toward the objective marker. Only target a capital in player vision.
+function establishFoothold(difficulty){
+  const sim=new Simulation({mode:'campaign1',seed:4301,difficulty,faction:'sun'});
+  const sites=type=>sim.owned(0,'building',type);
+  const workers=()=>sim.owned(0,'unit','villager');
+  const available=()=>workers().filter(unit=>unit.order?.type!=='build');
+  const build=type=>{
+    const builders=available().slice(0,3).map(unit=>unit.id);
+    if(builders.length<2)return;
+    for(let z=64;z<=108;z+=6)for(let x=-84;x>=-126;x-=6){
+      if(sim.isVisible(x,z)&&sim.buildValid(type,x,z,0))return sim.build(type,x,z,builders);
+    }
+  };
+  const gather=()=>{
+    const distance=e=>Math.hypot(e.x+104,e.z-86);
+    const sources=sim.entities.filter(e=>e.kind==='resource'&&e.hp>0&&e.amount>0&&!e.water&&sim.isVisible(e.x,e.z))
+      .sort((a,b)=>distance(a)-distance(b));
+    for(const [index,unit] of available().entries()){
+      const type=index%10<4?'food':index%10<(difficulty==='brutal'?6:7)?'gold':'wood';
+      if(unit.order&&unit.gatherType===type)continue;
+      const source=sources.find(e=>e.type===type);
+      if(source)sim.smartCommand([unit.id],source,source.x,source.z);
+    }
+  };
+  const upgradeTools=['hard','brutal'].includes(difficulty);
+  let marching=false;
+  for(let tick=0;tick<8600&&!sim.ended;tick++){
+    if(tick%50===0){
+      const town=sites('towncenter')[0],age=sim.players[0].age;
+      if(!town)break;
+      if(tick===0)sim.research(town.id,'age');
+      if(upgradeTools&&(tick===0||tick===1100))sim.research(sites('mill')[0].id,'economy');
+      if(workers().length<26&&town.queue.length<2)sim.train(town.id,'villager');
+      if(sites('house').length<3||sim.population(0)+8>sim.capacity(0))build('house');
+      if(sites('barracks').length<3)build('barracks');
+      if(age&&sites('range').length<2)build('range');
+      for(const b of sites('range'))if(b.queue.length<2)sim.train(b.id,'archer');
+      if(age&&!sites('blacksmith').length)build('blacksmith');
+      for(const b of sites('blacksmith')){
+        if(!b.queue.length)for(const tech of ['armor','attack','ranged'])if(sim.research(b.id,tech))break;
+      }
+      for(const b of sites('barracks'))if(age&&b.queue.length<2)sim.train(b.id,'swordsman');
+      if(tick%100===0)gather();
+      const army=sim.owned(0,'unit').filter(u=>u.type!=='villager');
+      if(army.length>=(upgradeTools?32:25))marching=true;
+      if(marching){
+        const target=sim.owned(1,'building','towncenter').find(e=>sim.isVisible(e.x,e.z));
+        const ids=army.filter(u=>!u.order||target&&u.order.target!==target.id).map(u=>u.id);
+        if(ids.length&&target)sim.smartCommand(ids,target,106,-90);
+        else if(ids.length)sim.command(ids,{type:'attackmove',x:106,z:-90});
+      }
+    }
+    sim.tick(SIMULATION_STEP);
   }
-}
-function advance(s,ticks){
-  for(let i=0;i<ticks;i++)s.tick(SIMULATION_STEP);
-}
-function verifyResume(sim,context,ticks){
   check(sim);
-  const loaded=restore(sim);
-  assert.deepEqual(state(loaded),state(sim),context+' at load');
-  advance(sim,ticks);
-  advance(loaded,ticks);
-  assert.deepEqual(state(loaded),state(sim),context+' after resume');
-  assert.deepEqual(JSON.parse(JSON.stringify(loaded.players)),JSON.parse(JSON.stringify(sim.players)),context+' kingdoms');
-  assert.equal(loaded.rng.state,sim.rng.state,context+' seed state');
-  check(loaded);
+  assert.ok(sim.ended?.won,'Chapter I '+difficulty);
+  return {mode:'campaign1',difficulty,seconds:sim.time,bonus:sim.campaignState.optional};
 }
 
 // Play the authored defense using visible enemies, normal gathering, paid
@@ -66,10 +100,50 @@ function defend(difficulty){
     sim.tick(SIMULATION_STEP);
   }
   assert.ok(sim.ended?.won&&sim.wave===8&&sim.campaignState.optional,'Chapter III '+difficulty);
-  return {difficulty,seconds:sim.time,wave:sim.wave};
+  return {mode:'campaign3',difficulty,seconds:sim.time,wave:sim.wave};
+}
+
+// Use the three marked shrine positions, paid training queues and normal
+// construction. Reinforce the weakest group, weighting the exposed center.
+function holdValley(difficulty){
+  const sim=new Simulation({mode:'campaign4',seed:4304,difficulty});
+  const shrines=sim.candidatesFor('shrine'),groups=new Map();
+  assert.equal(shrines.length,3);
+  const centerWeight=['hard','brutal'].includes(difficulty)?2:1;
+  for(let tick=0;tick<3600&&!sim.ended;tick++){
+    if(tick%50===0){
+      if(tick<=700&&tick%350===0){
+        const builders=sim.owned(0,'unit','villager').slice(0,3).map(u=>u.id);
+        sim.build('house',-110+tick/35,106,builders);
+      }
+      for(const [site,type] of [['stable','knight'],['range','archer'],['barracks','spearman']]){
+        const building=sim.owned(0,'building',site)[0];
+        if(building&&building.queue.length<2)sim.train(building.id,type);
+      }
+      const army=sim.owned(0,'unit').filter(u=>u.type!=='villager');
+      for(const unit of army){
+        if(!groups.has(unit.id)){
+          const strength=shrines.map((_,j)=>army.filter(u=>groups.get(u.id)===j).length/(j===1?centerWeight:1));
+          groups.set(unit.id,strength.indexOf(Math.min(...strength)));
+        }
+        const target=shrines[groups.get(unit.id)];
+        if(Math.hypot(unit.x-target.x,unit.z-target.z)>5&&unit.order?.type!=='attack'){
+          sim.smartCommand([unit.id],null,target.x,target.z);
+        }
+      }
+    }
+    sim.tick(SIMULATION_STEP);
+  }
+  check(sim);
+  assert.ok(sim.ended?.won&&sim.hold>=180&&sim.campaignState.optional,'Chapter IV '+difficulty);
+  return {mode:'campaign4',difficulty,seconds:sim.time,hold:sim.hold};
 }
 
 for(const difficulty of Object.keys(DIFFICULTIES)){
+  victories.push(establishFoothold(difficulty));
+  console.log('Chapter I',victories.at(-1));
+  victories.push(holdValley(difficulty));
+  console.log('Chapter IV',victories.at(-1));
   victories.push(defend(difficulty));
   console.log('Chapter III',victories.at(-1));
   for(const {id:mode,seed} of MISSIONS){
@@ -91,4 +165,4 @@ for(const mapSize of Object.keys(BATTLE_SIZES)){
 }
 fs.mkdirSync('test-results',{recursive:true});
 fs.writeFileSync('test-results/scenarios.json',JSON.stringify({campaigns,maps,victories},null,2));
-console.log('Campaign openings',campaigns.length,'map layouts',maps.length,'Chapter III victories',victories.length);
+console.log('Campaign openings',campaigns.length,'map layouts',maps.length,'Natural victories',victories.length);

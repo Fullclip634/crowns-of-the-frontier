@@ -90,6 +90,22 @@
   }
   #hud .bottom-hud>*{pointer-events:auto;border-radius:7px}
 
+  /* Use the same stored corner choice even below the desktop breakpoint. */
+  #hud[data-minimap-side="right"] .bottom-hud .map-panel{order:3}
+  #hud[data-minimap-side="right"] .bottom-hud .selection-panel{order:2}
+  #hud[data-minimap-side="right"] .bottom-hud .command-panel{order:1}
+  #hud[data-minimap-side="right"] .map-panel.map-expanded{left:auto;right:calc(var(--ph-pad) + var(--safe-right,0px))}
+  @media(orientation:landscape){
+    #hud[data-minimap-side="right"] .selection-panel.selection-expanded{
+      left:calc(var(--ph-pad) + var(--safe-left,0px));
+      right:calc(var(--ph-map) + var(--ph-pad) + 8px + var(--safe-right,0px));
+    }
+    #hud[data-minimap-side="right"] #control-groups-bar{
+      left:calc(170px + var(--safe-left,0px));
+      right:calc(var(--ph-map) + 18px + var(--safe-right,0px));
+    }
+  }
+
   /* Compact jewel-framed Minimap */
   #hud .map-panel{
     position:relative;

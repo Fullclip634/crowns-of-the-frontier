@@ -26,7 +26,8 @@
     "test": "node --test --test-concurrency=1 --test-force-exit tests/*.test.js",
     "start": "node server/index.js",
     "lint": "eslint src server",
-    "test:scenarios": "node scripts/verify-scenarios.mjs"
+    "test:scenarios": "node scripts/verify-scenarios.mjs",
+    "test:maps": "node scripts/verify-map-matrix.mjs"
   },
   "dependencies": {
     "jsqr": "^1.4.0",
