@@ -49,3 +49,47 @@ jobs:
           name: crowns-${{ github.sha }}
           path: test-results/releases/
           if-no-files-found: error
+
+  scenarios:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [scenarios, maps]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.20.0'
+          cache: npm
+      - run: npm ci
+      - run: npm run test:${{ matrix.suite }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.suite }}-${{ github.sha }}
+          path: test-results/*.json
+          if-no-files-found: error
+
+  verify-production:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'Fullclip634/crowns-of-the-frontier'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: verify-render-main
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.20.0'
+      - name: Wait for Render and verify revision, manifest and entry hash
+        run: |
+          for attempt in {1..20}
+          do
+            if node scripts/verify-release.mjs https://crowns-of-the-frontier.onrender.com "$GITHUB_SHA"; then
+              exit 0
+            fi
+            sleep 20
+          done
+          exit 1
