@@ -2,10 +2,37 @@ import {unitNavigationGrid,constructionNavigationGrid,clearSegment} from './navi
 import {constructionPositions,constructionSegmentClear} from './construction-contact.js';
 import {meleePositions,meleeWorldSegmentClear,meleeWorkGrid} from './melee-contact.js';
 
-// A worker's approach is local navigation state, never a saved or networked
-// command. Recompute on topology changes, restored entities or crowd blockage.
+// Local saves retain route reservations, never the large navigation grids
+// or references to live entities. Multiplayer observations omit this data.
 const approaches=new WeakMap();
 const meleeApproaches=new WeakMap();
+
+export function saveApproaches(sim){
+  if(sim.options.multiplayer)return undefined;
+  const rows=[];
+  for(const unit of sim.candidatesFor('unit')){
+    if(unit.hp<=0)continue;
+    for(const cache of [approaches,meleeApproaches]){
+      const state=cache.get(unit);
+      if(!state)continue;
+      const {key,point,entry,retryAt,final}=state;
+      rows.push({id:unit.id,melee:cache===meleeApproaches,key,point:point&&{...point},entry:entry&&{...entry},retryAt,final});
+    }
+  }
+  return rows.length?rows:undefined;
+}
+
+export function restoreApproaches(sim,rows){
+  if(sim.options.multiplayer||!Array.isArray(rows))return;
+  const valid=p=>Number.isFinite(p?.x)&&Number.isFinite(p?.z)&&Math.max(Math.abs(p.x),Math.abs(p.z))<=sim.halfWorld;
+  for(const row of rows){
+    const unit=sim.get(row?.id);
+    if(unit?.kind!=='unit'||typeof row.key!=='string'||!Number.isFinite(row.retryAt))continue;
+    if((row.point!==null||row.entry!==null)&&(!valid(row.point)||!valid(row.entry)))continue;
+    const cache=row.melee?meleeApproaches:approaches;
+    cache.set(unit,{key:row.key,point:row.point&&{...row.point},entry:row.entry&&{...row.entry},retryAt:row.retryAt,final:row.final===true});
+  }
+}
 
 export function approachConstruction(sim,worker,target,dt){
   return approach(sim,worker,target,dt,approaches,constructionPositions,constructionSegmentClear);
@@ -17,6 +44,11 @@ export function approachMelee(sim,unit,target,dt){
 function approach(sim,worker,target,dt,cache,positions,segmentClear,resolveGrid=null){
   let approach=cache.get(worker);
   const key=[target.id,target.x,target.z,target.r,target.wallAngle||0,sim.revision].join(':');
+  if(approach?.key===key&&approach.point&&!approach.grid){
+    const grid=constructionNavigationGrid(sim,target,worker.owner);
+    approach.grid=resolveGrid?resolveGrid(sim,worker,target,grid,approach.point):grid;
+    if(!approach.grid)approach=null;
+  }
   if(!approach||approach.key!==key||sim.time>=approach.retryAt&&(!approach.point||worker.stuckTime>1.8)){
     const grid=unitNavigationGrid(sim,worker),workGrid=constructionNavigationGrid(sim,target,worker.owner),limit=sim.halfWorld-3;
     const others=sim.entities.filter(e=>e!==worker&&e.hp>0&&e.kind==='unit'&&!e.embarked&&Math.hypot(e.x-target.x,e.z-target.z)<target.r+8),candidates=[];

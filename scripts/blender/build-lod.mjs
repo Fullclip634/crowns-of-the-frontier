@@ -79,6 +79,20 @@ export function compareCatalogues(source, lod, {minimumReduction = 0.15} = {}) {
   return {ok: failures.length === 0, failures, before: before.triangles, after: after.triangles, reduction, keys: before.keys.size};
 }
 
+// When gltfpack removes a constant white COLOR_0 it can leave COLOR_1
+// alone. Keep this secondary data as a custom attribute so the loader
+// continues using white as the primary vertex tint.
+export function preserveSecondaryColors(json) {
+  let fixed = 0;
+  for (const mesh of json.meshes) for (const {attributes} of mesh.primitives) {
+    if (attributes.COLOR_0 !== undefined || attributes.COLOR_1 === undefined) continue;
+    attributes._SECONDARY_COLOR = attributes.COLOR_1;
+    delete attributes.COLOR_1;
+    fixed++;
+  }
+  return fixed;
+}
+
 export function buildLod({directory = assetDirectory, source = 'frontier-low.glb', output = 'frontier-far.glb', ratio = 0.35, error = 0.02, minimumReduction = 0.15} = {}) {
   const input = path.join(directory, source);
   const target = path.join(directory, output);
@@ -102,6 +116,7 @@ export function buildLod({directory = assetDirectory, source = 'frontier-low.glb
     fs.rmSync(target, {force: true});
     throw new Error(`Could not restore material roles for ${repair.unresolved.length} mesh node(s).`);
   }
+  preserveSecondaryColors(packed.json);
   const lodBuffer = writeGlb(packed.json, packed.bin);
   fs.writeFileSync(target, lodBuffer);
 

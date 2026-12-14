@@ -74,10 +74,10 @@ export function landingMarkup(latestSave=null,progress={}){
   return `
     <div class="landing-embers" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <header class="landing-header">
-      <a class="brand" href="#" aria-label="Crowns of the Frontier"><span class="crest">${uiVectorIcon('castle')}</span><span class="brand-wordmark">CROWNS<span class="brand-sub">OF THE FRONTIER</span></span></a>
+      <a class="brand" href="#" aria-label="Crowns of the Frontier"><span class="crest">${uiVectorIcon('castle')}</span><span class="brand-wordmark">CROWNS <span class="brand-sub">OF THE FRONTIER</span></span></a>
       <div class="header-links">
-        <button data-action="tech-tree" aria-label="Open technology tree">${uiVectorIcon('columns-3')}<span>Tech tree</span></button>
-        <button data-action="saves" aria-label="Saved kingdoms">${uiVectorIcon('folder-open')}<span>Saves</span></button>
+        <button data-action="tech-tree" title="Open technology tree">${uiVectorIcon('columns-3')}<span>Tech tree</span></button>
+        <button data-action="saves" title="Saved kingdoms">${uiVectorIcon('folder-open')}<span>Saves</span></button>
         <button data-action="settings" aria-label="Settings">${uiVectorIcon('settings')}<span>Settings</span></button>
       </div>
     </header>
@@ -343,9 +343,9 @@ export function saveManagerMarkup(slots,{canSave=false,networkActive=false,repla
         : `<p class="save-slot-blank">Empty slot · ready to save a match.</p>`}
     </div>
     <div class="save-slot-actions">
-      ${canSave&&!networkActive?`<button type="button" class="secondary" data-save-slot="${esc(s.slotId)}">${uiIcon('save')}<span>${s.exists?'Overwrite':'Save'}</span></button>`:''}
+      ${canSave&&!networkActive&&!s.readOnly?`<button type="button" class="secondary" data-save-slot="${esc(s.slotId)}">${uiIcon('save')}<span>${s.exists?'Overwrite':'Save'}</span></button>`:''}
       ${s.exists?`<button type="button" class="primary" data-load-slot="${esc(s.slotId)}">${uiIcon('play')}<span>Load</span></button>`:''}
-      ${s.exists&&s.slotId!=='auto'?`<button type="button" class="save-delete" data-delete-slot="${esc(s.slotId)}" aria-label="Delete ${esc(s.label)}" title="Delete save">${uiIcon('x')}</button>`:''}
+      ${s.exists&&!s.readOnly&&s.slotId!=='auto'?`<button type="button" class="save-delete" data-delete-slot="${esc(s.slotId)}" aria-label="Delete ${esc(s.label)}" title="Delete save">${uiIcon('x')}</button>`:''}
     </div>
   </article>`).join('');
 

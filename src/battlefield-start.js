@@ -4,7 +4,7 @@ import {navigationRegions} from './navigation.js';
 import {bridgePointClear,bridgeUnitClearance} from './bridge-navigation.js';
 import {gatheringPathRange} from './work-ranges.js';
 
-export const BATTLEFIELD_LAYOUT_VERSION=4;
+export const BATTLEFIELD_LAYOUT_VERSION=5;
 
 const near=(a,b,radius)=>(a.x-b.x)**2+(a.z-b.z)**2<radius**2;
 const solidBuilding=e=>e.kind==='building'&&e.type!=='farm';

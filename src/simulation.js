@@ -24,7 +24,7 @@ import {installProjectileCombat} from './projectile-combat.js';
 import {mechanicalUnit,healableUnit,repairableTarget,repairMechanical,peekBuildingWorkFactor,recordBuildingWork} from './maintenance.js';
 import {gatheringRange,gatheringApproach,gatheringPathRange} from './work-ranges.js';
 import {constructionFace,constructionHeading} from './construction-contact.js';
-import {approachConstruction,approachMelee} from './construction-approach.js';
+import {approachConstruction,approachMelee,saveApproaches,restoreApproaches} from './construction-approach.js';
 import {meleeBuildingAttack,meleeReach,meleeSurfaceDistance,meleeHeading,meleeMinClearance,buildingClearanceStep,fortificationStepClear,clampFortificationStep,alliedGatePathClearance} from './melee-contact.js';
 import {bridgeAt,bridgeFootprint,clearSavedBridgeResources,bridgeRoadHalfWidth} from './bridge-layout.js';
 import {blockBridgeNavigation,bridgeStepClear,bridgeUnitClearance,restoreBridgeOccupants} from './bridge-navigation.js';
@@ -112,6 +112,7 @@ export class Simulation {
     this.explored=new Uint8Array(this.gridSize*this.gridSize);this.visible=new Uint8Array(this.gridSize*this.gridSize);this.fogClock=0;this.fogRevision=0;this.aiClock=0;this.nextAttack=DIFFICULTIES[this.options.difficulty].attack;
     this.players=this.options.mode==='custom'?this.options.slots.map(slot=>({...this.makePlayer(slot.faction),...slot})):[this.makePlayer(this.options.faction),this.makePlayer(classicOpponentFaction(this.options.faction))];
     this.initialize();
+    if(!restoring&&this.battlefieldLayout>=5&&clearSavedBridgeResources(this).size)this.updateFog();
     this.startingSites=this.entities
       .filter(e=>e.kind==='building'&&e.owner>=0&&!['wall','gate','tower','bombard','farm'].includes(e.type))
       .map(({x,z,r,owner,type})=>({x,z,r,owner,type}));
@@ -1031,7 +1032,7 @@ export class Simulation {
     if(this.events.length>200)this.events.splice(0,100);
     }finally{this.ownerIndexActive=false;}
   }
-  serialize(){return {version:1,bridgeRoadHalfWidth,rngState:this.rng.state,commanderAI:this.commanderAI||null,campaignRelicVisionBonus:this.campaignRelicVisionBonus||null,options:this.options,entities:this.entities,barriers:this.barriers||[],battlefieldProps:this.battlefieldProps||[],players:this.players,nextId:this.nextId,time:this.time,wave:this.wave,nextWave:this.nextWave,nextAttack:this.nextAttack,hold:this.hold,enemyHold:this.enemyHold,wonderTime:this.wonderTime,...(this.wonderTargets?{wonderTargets:this.wonderTargets}:{}),...(this._announcedWonders?{announcedWonders:{...this._announcedWonders}}:{}),...(Number.isFinite(this._heroScanClock)?{heroScanClock:this._heroScanClock}:{}),...(Number.isFinite(this._wonderClock)?{wonderClock:this._wonderClock}:{}),...(Number.isFinite(this._oilClock)?{oilClock:this._oilClock}:{}),stats:this.stats,tutorialFlags:this.tutorialFlags,explored:Array.from(this.explored),ended:this.ended,...serializeResourceMemory(this)};}
+  serialize(){return {version:1,bridgeRoadHalfWidth,navigationRevision:this.revision,routeReservations:saveApproaches(this),nextSurvivalAttackCheck:this.nextSurvivalAttackCheck,rngState:this.rng.state,commanderAI:this.commanderAI||null,campaignRelicVisionBonus:this.campaignRelicVisionBonus||null,options:this.options,entities:this.entities,barriers:this.barriers||[],battlefieldProps:this.battlefieldProps||[],players:this.players,nextId:this.nextId,time:this.time,wave:this.wave,nextWave:this.nextWave,nextAttack:this.nextAttack,hold:this.hold,enemyHold:this.enemyHold,wonderTime:this.wonderTime,...(this.wonderTargets?{wonderTargets:this.wonderTargets}:{}),...(this._announcedWonders?{announcedWonders:{...this._announcedWonders}}:{}),...(Number.isFinite(this._heroScanClock)?{heroScanClock:this._heroScanClock}:{}),...(Number.isFinite(this._wonderClock)?{wonderClock:this._wonderClock}:{}),...(Number.isFinite(this._oilClock)?{oilClock:this._oilClock}:{}),stats:this.stats,tutorialFlags:this.tutorialFlags,explored:Array.from(this.explored),ended:this.ended,...serializeResourceMemory(this)};}
   static restore(data){
     if(data.version!==1||!Array.isArray(data.entities)||!data.players)throw new Error('Unsupported save file');
     const s=new Simulation(data.options,true);
@@ -1057,6 +1058,7 @@ export class Simulation {
       }
       if(Object.keys(announced).length)s._announcedWonders=announced;
     }
+    if(Number.isFinite(data.nextSurvivalAttackCheck))s.nextSurvivalAttackCheck=data.nextSurvivalAttackCheck;
     if(Number.isFinite(data.heroScanClock))s._heroScanClock=data.heroScanClock;
     if(Number.isFinite(data.wonderClock))s._wonderClock=data.wonderClock;
     if(Number.isFinite(data.oilClock))s._oilClock=data.oilClock;
@@ -1068,10 +1070,16 @@ export class Simulation {
     restoreWallLinks(s.entities);
     if(data.rngState!==undefined)s.rng.state=data.rngState;
     s.explored=Uint8Array.from(data.explored);
-    s.revision++;s.grids={};
+    // Paths carry the revision at which they were computed. Retain the
+    // matching world revision until an actual obstacle or save repair changes it.
+    s.revision=Number.isSafeInteger(data.navigationRevision)&&data.navigationRevision>=0
+      ?data.navigationRevision:s.revision+1;
+    s.grids={};
     clearSavedBridgeResources(s);
     restoreBridgeOccupants(s,data.bridgeRoadHalfWidth);
     if(!s.ended&&!s.options.skirmishSimulation&&['dominion','koth'].includes(s.options.mode)&&usesSkirmishRules(s))placeSkirmishShrines(s,{repairOnly:true});
+    s.index=null;
+    if(s.revision===data.navigationRevision)restoreApproaches(s,data.routeReservations);
     restoreResourceMemory(s,data.resourceMemory);
     s.updateFog();
     return s;

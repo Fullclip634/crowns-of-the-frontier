@@ -231,10 +231,11 @@ export function campaignMapMarkup({progress={},selectedId='campaign1',actFilter=
     const dimmed=actFilter!=='all'&&n.act!==actFilter;
     const icon=n.optional?uiVectorIcon('trophy'):n.completed?uiVectorIcon('check'):n.status==='current'?uiVectorIcon('swords'):n.status==='locked'?uiVectorIcon('lock'):uiVectorIcon('swords');
     const currentRibbon=n.status==='current'?'<span class="atlas-current-ribbon" aria-hidden="true">CURRENT MISSION</span>':'';
-    return `<button type="button" class="atlas-node status-${n.status} ${active?'selected':''} ${dimmed?'dimmed':''}" style="left:${(n.x/10).toFixed(2)}%;top:${(n.y/5.8).toFixed(2)}%" data-atlas-node="${n.id}" aria-pressed="${active}" aria-label="Chapter ${n.chapter}: ${esc(n.name)} (${n.status})" title="Chapter ${n.chapter} · ${esc(n.name)} — ${esc(n.region)}">
+    return `<button type="button" class="atlas-node status-${n.status} ${active?'selected':''} ${dimmed?'dimmed':''}" style="left:${(n.x/10).toFixed(2)}%;top:${(n.y/5.8).toFixed(2)}%" data-atlas-node="${n.id}" aria-pressed="${active}" aria-describedby="atlas-status-${n.id}" title="Chapter ${n.chapter} · ${esc(n.name)} — ${esc(n.region)}">
       <span class="atlas-seal">${icon}</span>
-      <span class="atlas-pin-label"><b>${n.chapter}</b><em>${esc(n.name)}</em></span>
+      <span class="atlas-pin-label"><b>${n.chapter}</b> <em>${esc(n.name)}</em></span>
       ${currentRibbon}
+      <span hidden id="atlas-status-${n.id}">${n.status==='current'?'Current mission':n.status}</span>
     </button>`;
   }).join('');
 
@@ -247,6 +248,12 @@ export function campaignMapMarkup({progress={},selectedId='campaign1',actFilter=
     </select>
   </label>`;
 
+  const completedPercent=Math.round(100*atlas.completedCount/Math.max(1,atlas.total));
+  const tierRecords=Object.entries(DIFFICULTIES).map(([id,d])=>{
+    const records=atlas.nodes.map(node=>difficultyBest(progress[node.id],id)).filter(Boolean);
+    const crowns=records.filter(record=>record.optional).length;
+    return `<li><span>${esc(d.name)}</span><strong>${records.length}/${atlas.total}</strong><span>${crowns} ${crowns===1?'crown':'crowns'}</span></li>`;
+  }).join('');
   const stagesHtml=selected.stages.map((st,i)=>`<li><span class="brief-step">${i+1}</span><div><strong>${esc(st.title)}</strong><p>${esc(st.text)}</p></div></li>`).join('');
   const medalHtml=selected.medal?`<div class="brief-medal tier-${selected.medal.tier}">${uiVectorIcon(selected.optional?'trophy':'shield-check')}<span><strong>${esc(selected.medal.label)}</strong>${selected.seconds!==null?` · Overall best ${formatTime(selected.seconds)}`:''}${selected.optional?' · Bonus Crown':''}</span></div>`:'';
   const boss=CAMPAIGN_BOSSES[selected.id]||null;
@@ -266,7 +273,7 @@ export function campaignMapMarkup({progress={},selectedId='campaign1',actFilter=
           <h2 id="atlas-heading">Campaign World Map</h2>
         </div>
       </div>
-      <nav class="atlas-acts" role="tablist" aria-label="Campaign acts">${actTabs}</nav>
+      <nav class="atlas-acts" aria-label="Campaign acts">${actTabs}</nav>
       <div class="atlas-top-actions">
         <span class="atlas-progress-pill" title="Completed chapters and bonus crowns">${uiVectorIcon('trophy')} <strong>${atlas.completedCount}/${atlas.total}</strong> · ${uiVectorIcon('crown')} <strong>${atlas.optionalCount||0}</strong></span>
         <button type="button" class="atlas-chip ${freeSelect?'active':''}" data-action="atlas-free-select" aria-pressed="${freeSelect}" title="Unlock all chapters to play in any order">${uiVectorIcon('map')}<span>Free Select</span></button>
@@ -277,7 +284,7 @@ export function campaignMapMarkup({progress={},selectedId='campaign1',actFilter=
     </header>
 
     <div class="atlas-workspace">
-      <div class="atlas-stage" aria-label="Interactive Frontier Realm Map">
+      <div class="atlas-stage" role="group" aria-label="Interactive Frontier Realm Map">
         <div class="atlas-canvas">
           <div class="atlas-title-ribbon" aria-hidden="true"><span>${esc(ribbonTitle)}</span></div>
           ${parchmentSvgMarkup(atlas,selected.id,actFilter)}
@@ -322,6 +329,13 @@ export function campaignMapMarkup({progress={},selectedId='campaign1',actFilter=
           ${sideQuestHtml}
           ${selected.optionalText?`<div class="brief-bonus">${uiVectorIcon('trophy')}<div><strong>Bonus Crown Objective</strong><p>${esc(selected.optionalText)}</p></div></div>`:''}
         </div>
+
+        <details class="atlas-records">
+          <summary>Campaign progress · ${completedPercent}%</summary>
+          <p>${atlas.completedCount} of ${atlas.total} chapters won · ${atlas.optionalCount} bonus crowns</p>
+          <ul>${tierRecords}</ul>
+          <small>Difficulty totals count recorded times only. Older victories still count toward overall progress.</small>
+        </details>
 
         <div class="brief-relic-box">
           <label class="field-label" for="atlas-relic">CAMPAIGN RELIC <small>(${relics.filter(r=>r.unlocked).length}/${relics.length} UNLOCKED · ${atlas.optionalCount||0} CROWNS)</small></label>

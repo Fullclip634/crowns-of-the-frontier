@@ -279,7 +279,7 @@ function initializeBattle(sim){
   groupFieldForests(sim);
   applyMapGeography(sim);
   if(sim.options.map==='coast'){
-    for(let i=0;i<Math.round(sim.worldSize/10);i++){const z=-sim.halfWorld+12+i*10,x=Math.sin(z*.03)*2+(sim.rng()-.5)*12,fish=sim.addNaturalResource('food',x,z,2600);fish.water=true;fish.r=2.1;}
+    for(let i=0;i<Math.round(sim.worldSize/10);i++){const z=-sim.halfWorld+(sim.battlefieldLayout>=5?5:12)+i*10,x=Math.sin(z*.03)*2+(sim.rng()-.5)*12,fish=sim.addNaturalResource('food',x,z,2600);fish.water=true;fish.r=2.1;}
   }
   if(sim.options.map==='archipelago')seedArchipelagoFish(sim);
   if(['templelagoon','riverland','waterfallgorge','threecrowns','rivers'].includes(sim.options.map)&&sim.simulationRules>=MEDIEVAL_EXPANSION_RULES_VERSION)seedWaterwayFish(sim);

@@ -317,3 +317,42 @@ test('overlapping writes capture each snapshot before waiting and retain the las
   assert.deepEqual(await Promise.all([firstSave, secondSave]), ['saved', 'saved']);
   assert.equal((await readSaveSlotAsync('slot1', {storage, idb})).time, 20);
 });
+
+test('rotating an auto-save retains one playable earlier position, separate from the manual slots',async()=>{
+  const storage=createMemoryStorage(),idb=createMockIndexedDB(),options={storage,idb};
+  const sim=new Simulation({mode:'campaign1',seed:4301});
+  for(let i=0;i<3;i++){
+    sim.tick(.1);
+    assert.equal(await writeSaveSlotAsync('auto',sim,options),'saved');
+  }
+  assert.equal(await writeSaveSlotAsync('auto',sim,options),'saved','duplicate saves do not replace the earlier position');
+  const slots=await listSaveSlotsAsync(options);
+  const backup=slots.find(row=>row.slotId==='previous-auto');
+  assert.ok(backup.readOnly);
+  assert.equal(backup.time,.2);
+  assert.equal(await writeSaveSlotAsync(backup.slotId,sim,options),'unavailable');
+  assert.equal(await deleteSaveSlotAsync(backup.slotId,options),false);
+  assert.equal((await readSaveSlotAsync('auto',options)).time,sim.time);
+  const primary=idb._stores.get(SAVES_STORE).get('auto');
+  primary.compressed=true;
+  primary.payload=new Uint8Array([1,2,3]);
+  assert.equal(await readSaveSlotAsync('auto',options),null);
+  const recovered=Simulation.restore(await readSaveSlotAsync(backup.slotId,options));
+  assert.equal(recovered.time,.2);
+  recovered.tick(.1);
+  assert.equal(recovered.time,sim.time);
+  recovered.tick(.1);
+  assert.equal(await writeSaveSlotAsync('auto',recovered,options),'saved');
+  assert.equal((await readSaveSlotAsync(backup.slotId,options)).time,.2,'bad primary cannot replace a healthy backup');
+  assert.equal(await deleteSaveSlotAsync('auto',options),true);
+  assert.equal(await readSaveSlotAsync(backup.slotId,options),null);
+});
+
+test('a failed rotation still permits the primary autosave to be written',async()=>{
+  const options={storage:createMemoryStorage(),idb:createMockIndexedDB({rejectPutId:()=>'previous-auto'})};
+  const sim=new Simulation({mode:'tutorial'});
+  assert.equal(await writeSaveSlotAsync('auto',sim,options),'saved');
+  sim.tick(.1);
+  assert.equal(await writeSaveSlotAsync('auto',sim,options),'saved');
+  assert.equal((await readSaveSlotAsync('auto',options)).time,.1);
+});

@@ -285,6 +285,9 @@ function assignGatherTypes(sim,e,owner,danger,types){
     for(const source of sources){
       const range=gatheringPathRange(e,source),route=sim.pathTo(e,source,range);
       if(e.pathStatus==='blocked'||source.kind==='resource'&&route.length&&distance(route.at(-1),source)>gatheringRange(e,source))continue;
+      // An isolated worker's nearest reachable cell may be its own cell.
+      // An empty route is usable only if it can gather from where it stands.
+      if(sim.battlefieldLayout>=5&&!route.length&&distance(e,source)>gatheringRange(e,source))continue;
       e.gatherType=type;e.order={type:'gather',target:source.id};e.orders=[];e.path=route;e.repath=1.5;e.pathRevision=sim.revision;e.pathTargetX=source.x;e.pathTargetZ=source.z;e.pathTargetId=source.id;e.pathRange=range;
       return true;
     }

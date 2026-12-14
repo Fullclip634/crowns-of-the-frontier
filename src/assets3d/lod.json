@@ -3,9 +3,9 @@
   "output": "frontier-far.glb",
   "ratio": 0.35,
   "sourceBytes": 4952220,
-  "lodBytes": 2629584,
+  "lodBytes": 2632616,
   "sourceSHA256": "16b88c9b71181faa5e9269e4ccb7ee30e71ab42dee24b944d4568a0cc2733e17",
-  "lodSHA256": "eccc260345e85e85edda41ee2ecc46996b20de41b992ccb82eca8f8a88979df2",
+  "lodSHA256": "89cb84606061596436db2b6a87a61ec0b14dcd023d9fe3c2e081d5d73665d933",
   "triangles": {
     "source": 217754,
     "lod": 131441,

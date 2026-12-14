@@ -41,9 +41,17 @@ export function bridgeAt(map,x,z,padding=0){return bridgeSpans(map).find(span=>M
 export function bridgeFootprint(map,x,z,padding=0){return bridgeSpans(map).some(span=>Math.abs(x-span.center)<=span.halfLength+padding&&Math.abs(z-spanZ(span))<=spanOuterHalfWidth(span)+padding);}
 export function clearSavedBridgeResources(sim){
   const moved=new Set(),map=sim.options.map;
+  const crossings=bridgeSpans(map);
+  if(!crossings.length)return moved;
   for(const resource of sim.entities){
-    if(resource.kind!=='resource'||resource.water||resource.hp<=0||!bridgeFootprint(map,resource.x,resource.z,8))continue;
-    const span=bridgeSpans(map).find(span=>Math.abs(resource.x-span.center)<=span.halfLength+8),near=resource.x<span.center?-1:1;
+    if(resource.kind!=='resource'||resource.water||resource.hp<=0)continue;
+    // An approach buffer is useful when choosing a new site, but is not
+    // evidence that a saved deposit overlaps a bridge. Check both axes.
+    const radius=resource.r||0;
+    const span=crossings.find(b=>Math.abs(resource.x-b.center)<=b.halfLength+radius&&
+      Math.abs(resource.z-spanZ(b))<=spanOuterHalfWidth(b)+radius);
+    if(!span)continue;
+    const near=resource.x<span.center?-1:1;
     let destination;
     search:for(let row=0;row<12;row++)for(const side of [near,-near])for(const offset of [0,1,-1,2,-2,3,-3,4,-4,5,-5]){
       const x=span.center+side*(span.halfLength+4+resource.r+row*2.6),z=resource.z+offset*2.6;

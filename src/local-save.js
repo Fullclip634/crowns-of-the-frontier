@@ -1,6 +1,7 @@
 import {AGES,FACTIONS,mapDefinition,MISSIONS,MODES} from './data.js';
-import {SAVES_STORE,encodeJsonPayload,decodePayload,withStorageMutation,idbPutRecord,idbGetRecord,idbDeleteRecord,idbGetAllRecords} from './idb-store.js';
+import {SAVES_STORE,encodeJsonPayload,decodePayload,withStorageMutation,idbPutRecord,idbUpdateRecords,idbGetRecord,idbDeleteRecord,idbGetAllRecords} from './idb-store.js';
 
+const RECOVERY_ID='previous-auto';
 const AUTO_KEY='crowns-save';
 const META_KEY='crowns-save-meta';
 export const SAVE_SLOTS=Object.freeze([
@@ -66,6 +67,7 @@ export function writeLocalSave(sim,{storage,networkActive=false}={}){
 }
 
 export function readSaveSlot(slotId='auto',storage){
+  if(slotId===RECOVERY_ID)return null;
   try{
     const spec=slotSpec(slotId);
     const data=JSON.parse((storage??globalThis.localStorage).getItem(spec.key));
@@ -74,6 +76,7 @@ export function readSaveSlot(slotId='auto',storage){
 }
 
 export function writeSaveSlot(slotId='auto',sim,{label='',storage,networkActive=false,snapshot}={}){
+  if(slotId===RECOVERY_ID)return 'unavailable';
   if(networkActive||sim?.options?.multiplayer||snapshot?.options?.multiplayer)return 'network';
   if(!sim)return 'unavailable';
   const spec=slotSpec(slotId);
@@ -89,6 +92,7 @@ export function writeSaveSlot(slotId='auto',sim,{label='',storage,networkActive=
 }
 
 export function deleteSaveSlot(slotId,storage){
+  if(slotId===RECOVERY_ID)return false;
   const spec=slotSpec(slotId);
   try{
     const store=storage??globalThis.localStorage;
@@ -134,7 +138,27 @@ function hasLocalSave(store,spec){
   try{return Boolean(store?.getItem(spec.key));}catch{return false;}
 }
 
+// Hash the compressed bytes off the main thread when Web Crypto is available.
+// Legacy records without a digest are decoded once before promotion.
+async function saveDigest(record){
+  if(!record.compressed||!globalThis.crypto?.subtle)return null;
+  try{
+    const bytes=await globalThis.crypto.subtle.digest('SHA-256',record.payload);
+    return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
+  }catch{return null;}
+}
+
+async function canRotate(record){
+  if(record.digest){
+    const digest=await saveDigest(record);
+    if(digest)return digest===record.digest;
+  }
+  const data=await decodePayload(record);
+  return data?.version===1&&!data.options?.multiplayer&&Array.isArray(data.entities)&&Array.isArray(data.players);
+}
+
 export async function writeSaveSlotAsync(slotId='auto',sim,{label='',storage,idb,networkActive=false,snapshot}={}){
+  if(slotId===RECOVERY_ID)return 'unavailable';
   if(networkActive||sim?.options?.multiplayer||snapshot?.options?.multiplayer)return 'network';
   if(!sim)return 'unavailable';
   const spec=slotSpec(slotId);
@@ -149,7 +173,23 @@ export async function writeSaveSlotAsync(slotId='auto',sim,{label='',storage,idb
   return withStorageMutation(SAVES_STORE,async()=>{
     const store=localStore(storage);
     const encoded=await encodeJsonPayload(json);
-    if(await idbPutRecord(SAVES_STORE,{id:spec.id,meta:summary,...encoded},idb)){
+    const record={id:spec.id,meta:summary,...encoded};
+    let saved=false;
+    if(spec.id==='auto')record.digest=await saveDigest(record);
+    if(spec.id==='auto'&&!hasLocalSave(store,spec)&&readMetaMap(store).auto?.storage!=='deleted'){
+      const previous=await idbGetRecord(SAVES_STORE,'auto',idb);
+      if(previous?.payload&&previous.meta?.slotId==='auto'&&
+        (previous.meta.time!==summary.time||previous.meta.mode!==summary.mode||previous.meta.map!==summary.map)&&await canRotate(previous)){
+        const backup={...previous,id:RECOVERY_ID,meta:{...previous.meta,slotId:RECOVERY_ID,label:'Previous auto-save'}};
+        saved=await idbUpdateRecords(SAVES_STORE,{puts:[backup,record]},idb);
+      }
+    }
+    else if(spec.id==='auto'){
+      // Discard stale backups when returning from local fallback or deletion.
+      saved=await idbUpdateRecords(SAVES_STORE,{puts:[record],deletes:[RECOVERY_ID]},idb);
+    }
+    // A full database must not block a smaller, single-record overwrite.
+    if(saved||await idbPutRecord(SAVES_STORE,record,idb)){
       try{store?.removeItem(spec.key);}catch{
         if(hasLocalSave(store,spec))return 'storage';
       }
@@ -169,6 +209,12 @@ export async function writeSaveSlotAsync(slotId='auto',sim,{label='',storage,idb
 }
 
 export async function readSaveSlotAsync(slotId='auto',{storage,idb}={}){
+  if(slotId===RECOVERY_ID){
+    const store=localStore(storage);
+    if(readMetaMap(store).auto?.storage==='deleted'||hasLocalSave(store,slotSpec()))return null;
+    const backup=await decodePayload(await idbGetRecord(SAVES_STORE,RECOVERY_ID,idb));
+    return backup?.version===1&&!backup.options?.multiplayer&&Array.isArray(backup.entities)&&Array.isArray(backup.players)?backup:null;
+  }
   const spec=slotSpec(slotId);
   const store=localStore(storage);
   if(readMetaMap(store)[spec.id]?.storage==='deleted')return null;
@@ -182,10 +228,13 @@ export async function readSaveSlotAsync(slotId='auto',{storage,idb}={}){
 }
 
 export async function deleteSaveSlotAsync(slotId,{storage,idb}={}){
+  if(slotId===RECOVERY_ID)return false;
   const spec=slotSpec(slotId);
   return withStorageMutation(SAVES_STORE,async()=>{
     const store=localStore(storage);
-    const removedFromIdb=await idbDeleteRecord(SAVES_STORE,spec.id,idb);
+    const removedFromIdb=spec.id==='auto'
+      ?await idbUpdateRecords(SAVES_STORE,{deletes:['auto',RECOVERY_ID]},idb)
+      :await idbDeleteRecord(SAVES_STORE,spec.id,idb);
     if(removedFromIdb)return !store||deleteSaveSlot(spec.id,store);
     // Hide any inaccessible IndexedDB copy when the database is reopened.
     const meta=readMetaMap(store);
@@ -224,6 +273,10 @@ export async function listSaveSlotsAsync({storage,idb}={}){
       }
       return {slotId:spec.id,label:spec.label,exists:false};
     });
+    const backup=byId.get(RECOVERY_ID);
+    if(backup?.meta&&meta.auto?.storage!=='deleted'&&!hasLocalSave(store,slotSpec())){
+      slots.push({...backup.meta,slotId:RECOVERY_ID,readOnly:true,exists:true});
+    }
     if(dirty)writeMetaMap(meta,store);
     return slots;
   });

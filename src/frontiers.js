@@ -61,8 +61,20 @@ export function installFrontiers(Simulation){
         this.addUnit('galley',owner,mid+sign*9,dockZ+(owner===0?-11:11));this.addUnit('transport',owner,mid+sign*10,dockZ+(owner===0?9:-9));
         boat.order={type:'gather',target:null};
       }
-      for(let i=0;i<12;i++){const fish=this.addNaturalResource('food',(this.rng()-.5)*17,-66+i*12,2200);fish.water=true;fish.r=2.1;}
-      if(this.worldSize>160)for(let i=12;i<Math.round(this.worldSize/12);i++){const z=-this.halfWorld+14+i*12,fish=this.addNaturalResource('food',Math.sin(z*.03)*2+(this.rng()-.5)*15,z,2200);fish.water=true;fish.r=2.1;}
+      if(this.battlefieldLayout>=5&&this.worldSize>160){
+        // Keep the previous number of shoals and RNG draws, distributing
+        // them across the whole channel instead of repeating its north half.
+        const count=Math.round(this.worldSize/12);
+        for(let i=0;i<count;i++){
+          const z=(i+.5)*this.worldSize/count-this.halfWorld;
+          const fish=this.addNaturalResource('food',Math.sin(z*.03)*2+(this.rng()-.5)*15,z,2200);
+          fish.water=true;
+          fish.r=2.1;
+        }
+      }else{
+        for(let i=0;i<12;i++){const fish=this.addNaturalResource('food',(this.rng()-.5)*17,-66+i*12,2200);fish.water=true;fish.r=2.1;}
+        if(this.worldSize>160)for(let i=12;i<Math.round(this.worldSize/12);i++){const z=-this.halfWorld+14+i*12,fish=this.addNaturalResource('food',Math.sin(z*.03)*2+(this.rng()-.5)*15,z,2200);fish.water=true;fish.r=2.1;}
+      }
       for(const e of this.entities.filter(e=>e.kind==='unit'||e.kind==='building')){e.maxHp=this.maxHP(e);e.hp=e.maxHp;}
       for(const boat of this.entities.filter(e=>e.type==='fishingboat'))this.assignWorker(boat);
       this.updateFog();

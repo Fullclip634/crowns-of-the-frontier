@@ -108,7 +108,7 @@ const progress=progressObject(read('crowns-progress',{}));const audio=new AudioE
 let customDraft={map:'highlands',mapSize:'vast',playerSlot:1,spectator:false,startAge:0,resourceLevel:'standard',populationLimit:80,seed:2026,victory:'annihilation',shareVision:true,revealRemnants:true,slots:battlePreset('2v2'),...read('crowns-custom-setup',{})};
 settings.bindings=readBindings(settings.bindings);
 document.querySelector('#app').innerHTML=`
-  <div id="world" class="world-poster" aria-label="3D strategy battlefield"></div><div class="vignette"></div><div id="graphics-status" class="graphics-status hidden" role="status">Updating graphics…</div>
+  <div id="world" class="world-poster" role="region" aria-label="3D strategy battlefield"></div><div class="vignette"></div><div id="graphics-status" class="graphics-status hidden" role="status">Updating graphics…</div>
   <div id="landing" class="landing">${landingMarkup(latestSaveSummary(),progress)}
 
 
@@ -1099,8 +1099,21 @@ document.addEventListener('click',event=>{const el=event.target.closest('button,
   if(el.dataset.treeTech){sim.research(Number(el.dataset.building),el.dataset.treeTech);showTechnologyTree(treeFaction);}
   if(el.dataset.mode)showSetup(el.dataset.mode);
   if(el.dataset.start){const seed=Math.abs(Number($('#seed').value))||Math.floor(Math.random()*999999),mapSize=$('#map-size')?.value,aiPersonality=$('#ai-personality')?.value||'balanced';startGame({mode:el.dataset.start,faction:$('#faction').value,difficulty:$('#difficulty').value,aiPersonality,map:$('#map').value,...(mapSize?{mapSize}:{}),seed,showBriefing:true});}
-  if(el.dataset.atlasNode){rememberAtlasOptions();showCampaign(el.dataset.atlasNode);return;}
-  if(el.dataset.atlasAct){rememberAtlasOptions();atlasActFilter=el.dataset.atlasAct;showCampaign(atlasSelectedId);return;}
+  if(el.dataset.atlasNode){
+    rememberAtlasOptions();
+    showCampaign(el.dataset.atlasNode);
+    $(`[data-atlas-node="${el.dataset.atlasNode}"]`)?.focus({preventScroll:true});
+    return;
+  }
+  if(el.dataset.atlasAct){
+    rememberAtlasOptions();
+    atlasActFilter=el.dataset.atlasAct;
+    showCampaign(atlasSelectedId);
+    const tab=$(`[data-atlas-act="${atlasActFilter}"]`);
+    tab?.focus({preventScroll:true});
+    tab?.scrollIntoView({block:'nearest',inline:'nearest'});
+    return;
+  }
   if(el.dataset.atlasLaunch){const m=MISSIONS.find(item=>item.id===el.dataset.atlasLaunch);if(m){const faction=$('#atlas-faction')?.value||setupOptions.faction||'alder',difficulty=$('#atlas-difficulty')?.value||setupOptions.difficulty||'normal',relic=$('#atlas-relic')?.value||setupOptions.relic||'frontier-charter';setupOptions={...setupOptions,faction,difficulty,relic};startGame({mode:m.id,faction,difficulty,relic,map:m.map||'highlands',seed:m.seed,showBriefing:true});}return;}
   if(el.dataset.atlasOpen){const chapter=el.dataset.atlasOpen;menuReturn().then(left=>{if(left)showCampaign(chapter);});return;}
   if(el.dataset.hubMode||el.dataset.hubFaction||el.dataset.hubMap){

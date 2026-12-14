@@ -13,6 +13,7 @@
 // The page is forced visible because the game deliberately renders once a second
 // while `document.hidden`, which would otherwise report ~1 FPS everywhere.
 import http from 'node:http';
+import {frameStatistics} from './frame-statistics.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {chromium} from 'playwright-core';
@@ -94,43 +95,31 @@ const results = [];
 for (const quality of tiers) {
   await page.evaluate(q => window.frontier.view.quality(q), quality);
   await page.waitForTimeout(warmupMs);
-  const sample = await page.evaluate(ms => new Promise(resolve => {
+  const intervals = await page.evaluate(ms => new Promise(resolve => {
     const frameTimes = [];
-    let last = performance.now();
-    const start = last;
-    const step = now => {
-      const delta = now - last;
+    const start = performance.now();
+    let last = start;
+    const step = () => {
+      const now = performance.now();
+      frameTimes.push(now - last);
       last = now;
-      // Ignore a first outlier and anything longer than a second: those are
-      // scheduler stalls, not frames, and they dominate a naive average.
-      if (delta > 0 && delta < 1000) frameTimes.push(delta);
       if (now - start < ms) requestAnimationFrame(step);
-      else {
-        frameTimes.sort((a, b) => a - b);
-        const at = p => frameTimes[Math.min(frameTimes.length - 1, Math.floor(frameTimes.length * p))] || 0;
-        // A window that never paints reports no frames at all. Reporting a rate
-        // from an empty sample would divide by zero and print a confident 1000.
-        if (!frameTimes.length) { resolve({frames: 0, fps: null, medianFrameMs: null, p95FrameMs: null, note: 'no frames presented'}); return; }
-        const mean = frameTimes.reduce((a, b) => a + b, 0) / frameTimes.length;
-        resolve({
-          frames: frameTimes.length,
-          fps: +(1000 / mean).toFixed(1),
-          medianFrameMs: +at(.5).toFixed(1),
-          p95FrameMs: +at(.95).toFixed(1)
-        });
-      }
+      else resolve(frameTimes);
     };
     requestAnimationFrame(step);
   }), sampleMs);
+  const sample = frameStatistics(intervals);
   const counts = await page.evaluate(() => ({
     units: window.frontier.sim.entities.filter(e => e.kind === 'unit').length,
     buildings: window.frontier.sim.entities.filter(e => e.kind === 'building').length,
     time: Math.round(window.frontier.sim.time)
   }));
-  results.push({quality, ...sample, ...counts});
-  console.log(JSON.stringify(results.at(-1)));
+  results.push({quality, ...sample, ...counts, intervals});
+  console.log(JSON.stringify({quality, ...sample, ...counts}));
 }
 
+fs.mkdirSync('test-results', {recursive:true});
+fs.writeFileSync('test-results/frame-times.json', JSON.stringify({renderer,headful,software,sampleMs,warmupMs,results}, null, 2));
 console.log('\nsummary');
 for (const r of results) console.log(`${r.quality.padEnd(7)} ${String(r.fps).padStart(6)} fps   median ${r.medianFrameMs} ms   p95 ${r.p95FrameMs} ms   ${r.units}u/${r.buildings}b`);
 

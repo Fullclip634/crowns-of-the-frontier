@@ -30,8 +30,22 @@ try{
     await page.goto(base,{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.frontier?.view);
     await page.evaluate(()=>frontier.action('campaign'));
+    if(phone){
+      await page.setViewportSize({width:568,height:320});
+      await page.evaluate(()=>document.fonts.ready.then(()=>true));
+      const acts=page.locator('.atlas-acts');
+      assert.ok(await acts.evaluate(el=>el.scrollWidth<=el.clientWidth),'all acts fit a small phone');
+      await press('[data-atlas-act="act5"]');
+      assert.equal(await page.locator('[data-atlas-act="act5"]').getAttribute('aria-pressed'),'true');
+      await press('[data-atlas-act="all"]');
+      await page.setViewportSize({width:844,height:390});
+    }
     const selectChapter=id=>phone?page.locator('#atlas-chapter').selectOption(id):press(`[data-atlas-node="${id}"]`);
     await selectChapter('campaign1');
+    await press('.atlas-records summary');
+    assert.equal(await page.locator('.atlas-records[open] li').count(),4);
+    assert.match(await page.locator('.atlas-records summary').textContent(),/5%/);
+    await press('.atlas-records summary');
     assert.match(await page.locator('.brief-medal').textContent(),/Overall best 05:30/);
     assert.match(await page.locator('#atlas-difficulty option[value=brutal]').textContent(),/12:00/);
     await page.locator('#atlas-faction').selectOption('sun');

@@ -98,3 +98,15 @@ test('siege attacks observed fortifications while infantry screens the trebuchet
   const fighters=[ram,catapult,...troops];orderSiegeAssault(sim,owner,fighters,[tower,house],tower);assert.equal(ram.order.type,'attack');assert.equal(ram.order.target,tower.id);assert.equal(catapult.order.target,tower.id);assert.equal(troops.filter(u=>u.order?.type==='guard'&&u.order.target===catapult.id).length,2);
   sim.command([ram.id,catapult.id],{type:'move',x:tc.x,z:tc.z});orderSiegeAssault(sim,owner,fighters,[],tower);assert.equal(ram.order.type,'move');assert.equal(catapult.order.type,'move');
 });
+
+test('an empty path from an isolated worker only allows resources within reach',()=>{
+  const {sim,workers,gold}=fixture();
+  const worker=workers[0];
+  sim.pathTo=unit=>{unit.pathStatus='ready';return [];};
+  sim.assignWorker(worker);
+  assert.equal(worker.order,null);
+  gold.x=worker.x+1;
+  gold.z=worker.z;
+  sim.assignWorker(worker);
+  assert.equal(worker.order?.target,gold.id);
+});
