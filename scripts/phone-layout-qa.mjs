@@ -22,6 +22,9 @@ try{
     await page.evaluate(()=>{
       const view=frontier.view,draw=view.render.bind(view);
       let last=-Infinity;
+      // Resizing clears the WebGL drawing buffer. Draw the next frame even
+      // if the software GPU throttle would normally skip it.
+      window.addEventListener('resize',()=>{last=-Infinity;});
       view.render=(...args)=>{if(performance.now()-last<2000)return;last=performance.now();return draw(...args);};
     });
   }
