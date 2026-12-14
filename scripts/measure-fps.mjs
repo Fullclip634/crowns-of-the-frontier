@@ -63,14 +63,15 @@ const browser = await chromium.launch({
   args:[...gpuArgs,'--no-sandbox','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows','--disable-features=CalculateNativeWinOcclusion']
 });
 const page = await browser.newPage({viewport:{width:1600,height:900}});
-await page.addInitScript(() => {
+await page.addInitScript(quality => {
+  localStorage.setItem('crowns-settings', JSON.stringify({quality,autoQuality:false,music:false,volume:0}));
   Object.defineProperty(document, 'hidden', {get: () => false, configurable: true});
   Object.defineProperty(document, 'visibilityState', {get: () => 'visible', configurable: true});
-});
+}, tiers[0]);
 page.on('pageerror', e => console.error('PAGEERROR:', e.message.slice(0,200)));
 
 await page.goto(`http://127.0.0.1:${port}/`, {waitUntil:'domcontentloaded', timeout:120000});
-await page.waitForFunction(() => !!window.frontier, null, {timeout:240000});
+await page.waitForFunction(() => !!window.frontier?.view, null, {timeout:240000});
 
 const renderer = await page.evaluate(() => {
   const gl = document.createElement('canvas').getContext('webgl2');
@@ -82,18 +83,20 @@ console.log(`mode: ${headful ? 'headful' : 'headless (not representative)'}`);
 console.log(`renderer: ${renderer}`);
 
 await page.evaluate(() => {
-  window.frontier.start({mode:'custom', map:'highlands', mapSize:'huge', seed:512, populationLimit:80, slots:[
+  return window.frontier.start({mode:'custom', map:'highlands', mapSize:'huge', seed:512, populationLimit:80, slots:[
     {name:'P1',faction:'alder',team:1,difficulty:'hard',enabled:true,slotNumber:1,controller:'human'},
     {name:'P2',faction:'sun',team:2,difficulty:'hard',enabled:true,slotNumber:2,controller:'ai'},
     {name:'P3',faction:'raven',team:1,difficulty:'hard',enabled:true,slotNumber:3,controller:'ai'},
     {name:'P4',faction:'alder',team:2,difficulty:'hard',enabled:true,slotNumber:4,controller:'ai'}
   ]});
 });
+await page.waitForFunction(() => window.frontier.playing && window.frontier.sim?.time > 0, null, {timeout:240000});
 await page.waitForTimeout(warmupMs);
 
 const results = [];
 for (const quality of tiers) {
-  await page.evaluate(q => window.frontier.view.quality(q), quality);
+  const ready = await page.evaluate(q => window.frontier.view.quality(q), quality);
+  if (ready === false) throw Error('Could not activate quality tier ' + quality);
   await page.waitForTimeout(warmupMs);
   const intervals = await page.evaluate(ms => new Promise(resolve => {
     const frameTimes = [];
