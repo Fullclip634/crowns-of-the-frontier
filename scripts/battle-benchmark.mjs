@@ -1,3 +1,4 @@
+import {BlockedOrderObserver} from './blocked-order-observer.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {Simulation} from '../src/simulation.js';
@@ -10,10 +11,12 @@ sim.players[0].controller='ai';const seconds=Number(process.env.BENCH_SECONDS)||
 // Group stalls by unit and destination so repeated orders are distinguishable
 // from independent traffic jams. Retain scalar samples, never live entities.
 const stalls=new Map(),slowTicks=[];
+const followUp=new BlockedOrderObserver();
 const initialHeap=process.memoryUsage().heapUsed;
 let peakSampledHeap=initialHeap;
 sim.on(event=>{
   if(event.type!=='order-blocked')return;
+  followUp.record(event.entity,sim.time);
   const {id,type,owner,x,z,order}=event.entity;
   const action=order?.type??'idle',target=order?.target??null;
   const key=JSON.stringify([owner,id,action,target,order?.x,order?.z]);
@@ -27,6 +30,7 @@ const support=[],projectiles={shots:0,garrisonArrows:0,impacts:0,siegeImpacts:0,
 const summary=()=>sim.players.map((p,owner)=>({owner,age:p.age,defeated:p.defeated,units:sim.population(owner),buildings:sim.owned(owner,'building').length,resources:Object.fromEntries(Object.entries(p.resources).map(([key,value])=>[key,Math.round(value)])),phase:sim.aiStates[owner]?.phase,stats:p.battleStats}));
 while(sim.time<seconds&&!sim.ended){const before=performance.now();sim.tick(.1);const duration=performance.now()-before;
   samples.push(duration);
+  followUp.sample(sim);
   if(duration>100)slowTicks.push({time:sim.time,duration,units:sim.candidatesFor('unit').length,revision:sim.revision});
   if(samples.length%100===0)peakSampledHeap=Math.max(peakSampledHeap,process.memoryUsage().heapUsed);
   for(const player of sim.players){
@@ -40,6 +44,8 @@ while(sim.time<seconds&&!sim.ended){const before=performance.now();sim.tick(.1);
   projectiles.maxPending=Math.max(projectiles.maxPending,sim.projectiles?.length||0);if(sim.time-lastReport>=60){lastReport=sim.time;console.log(JSON.stringify({time:Math.round(sim.time),elapsed:Math.round((performance.now()-start)/1000),ages:sim.players.map(p=>p.age),units:sim.players.map((p,i)=>sim.population(i)),dead:sim.players.filter(p=>p.defeated).length}));if(process.env.BENCH_SAVE)fs.writeFileSync(process.env.BENCH_SAVE,JSON.stringify(sim.serialize()));}}
 samples.sort((a,b)=>a-b);const at=percent=>samples[Math.min(samples.length-1,Math.floor(samples.length*percent))];
 const result={
+  blockedOrderOutcomes60s:followUp.report(),
+  stationaryExamples:followUp.stationaryExamples,
   heapBytes:{initialHeap,peakSampledHeap,finalHeap:process.memoryUsage().heapUsed},
   slowestOverBudget:slowTicks.sort((a,b)=>b.duration-a.duration).slice(0,20),
   mostFrequentStalls:[...stalls.values()].sort((a,b)=>b.count-a.count).slice(0,30),

@@ -1,3 +1,4 @@
+import {verifyCrossing} from './verify-crossing.mjs';
 import {advance,check,verifyResume} from './simulation-checks.mjs';
 // Extended release check. Keep slow seed sweeps outside the interactive test run.
 import assert from 'node:assert/strict';
@@ -7,11 +8,12 @@ import {MAPS,MISSIONS,DIFFICULTIES} from '../src/data.js';
 import {BATTLE_SIZES,battlePreset} from '../src/custom-battle.js';
 import {SIMULATION_STEP} from '../src/simulation-pacing.js';
 
-const campaigns=[],maps=[],victories=[];
+const campaigns=[],maps=[],victories=[],legacyVictories=[];
+const charter='frontier-charter';
 // Sunward opening: maintain three barracks and two ranges, then advance
 // toward the objective marker. Only target a capital in player vision.
-function establishFoothold(difficulty){
-  const sim=new Simulation({mode:'campaign1',seed:4301,difficulty,faction:'sun'});
+function establishFoothold(difficulty,relic){
+  const sim=new Simulation({relic,mode:'campaign1',seed:4301,difficulty,faction:'sun'});
   const sites=type=>sim.owned(0,'building',type);
   const workers=()=>sim.owned(0,'unit','villager');
   const available=()=>workers().filter(unit=>unit.order?.type!=='build');
@@ -27,13 +29,14 @@ function establishFoothold(difficulty){
     const sources=sim.entities.filter(e=>e.kind==='resource'&&e.hp>0&&e.amount>0&&!e.water&&sim.isVisible(e.x,e.z))
       .sort((a,b)=>distance(a)-distance(b));
     for(const [index,unit] of available().entries()){
-      const type=index%10<4?'food':index%10<(difficulty==='brutal'?6:7)?'gold':'wood';
+      const type=index%10<4?'food':index%10<(!relic&&difficulty==='brutal'?6:7)?'gold':'wood';
       if(unit.order&&unit.gatherType===type)continue;
       const source=sources.find(e=>e.type===type);
       if(source)sim.smartCommand([unit.id],source,source.x,source.z);
     }
   };
-  const upgradeTools=['hard','brutal'].includes(difficulty);
+  const upgradeTools=Boolean(relic)||['hard','brutal'].includes(difficulty);
+  const marchAt=relic?{story:28,normal:30,hard:32,brutal:28}[difficulty]:(upgradeTools?32:25);
   let marching=false;
   for(let tick=0;tick<8600&&!sim.ended;tick++){
     if(tick%50===0){
@@ -53,7 +56,7 @@ function establishFoothold(difficulty){
       for(const b of sites('barracks'))if(age&&b.queue.length<2)sim.train(b.id,'swordsman');
       if(tick%100===0)gather();
       const army=sim.owned(0,'unit').filter(u=>u.type!=='villager');
-      if(army.length>=(upgradeTools?32:25))marching=true;
+      if(army.length>=marchAt)marching=true;
       if(marching){
         const target=sim.owned(1,'building','towncenter').find(e=>sim.isVisible(e.x,e.z));
         const ids=army.filter(u=>!u.order||target&&u.order.target!==target.id).map(u=>u.id);
@@ -70,8 +73,8 @@ function establishFoothold(difficulty){
 
 // Play the authored defense using visible enemies, normal gathering, paid
 // production and construction. No time jumps, direct damage or AI overrides.
-function defend(difficulty){
-  const sim=new Simulation({mode:'campaign3',difficulty,seed:4303});
+function defend(difficulty,relic){
+  const sim=new Simulation({relic,mode:'campaign3',difficulty,seed:4303});
   const builders=n=>sim.owned(0,'unit','villager').slice(0,n).map(e=>e.id);
   const distance=e=>Math.hypot(e.x+104,e.z-86);
   const nearest=(a,b)=>distance(a)-distance(b);
@@ -105,8 +108,8 @@ function defend(difficulty){
 
 // Use the three marked shrine positions, paid training queues and normal
 // construction. Reinforce the weakest group, weighting the exposed center.
-function holdValley(difficulty){
-  const sim=new Simulation({mode:'campaign4',seed:4304,difficulty});
+function holdValley(difficulty,relic){
+  const sim=new Simulation({relic,mode:'campaign4',seed:4304,difficulty});
   const shrines=sim.candidatesFor('shrine'),groups=new Map();
   assert.equal(shrines.length,3);
   const centerWeight=['hard','brutal'].includes(difficulty)?2:1;
@@ -140,18 +143,26 @@ function holdValley(difficulty){
 }
 
 for(const difficulty of Object.keys(DIFFICULTIES)){
-  victories.push(establishFoothold(difficulty));
-  console.log('Chapter I',victories.at(-1));
-  victories.push(holdValley(difficulty));
-  console.log('Chapter IV',victories.at(-1));
-  victories.push(defend(difficulty));
-  console.log('Chapter III',victories.at(-1));
-  for(const {id:mode,seed} of MISSIONS){
-    const sim=new Simulation({mode,difficulty,seed});
-    advance(sim,150);
-    verifyResume(sim,mode+' '+difficulty,20);
-    assert.equal(sim.ended,null);
-    campaigns.push({mode,seed,difficulty});
+  // Keep the original no-relic simulations separate from the selectable
+  // atlas setup. Never count both as two different difficulty victories.
+  for(const play of [establishFoothold,defend,holdValley]){
+    legacyVictories.push(play(difficulty));
+    const result=play(difficulty,charter);
+    victories.push({...result,relic:charter,faction:play===establishFoothold?'sun':'alder'});
+    console.log('Atlas victory',victories.at(-1));
+  }
+  if(difficulty==='brutal'){
+    victories.push(verifyCrossing());
+    console.log('Atlas victory',victories.at(-1));
+  }
+  for(const {id:mode,seed,map} of MISSIONS){
+    for(const relic of [undefined,charter]){
+      const sim=new Simulation({mode,difficulty,seed,map:map||'highlands',relic});
+      advance(sim,150);
+      verifyResume(sim,[mode,difficulty,relic||'no relic'].join(' '),20);
+      assert.equal(sim.ended,null);
+      campaigns.push({mode,seed,difficulty,relic:relic??null});
+    }
   }
 }
 for(const mapSize of Object.keys(BATTLE_SIZES)){
@@ -164,5 +175,5 @@ for(const mapSize of Object.keys(BATTLE_SIZES)){
   console.log(mapSize,maps.length);
 }
 fs.mkdirSync('test-results',{recursive:true});
-fs.writeFileSync('test-results/scenarios.json',JSON.stringify({campaigns,maps,victories},null,2));
+fs.writeFileSync('test-results/scenarios.json',JSON.stringify({campaigns,maps,victories,legacyVictories},null,2));
 console.log('Campaign openings',campaigns.length,'map layouts',maps.length,'Natural victories',victories.length);
