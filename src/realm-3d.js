@@ -33,6 +33,7 @@ import {ironbreakerHammerFace} from './ironhold-art.js';
 import {recordWeaponStrike,weaponRoot,recordSiegeRelease} from './weapon-presentation.js';
 import {animatePart} from './world-polish.js';
 import {orientDockPier} from './authored-assets.js';
+import {updateWildlifeVisual} from './wildlife-rig.js';
 
 export function forestTransform(view,base,id,leaves=false,fall=null){
   const pose=view.forestPose??=new THREE.Matrix4(),rotation=view.forestRotation??=new THREE.Matrix4();pose.copy(base);
@@ -264,7 +265,7 @@ export function installRealm3D(WorldView){
     const sameSimulation=this.sim===sim;
     this.hideGhost();this.ghost.userData.type=null;
     if(this.forestShadow){this.forestShadow.material?.dispose?.();this.forestShadow=null;}
-    this.landscape=new Landscape(sim.options.seed,sim.options.map,sim.worldSize,sim.spawnPositions,sim.startingSites);this.foundationHeights=new Map();this.forest=[];this.forestLodState=new Map();this.forestRefresh=undefined;this.waterMeshes=[];this.frameFrustum=null;this.wildlifeEntities=null;this.wildlifeEntitiesRef=null;this.lastArchCheckKey='';this.lastUnitTierKey=undefined;this.lastForestFogRev=undefined;this.lastForestResRev=undefined;this.lastForestMenu=undefined;this.lastForestThreshold=undefined;
+    this.landscape=new Landscape(sim.options.seed,sim.options.map,sim.worldSize,sim.spawnPositions,sim.startingSites);this.foundationHeights=new Map();this.forest=[];this.forestLodState=new Map();this.forestRefresh=undefined;this.waterMeshes=[];this.frameFrustum=null;this.lastArchCheckKey='';this.lastUnitTierKey=undefined;this.lastForestFogRev=undefined;this.lastForestResRev=undefined;this.lastForestMenu=undefined;this.lastForestThreshold=undefined;
     while(this.teamMaterials.length<sim.players.length){const material=this.teamMaterials[0].clone();this.teamMaterials.push(material);if(this.roofMaterials){const roof=this.roofMaterials[0].clone();this.roofMaterials.push(roof);this.materials['teamRoof'+(this.roofMaterials.length-1)]=roof;}}
     attach.call(this,sim);if(this.materials)scaffoldMaterials(this,0);this.camera.far=Math.max(400,sim.worldSize*2);this.camera.updateProjectionMatrix();const home=sim.owned(0,'building','towncenter')[0];if(!sameSimulation&&home)this.focus(home.x,home.z);this.scene.fog.near=115;this.scene.fog.far=275;
   };
@@ -540,43 +541,15 @@ export function installRealm3D(WorldView){
       }
       this.lastUnitTierKey=unitTierMask;
     }
-    // Live grazing & strolling animation for Blender 3D deer herds + shallow ford water splashes!
+    // Live grazing & strolling animation for Blender 3D deer herds, articulated sheep & boar trots!
     if(this.sim?.entities){
-      if(this.wildlifeEntitiesRef!==this.sim.entities||!this.wildlifeEntities){
-        const list=[];
-        for(let i=0;i<this.sim.entities.length;i++){const e=this.sim.entities[i];if(e.wildlife)list.push(e);}
-        this.wildlifeEntities=list;this.wildlifeEntitiesRef=this.sim.entities;
-      }
-      for(let i=0;i<this.wildlifeEntities.length;i++){
-        const e=this.wildlifeEntities[i];
-        if(e.hp<=0)continue;
+      const wildlife=typeof this.sim.candidatesFor==='function'?this.sim.candidatesFor('nonWood'):this.sim.entities;
+      for(let i=0;i<wildlife.length;i++){
+        const e=wildlife[i];
+        if(!e.wildlife||e.hp<=0)continue;
         const node=this.nodes.get(e.id);
         if(!node)continue;
-        const h=this.entityHeight(e);
-        const headPivot=node.userData.deerHead;
-        if(e.carcass){
-          // Slain sheep / boar / deer rests on its side on the terrain as a harvestable carcass!
-          node.position.set(e.x,h+.16,e.z);
-          node.rotation.y=e.angle||0;
-          node.rotation.x=0;
-          node.rotation.z=Math.PI*.48;
-          if(headPivot){headPivot.rotation.x=0;headPivot.rotation.y=0;}
-          continue;
-        }
-        const hop=e.wandering?Math.abs(Math.sin(this.clock*7.5+e.id))*.065:0;
-        node.position.set(e.x,h+hop,e.z);
-        node.rotation.y=e.angle||0;
-        node.rotation.z=0;
-        if(headPivot){
-          // Articulated neck/head grazing & alert glances while all 4 hooves stay grounded!
-          node.rotation.x=e.wandering?Math.sin(this.clock*7.5+e.id)*.028:0;
-          const grazeCycle=Math.sin(this.clock*1.2+e.id*1.9);
-          headPivot.rotation.x=e.wandering?Math.sin(this.clock*7.5+e.id+.6)*.08:(grazeCycle>.15?(grazeCycle-.15)*.62:0);
-          headPivot.rotation.y=e.wandering?0:Math.sin(this.clock*.75+e.id*2.3)*.22;
-        }else{
-          // Subtle grazing head-dip fallback when paused vs upright stride when strolling
-          node.rotation.x=e.wandering?Math.sin(this.clock*7.5+e.id)*.04:Math.max(0,Math.sin(this.clock*1.4+e.id*1.7))*.18;
-        }
+        updateWildlifeVisual(this,node,e,dt);
       }
       if(!menu&&this.settings.quality!=='low'&&this.sim.options?.map){
         const mapId=this.sim.options.map;

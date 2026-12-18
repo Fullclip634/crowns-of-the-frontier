@@ -9,6 +9,7 @@ import {isSnowBiome,isJungleBiome,isVolcanicBiome} from './terrain-biomes.js';
 import {biomeVolcanicTreeModel} from './biome-art.js';
 import {cloneEpicProp,epicPropRoot} from './epic-props-art.js';
 import {cloneImperialWildlifeProp} from './imperial-wildlife-art.js';
+import {bindWildlifeRig} from './wildlife-rig.js';
 import {shadeBattlefieldFog} from './fog-surface.js';
 
 const Y=new THREE.Vector3(0,1,0);
@@ -398,6 +399,18 @@ export function buildingModel(view,e){
   return g;
 }
 
+// Two-bone fallback legs (hip + knee groups) used only when the sculpted wildlife
+// GLB is unavailable, mirroring the authored `legHip`/`legKnee`/`legPair` rig.
+function animalLegs(view,g,mat,positions,hipY,kneeY,footY,radius){
+  for(const [sx,sz] of positions){
+    const pair=(sz>0)===(sx>0)?0:1;
+    const hip=new THREE.Group();hip.position.set(sx,hipY,sz);hip.userData.legHip=true;hip.userData.legPair=pair;g.add(hip);
+    builder(view,hip).rod(mat,[0,0,0],[0,kneeY-hipY,0],radius);
+    const knee=new THREE.Group();knee.position.set(0,kneeY-hipY,0);knee.userData.legKnee=true;hip.add(knee);
+    builder(view,knee).rod(mat,[0,0,0],[0,footY-kneeY,0],radius*.82);
+  }
+}
+
 export function resourceModel(view,e){
   ensureModels(view);
   if(e.wildlife==='sheep'||e.wildlife==='boar'){
@@ -417,6 +430,7 @@ export function resourceModel(view,e){
       });
       sculpted.scale.setScalar(e.wildlife==='sheep'?1.12:1.18);
       if(headPivot)sculpted.userData.deerHead=headPivot;
+      bindWildlifeRig(sculpted);
       sculpted.userData.model3d={kind:'resource',type:'food',wildlife:e.wildlife,authored:true};
       return sculpted;
     }
@@ -432,8 +446,9 @@ export function resourceModel(view,e){
     b.oval(face,0,.88,.66,.20,.20,.28);
     b.oval(wool,0,1.02,.56,.18,.11,.18);
     for(const sx of [-.20,.20])b.box(face,sx,.88,.58,.15,.08,.12,sx*.4);
-    for(const sx of [-.22,.22])for(const sz of [-.34,.34])b.rod(face,[sx,.04,sz],[sx,.48,sz],.055);
+    animalLegs(view,g,face,[[-.22,-.34],[.22,-.34],[-.22,.34],[.22,.34]],.48,.26,.04,.055);
     g.userData.model3d={kind:'resource',type:'food',wildlife:'sheep',volumetric:true};
+    bindWildlifeRig(g);
     return g;
   }
   if(e.wildlife==='boar'){
@@ -449,8 +464,9 @@ export function resourceModel(view,e){
       b.rod(tusk,[sx,.62,.96],[sx*1.55,.86,1.18],.04);
       b.box(hide,sx*1.25,1.02,.60,.12,.18,.10);
     }
-    for(const sx of [-.26,.26])for(const sz of [-.44,.40])b.rod(hide,[sx,.04,sz],[sx,.48,sz],.075);
+    animalLegs(view,g,hide,[[-.26,-.44],[.26,-.44],[-.26,.40],[.26,.40]],.48,.26,.04,.075);
     g.userData.model3d={kind:'resource',type:'food',wildlife:'boar',volumetric:true};
+    bindWildlifeRig(g);
     return g;
   }
   if(e.wildlife){

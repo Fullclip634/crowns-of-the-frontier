@@ -12,6 +12,11 @@ export class LocalMotion{
       let pose=this.previous.get(e.id);if(!pose){pose={};this.previous.set(e.id,pose);}
       pose.x=e.x;pose.z=e.z;pose.sequence=sequence;
     }}
+    const wildlife=typeof sim.candidatesFor==='function'?sim.candidatesFor('nonWood'):sim.entities;
+    for(let i=0;i<wildlife.length;i++){const e=wildlife[i];if(e.wildlife&&e.hp>0){
+      let pose=this.previous.get(e.id);if(!pose){pose={};this.previous.set(e.id,pose);}
+      pose.x=e.x;pose.z=e.z;pose.sequence=sequence;
+    }}
     for(const [id,pose]of this.previous)if(pose.sequence!==sequence)this.previous.delete(id);
   }
   commit(sim){this.time=sim.time;}
@@ -33,7 +38,7 @@ export function smoothHeading(node,target,dt){
 // authoritative simulation coordinates remain untouched.
 export function renderPosition(view,entity){
   const point=view.renderPoint??={x:0,z:0};
-  if(entity.snapshotAt===undefined){const local=entity.kind==='unit'?view.localMotion?.sample(entity,view.localBlend??1,view.sim.time)||entity:entity;point.x=local.x;point.z=local.z;}
+  if(entity.snapshotAt===undefined){const local=(entity.kind==='unit'||entity.wildlife)?view.localMotion?.sample(entity,view.localBlend??1,view.sim.time)||entity:entity;point.x=local.x;point.z=local.z;}
   else{
     const now=view.renderFrameAt??performance.now(),t=Math.max(0,Math.min(1,(now-entity.snapshotAt)/200));
     point.x=entity.renderFromX===undefined?entity.x:entity.renderFromX+(entity.x-entity.renderFromX)*t;

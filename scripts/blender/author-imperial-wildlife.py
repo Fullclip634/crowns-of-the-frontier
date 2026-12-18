@@ -7,11 +7,15 @@ Generates 7 studio-calibrated, closed-manifold, vertex-AO-baked 3D models into
 
   Wildlife & Relic Pack (#5A):
   1. wildlife:sheep   — Sculpted woolly Flock Sheep with articulated `deerHead`
-                        grazing pivot, dark charcoal face/hooves, floppy ears,
-                        curled wool crown, and vertex-colored fleece shading.
+                        grazing pivot plus 4 two-bone legs (`legHip`/`legKnee`
+                        pivots with diagonal `legPair` gait tags), dark charcoal
+                        face/hooves, floppy ears, curled wool crown, and
+                        vertex-colored fleece shading.
   2. wildlife:boar    — Sculpted bristled Wild Boar with articulated `deerHead`
-                        charging pivot, muscular shoulders, dorsal ridge mane,
-                        flared snout disc, and curved ivory tusks.
+                        charging pivot plus 4 two-bone legs (`legHip`/`legKnee`
+                        pivots with diagonal `legPair` gait tags), muscular
+                        shoulders, dorsal ridge mane, flared snout disc, and
+                        curved ivory tusks.
   3. relic:sacred     — Ornate Medieval Gilded Gothic Reliquary on stepped stone
                         plinth with corner spires, jewel cabochons, cross finial,
                         and floating `relicHalo` ring.
@@ -253,6 +257,63 @@ def attach_mesh(parent, name, mesh, role, extra=None):
     return obj
 
 
+def attach_animal_leg(root, mats, prefix, tag, pair, hip, knee, ankle, hoof, radii, body_color, knee_radius, segs=8):
+    """Two-bone articulated wildlife leg: hip pivot -> thigh, knee pivot -> shank + hoof.
+
+    Pivots are named empties carrying glTF extras (`legHip`/`legPair` on the hip,
+    `legKnee` on the knee) so the runtime can drive a diagonal trot cycle without
+    merging the legs into the body mesh. Mesh vertices are stored relative to their
+    pivot so rotating the pivot swings the limb around the anatomical joint.
+    """
+    def local(point, origin):
+        return (point[0] - origin[0], point[1] - origin[1], point[2] - origin[2])
+
+    def colored(bm, name, origin):
+        return finalize_colored_mesh(
+            bm, name, mats["wildlife"],
+            lambda co, fn: body_color(Vector((co[0] + origin[0], co[1] + origin[1], co[2] + origin[2])), fn),
+            smooth=True,
+        )
+
+    hip_pivot = bpy.data.objects.new(f"{prefix}_leg_{tag}_hip", None)
+    hip_pivot.empty_display_type = "PLAIN_AXES"
+    hip_pivot.location = hip
+    hip_pivot["legHip"] = True
+    hip_pivot["legPair"] = int(pair)
+    hip_pivot["legTag"] = tag
+    hip_pivot.parent = root
+    bpy.context.scene.collection.objects.link(hip_pivot)
+
+    bm_upper = bmesh.new()
+    add_tube(bm_upper, [local(hip, hip), local(knee, hip)], [radii[0], radii[1]], segs=segs)
+    attach_mesh(
+        hip_pivot, f"{prefix}_leg_{tag}_upper",
+        colored(bm_upper, f"{prefix}_leg_{tag}_upper", hip), "wildlife",
+    )
+
+    knee_pivot = bpy.data.objects.new(f"{prefix}_leg_{tag}_knee", None)
+    knee_pivot.empty_display_type = "PLAIN_AXES"
+    knee_pivot.location = local(knee, hip)
+    knee_pivot["legKnee"] = True
+    knee_pivot.parent = hip_pivot
+    bpy.context.scene.collection.objects.link(knee_pivot)
+
+    bm_lower = bmesh.new()
+    add_tube(bm_lower, [local(knee, knee), local(ankle, knee), local(hoof, knee)], [radii[1], radii[2], radii[3]], segs=segs)
+    # Rounded knee cap hides the seam between thigh and shank while the leg flexes.
+    add_sphere(bm_lower, (0.0, 0.0, 0.0), (knee_radius, knee_radius, knee_radius), subdiv=1)
+    attach_mesh(
+        knee_pivot, f"{prefix}_leg_{tag}_lower",
+        colored(bm_lower, f"{prefix}_leg_{tag}_lower", knee), "wildlife",
+    )
+
+
+def add_animal_legs(root, mats, prefix, legs, radii, body_color, knee_radius, segs=8):
+    """Build all 4 articulated legs from (tag, pair, hip, knee, ankle, hoof) specs."""
+    for tag, pair, hip, knee, ankle, hoof in legs:
+        attach_animal_leg(root, mats, prefix, tag, pair, hip, knee, ankle, hoof, radii, body_color, knee_radius, segs)
+
+
 # ---------------------------------------------------------------------------
 # 1. SCULPTED MEDIEVAL FLOCK SHEEP (wildlife:sheep) — ARTICULATED GRAZING HEAD
 # ---------------------------------------------------------------------------
@@ -290,21 +351,6 @@ def build_wildlife_sheep(mats):
     for lx, ly, lz, rx, ry, rz in wool_lobes:
         add_sphere(bm_body, (lx, ly, lz), (rx, ry, rz), subdiv=2)
 
-    # 4 anatomically jointed slender dark legs & cloven hooves grounded at z = 0
-    legs = [
-        (-0.18, -0.32, -0.18, -0.35),
-        (0.18, -0.32, 0.18, -0.30),
-        (-0.19, 0.34, -0.19, 0.38),
-        (0.19, 0.34, 0.19, 0.35),
-    ]
-    for lx0, ly0, lxh, lyh in legs:
-        add_tube(bm_body, [
-            (lx0, ly0, 0.56),
-            (lx0, (ly0 + lyh) * 0.5, 0.30),
-            (lxh, lyh, 0.08),
-            (lxh, lyh, -0.02),
-        ], [0.095, 0.062, 0.052, 0.058], segs=8)
-
     def sheep_body_col(co, fn):
         if co.z < 0.44:
             if co.z < 0.10:
@@ -320,6 +366,21 @@ def build_wildlife_sheep(mats):
         return c
 
     attach_mesh(root, "SheepBody", finalize_colored_mesh(bm_body, "sheep_body", mats["wildlife"], sheep_body_col, smooth=True), "wildlife")
+
+    # 4 articulated two-bone legs (hip + knee pivots) with slender dark shanks & cloven hooves grounded at z = 0
+    add_animal_legs(
+        root, mats, "sheep",
+        [
+            ("FR", 1, (-0.18, -0.32, 0.56), (-0.18, -0.335, 0.30), (-0.18, -0.35, 0.08), (-0.18, -0.35, -0.02)),
+            ("FL", 0, (0.18, -0.32, 0.56), (0.18, -0.31, 0.30), (0.18, -0.30, 0.08), (0.18, -0.30, -0.02)),
+            ("BR", 0, (-0.19, 0.34, 0.56), (-0.19, 0.36, 0.30), (-0.19, 0.38, 0.08), (-0.19, 0.38, -0.02)),
+            ("BL", 1, (0.19, 0.34, 0.56), (0.19, 0.345, 0.30), (0.19, 0.35, 0.08), (0.19, 0.35, -0.02)),
+        ],
+        (0.095, 0.062, 0.052, 0.058),
+        sheep_body_col,
+        knee_radius=0.068,
+        segs=8,
+    )
 
     # Articulated neck + dark-faced medieval sheep head + wool poll tuft + floppy ears!
     pivot = Vector((0.0, -0.48, 0.74))
@@ -399,21 +460,6 @@ def build_wildlife_boar(mats):
         add_sphere(bm_body, (sx * 0.20, 0.42, 0.72), (0.18, 0.24, 0.22), subdiv=2)
     add_tube(bm_body, [(0.0, 0.66, 0.70), (0.0, 0.80, 0.64), (0.0, 0.86, 0.50)], [0.048, 0.036, 0.045], segs=7)
 
-    # 4 sturdy dark boar legs & cloven trotters grounded at z = 0
-    legs = [
-        (-0.22, -0.34, -0.22, -0.38),
-        (0.22, -0.34, 0.22, -0.32),
-        (-0.20, 0.42, -0.20, 0.46),
-        (0.20, 0.42, 0.20, 0.43),
-    ]
-    for lx0, ly0, lxh, lyh in legs:
-        add_tube(bm_body, [
-            (lx0, ly0, 0.58),
-            (lx0, (ly0 + lyh) * 0.5, 0.30),
-            (lxh, lyh, 0.09),
-            (lxh, lyh, -0.02),
-        ], [0.125, 0.082, 0.068, 0.074], segs=9)
-
     def boar_body_col(co, fn):
         if co.z < 0.11:
             return (0.10, 0.09, 0.08)  # black hooves
@@ -430,6 +476,21 @@ def build_wildlife_boar(mats):
         return c
 
     attach_mesh(root, "BoarBody", finalize_colored_mesh(bm_body, "boar_body", mats["wildlife"], boar_body_col, smooth=True), "wildlife")
+
+    # 4 articulated two-bone legs (hip + knee pivots) with sturdy dark boar shanks & cloven trotters grounded at z = 0
+    add_animal_legs(
+        root, mats, "boar",
+        [
+            ("FR", 1, (-0.22, -0.34, 0.58), (-0.22, -0.36, 0.30), (-0.22, -0.38, 0.09), (-0.22, -0.38, -0.02)),
+            ("FL", 0, (0.22, -0.34, 0.58), (0.22, -0.33, 0.30), (0.22, -0.32, 0.09), (0.22, -0.32, -0.02)),
+            ("BR", 0, (-0.20, 0.42, 0.58), (-0.20, 0.44, 0.30), (-0.20, 0.46, 0.09), (-0.20, 0.46, -0.02)),
+            ("BL", 1, (0.20, 0.42, 0.58), (0.20, 0.425, 0.30), (0.20, 0.43, 0.09), (0.20, 0.43, -0.02)),
+        ],
+        (0.125, 0.082, 0.068, 0.074),
+        boar_body_col,
+        knee_radius=0.09,
+        segs=9,
+    )
 
     # Articulated charging head + sloped skull + flared snout disc + curved ivory tusks!
     pivot = Vector((0.0, -0.54, 0.78))

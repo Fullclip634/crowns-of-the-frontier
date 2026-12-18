@@ -116,8 +116,9 @@ export class WorldView {
   clearGroup(group){for(const child of [...group.children])group.remove(child);}
   mergeModel(group){
     group.updateMatrixWorld(true);const byMaterial=new Map(),remove=[];
-    const inDeerHead=node=>{for(let p=node;p&&p!==group;p=p.parent)if(p.userData?.deerHead)return true;return false;};
-    group.traverse(child=>{if(!child.isMesh||child.userData.flag||child.userData.relicHalo||child.parent.userData.windmill||child.parent.userData.gate||child.parent.userData.dockPier||inDeerHead(child))return;const key=child.material.uuid+':'+JSON.stringify(child.userData.motion||null);if(!byMaterial.has(key))byMaterial.set(key,{material:child.material,geometries:[],motion:child.userData.motion});const geometry=child.geometry.clone().applyMatrix4(child.matrixWorld);ensureModelIndices(geometry);byMaterial.get(key).geometries.push(geometry);remove.push(child);});
+    // Head and leg pivots keep their own meshes so articulated parts stay animatable.
+    const inPivot=node=>{for(let p=node;p&&p!==group;p=p.parent){const u=p.userData;if(u?.deerHead||u?.legHip||u?.legKnee)return true;}return false;};
+    group.traverse(child=>{if(!child.isMesh||child.userData.flag||child.userData.relicHalo||child.parent.userData.windmill||child.parent.userData.gate||child.parent.userData.dockPier||inPivot(child))return;const key=child.material.uuid+':'+JSON.stringify(child.userData.motion||null);if(!byMaterial.has(key))byMaterial.set(key,{material:child.material,geometries:[],motion:child.userData.motion});const geometry=child.geometry.clone().applyMatrix4(child.matrixWorld);ensureModelIndices(geometry);byMaterial.get(key).geometries.push(geometry);remove.push(child);});
     for(const child of remove)child.removeFromParent();
     for(const {material,geometries,motion} of byMaterial.values()){normalizeMergeGeometries(geometries);const geometry=mergeGeometries(geometries);if(geometry){const mesh=new THREE.Mesh(geometry,material);mesh.castShadow=material!==this.materials.shadow;mesh.receiveShadow=true;mesh.userData.motion=motion;group.add(mesh);}for(const geo of geometries)geo.dispose();}
     return group;
@@ -613,7 +614,8 @@ export class WorldView {
       continue;
       }
       if(!visible||e.embarked)continue;
-      node.position.set(rx,ground,rz);if(e.kind==='unit'){node.rotation.y=heading;const body=node.userData.body;if(body){body.position.y=e.moving?Math.sin(this.clock*10+e.id)*.065:0;if(e.type==='villager'&&e.order?.type==='gather'&&!e.moving)body.rotation.z=Math.sin(this.clock*6)*.08;else body.rotation.z=0;}}
+      // Wildlife positions (interpolated glide + trot bob) are owned by the rig update.
+      if(!e.wildlife)node.position.set(rx,ground,rz);if(e.kind==='unit'){node.rotation.y=heading;const body=node.userData.body;if(body){body.position.y=e.moving?Math.sin(this.clock*10+e.id)*.065:0;if(e.type==='villager'&&e.order?.type==='gather'&&!e.moving)body.rotation.z=Math.sin(this.clock*6)*.08;else body.rotation.z=0;}}
       if(e.kind==='building'){
         if(e.type==='wall'||e.type==='gate')node.rotation.y=e.wallAngle||0;this.updateConstruction(e,node);
         if(e.progress>.02&&e.progress<1&&this.settings?.quality!=='low'&&!this.settings?.reducedMotion&&(this.vfxTimer?.pressure??0)<.45){
