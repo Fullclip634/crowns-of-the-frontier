@@ -115,7 +115,7 @@ export function gateConversionPlan(sim,id,owner=0){
   if(!(sim.simulationRules<FORTIFICATIONS_RULES_VERSION)){
     // Prevent instant siege-cheesing: block 0s conversion while hostile land units are right at the walls.
     const units=typeof sim.candidatesFor==='function'?sim.candidatesFor('unit'):sim.entities;
-    const contested=units.some(u=>u&&u.hp>0&&u.kind==='unit'&&!u.embarked&&!u.wildlife&&u.owner>=0&&sim.hostile?.(owner,u.owner)&&Math.hypot(u.x-center.x,u.z-center.z)<4.8);
+    const contested=units.some(u=>u&&u.hp>0&&u.kind==='unit'&&!u.embarked&&!u.wildlife&&u.owner>=0&&!sim.unitDefinition?.(u)?.naval&&sim.hostile?.(owner,u.owner)&&Math.hypot(u.x-center.x,u.z-center.z)<4.8);
     if(contested)return null;
   }
   const cost=sim.cost(wallBuildCost(sim,owner,'gate'),owner,'building');

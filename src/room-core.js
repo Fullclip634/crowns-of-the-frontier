@@ -242,7 +242,21 @@ export function createRoomCore({maxRooms=8,tickInterval=100}={}){
       if(message.type==='ready'&&!room.sim){player.ready=!!message.ready;lobby(room);}
       if(message.type==='slot'&&!room.sim&&custom(room)&&!player.host){const side=room.options.slots.findIndex(slot=>slot.slotNumber===Number(message.slot));if(humanSlots(room).includes(side)&&!room.players.some(p=>p!==player&&p.side===side)){restoreLobbySlot(room,player.side);player.side=side;player.ready=false;room.options.slots[side].name=player.name;room.options.slots[side].faction=player.faction;lobby(room);}}
       if(message.type==='start'&&player.host&&!room.sim){if(canStart(room))start(room);else send(ws,{type:'error',message:'Every human slot must be connected and ready before starting.'});}
-      if(message.type==='action'){const args=message.args,valid=value=>typeof value==='number'?Number.isFinite(value)&&Math.abs(value)<1e9:Array.isArray(value)?value.length<=180&&value.every(valid):value==null||['string','boolean'].includes(typeof value);if(Array.isArray(args)&&args.every(valid))action(player,room,message);}
+      if(message.type==='action'){
+        const args=message.args;
+        const valid=(value,depth=0)=>{
+          if(depth>3)return false;
+          if(typeof value==='number')return Number.isFinite(value)&&Math.abs(value)<1e9;
+          if(value==null||['string','boolean'].includes(typeof value))return true;
+          if(Array.isArray(value))return value.length<=180&&value.every(v=>valid(v,depth+1));
+          if(typeof value==='object'&&Object.getPrototypeOf(value)===Object.prototype){
+            const keys=Object.keys(value);
+            return keys.length<=8&&keys.every(k=>k!=='__proto__'&&k!=='constructor'&&k!=='prototype'&&valid(value[k],depth+1));
+          }
+          return false;
+        };
+        if(Array.isArray(args)&&args.every(v=>valid(v,0)))action(player,room,message);
+      }
       if(message.type==='leave'){
         if(room.sim){concede(room,player,'Commander left the battle.');player.ws=null;releaseVacantRoom(room);}
         else if(player.host)closeLobby(room,'The host closed this room.',player);

@@ -300,9 +300,9 @@ export function installSampledAudio(AudioEngine,options={}){
     return false;
   };
 
-  p.playGateSfx=function(kind='open',entity=null){
+  p.playGateSfx=function(kind='open',entity=null,sim=null){
     const ctx=this.context;
-    if(!ctx||ctx.state!=='running'||this.settings.volume<=0||(this.settings.uiVolume??1)<=0)return false;
+    if(!ctx||ctx.state!=='running'||this.settings.volume<=0)return false;
     const now=ctx.currentTime;
     this.gateSfxAt??=new Map();
     const id=entity?.id??0;
@@ -317,7 +317,8 @@ export function installSampledAudio(AudioEngine,options={}){
     this.lastGateSfxAt=now;
     this.gateSfxAt.set(id,now);
     if(this.gateSfxAt.size>64)this.gateSfxAt.delete(this.gateSfxAt.keys().next().value);
-    const isWood=entity?.builtTier==='palisade';
+    const tier=entity?(sim?wallTier(sim,entity):(entity.builtTier||'stone')):'stone';
+    const isWood=tier==='palisade';
     const cue=kind==='close'?'gate-close':'gate-open';
     if(this.sampleBank?.has('bld-castle')&&!isWood){
       return Boolean(this.playWorldSfx('bld-castle',entity,{gain:.24,rate:kind==='open'?1.18:.86,bus:'sfx',reverb:true,minSpatialFloor:.12,distanceLowpass:true,jitterSpan:.06}));

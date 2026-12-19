@@ -39,7 +39,7 @@ const WORLD_CHUNK_FILES=new Set([
   'world.js','world-polish.js','realm-3d.js','models-3d.js','battle-effects.js','terrain-details.js',
   'terrain-surface.js','landscape.js','frontier-features.js','ground-cover.js','authored-assets.js',
   'selection-overlays.js','skeletal-skinning.js','surface-assets.js','structure-palette.js',
-  'early-ages-art.js','ironhold-art.js','jade-heroes-art.js','biome-art.js','bridge-art.js',
+  'early-ages-art.js','fortifications-art.js','ironhold-art.js','jade-heroes-art.js','biome-art.js','bridge-art.js',
   'epic-props-art.js','tactical-depth-art.js','wall-visuals.js','building-damage-visuals.js',
   'building-grounding.js','architecture-age.js','fog-surface.js','portrait-3d.js','render-context.js',
   'render-quality.js','render-runtime.js','render-batches.js','render-lifecycle.js','atmosphere-uniforms.js',

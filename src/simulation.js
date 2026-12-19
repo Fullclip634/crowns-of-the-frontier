@@ -399,8 +399,9 @@ export class Simulation {
       for(const other of this.entities)if(other.hp>0&&other.wallLinks?.length)other.wallLinks=other.wallLinks.filter(id=>!gatePlan.ids.has(id));
     }
     const buildX=gatePlan?gatePlan.x:x,buildZ=gatePlan?gatePlan.z:z;
-    const outerLinks=gatePlan?.outer.filter(wall=>wall.hp>0).map(wall=>wall.id);
-    const buildLayout={...layout,...(gatePlan&&gatePlan.angle!==undefined?{angle:gatePlan.angle}:{}),...(gatePlan?{skipAutoLink:true,links:outerLinks||[]}:{}),...(type==='wall'||type==='gate'?{buildCostPaid:paidCost}:{})};
+    const snappedGate=Boolean(gatePlan?.sections.length);
+    const outerLinks=snappedGate?gatePlan.outer.filter(wall=>wall.hp>0).map(wall=>wall.id):null;
+    const buildLayout={...layout,...(gatePlan&&gatePlan.angle!==undefined?{angle:gatePlan.angle}:{}),...(snappedGate?{skipAutoLink:true,links:outerLinks}:{}),...(type==='wall'||type==='gate'?{buildCostPaid:paidCost}:{})};
     const e=this.addBuilding(type,owner,buildX,buildZ,false,buildLayout);
     if(gatePlan?.outer.length){
       e.wallLinks??=[];

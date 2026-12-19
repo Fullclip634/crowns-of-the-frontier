@@ -3,7 +3,7 @@ import {meleeSurfaceDistance} from './melee-contact.js';
 const RECOVERY=.28;
 
 export function recordIronbreakerStrike(view,entity,target){
-  const distance=target.kind==='building'?meleeSurfaceDistance(entity,target):
+  const distance=target.kind==='building'?meleeSurfaceDistance(entity,target,view.sim):
     Math.hypot(entity.x-target.x,entity.z-target.z)-(target.r||.65);
   const reach=Math.min(1,Math.max(0,(distance-.85)/.49));
   (view.ironbreakerStrikes??=new Map()).set(entity.id,{started:view.clock??0,reach});

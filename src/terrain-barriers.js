@@ -2,7 +2,7 @@ import {seededRandom} from './data.js';
 import {bridgeFootprint} from './bridge-layout.js';
 import {MinHeap} from './navigation.js';
 import {WALL_SPACING,linkPlannedWalls} from './walls.js';
-import {MEDIEVAL_EXPANSION_RULES_VERSION} from './replay.js';
+import {MEDIEVAL_EXPANSION_RULES_VERSION,FORTIFICATIONS_RULES_VERSION} from './replay.js';
 
 /**
  * Authoritative Continent-Wide Natural Terrain & Tactical Fortification System.
@@ -259,14 +259,43 @@ export function connectCliffPassWall(sim,owner,jawA,jawB,center,{complete=true,w
     const g=tryPlace('gate',midX,midZ,angle);
     if(g)placed.gates.push(g);
   }
-  const steps=Math.max(2,Math.round(len/2.85));
-  const gateClear=sim.simulationRules<11?3.15:4.35;
-  for(let i=0;i<=steps;i++){
-    const t=i/steps;
-    const wx=jawA.x+dx*t,wz=jawA.z+dz*t;
-    if(withGate&&Math.hypot(wx-midX,wz-midZ)<gateClear)continue;
-    const w=tryPlace('wall',wx,wz,angle);
-    if(w)placed.walls.push(w);
+  const gateClear=sim.simulationRules<FORTIFICATIONS_RULES_VERSION?3.15:4.35;
+  if(withGate&&placed.gates.length&&!(sim.simulationRules<FORTIFICATIONS_RULES_VERSION)){
+    // Step outward symmetrically from the gate so adjacent walls clear the
+    // 2.9m gatehouse towers (>=4.35m) while always linking (<=6.5m) and sealing
+    // cleanly to both cliff jaws with <=3.25m between consecutive sections.
+    const ux=dx/len,uz=dz/len,halfLen=len*.5;
+    for(const side of [-1,1]){
+      const offsets=[];
+      const rem=halfLen-gateClear;
+      if(rem<=0){
+        offsets.push(gateClear);
+      }else if(rem<=1.85){
+        offsets.push(halfLen);
+      }else if(rem<=3.25){
+        offsets.push(gateClear,halfLen);
+      }else if(rem<=4.275){
+        offsets.push(halfLen-3.0,halfLen);
+      }else{
+        const count=Math.ceil(rem/3.2);
+        const step=rem/count;
+        for(let k=0;k<=count;k++)offsets.push(gateClear+k*step);
+      }
+      for(const dist of offsets){
+        const wx=midX+ux*side*dist,wz=midZ+uz*side*dist;
+        const w=tryPlace('wall',wx,wz,angle);
+        if(w)placed.walls.push(w);
+      }
+    }
+  }else{
+    const steps=Math.max(2,Math.round(len/2.85));
+    for(let i=0;i<=steps;i++){
+      const t=i/steps;
+      const wx=jawA.x+dx*t,wz=jawA.z+dz*t;
+      if(withGate&&Math.hypot(wx-midX,wz-midZ)<gateClear)continue;
+      const w=tryPlace('wall',wx,wz,angle);
+      if(w)placed.walls.push(w);
+    }
   }
   if(withTower&&center){
     const inX=center.x-midX,inZ=center.z-midZ,inLen=Math.hypot(inX,inZ)||1;

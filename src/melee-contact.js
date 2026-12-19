@@ -1,6 +1,6 @@
 import {UNITS} from './data.js';
 import {GATE_ARCH_HALF_WIDTH} from './gate-behavior.js';
-import {GATE_ARCH_RULES_VERSION} from './replay.js';
+import {GATE_ARCH_RULES_VERSION,FORTIFICATIONS_RULES_VERSION} from './replay.js';
 import {constructionHalfSize} from './construction-contact.js';
 import {wallConnections,wallSupportConnections,wallTreeConnections} from './walls.js';
 import {wallTier} from './fortified-walls.js';
@@ -72,14 +72,14 @@ function segmentDistance(a,b,c,d){
 // narrower wall and gate bodies, rather than a generous center-to-center radius.
 export function meleeFootprint(target,sim=null){
   if(target.type==='wall'){
-    if(sim&&!(sim.simulationRules<11)){
+    if(sim&&!(sim.simulationRules<FORTIFICATIONS_RULES_VERSION)){
       const tier=wallTier(sim,target);
       return {x:1.425,z:tier==='palisade'?.48:tier==='fortified'?.86:.75};
     }
     return {x:1.425,z:.725};
   }
   if(target.type==='gate'){
-    if(sim&&!(sim.simulationRules<11)){
+    if(sim&&!(sim.simulationRules<FORTIFICATIONS_RULES_VERSION)){
       const tier=wallTier(sim,target);
       return {x:tier==='fortified'?2.90:tier==='palisade'?2.94:2.82,z:tier==='fortified'?.98:tier==='palisade'?.80:.88};
     }
@@ -206,6 +206,12 @@ export function alliedGatePathClearance(sim,owner){
   return clear;
 }
 
+function linkCollisionRadius(sim,link){
+  if(!sim||sim.simulationRules<FORTIFICATIONS_RULES_VERSION)return .85;
+  const wall=link.a.type==='wall'?link.a:link.b.type==='wall'?link.b:link.a;
+  return wallTier(sim,wall)==='palisade'?.60:.85;
+}
+
 // Near a connected wall, a coarse two-unit cell can be marked blocked even
 // though the attack point is outside the masonry. Check the actual swept body
 // against neighboring walls and joints before opening that one cell.
@@ -215,7 +221,7 @@ export function meleeWorldSegmentClear(from,to,target,margin,sim,unit){
   const nearby=wallsNear(sim,target);
   for(const wall of nearby.walls)if(wall.type==='gate'&&!wall.locked&&sim.allied(unit.owner,wall.owner)?!(sim.simulationRules<GATE_ARCH_RULES_VERSION)&&!alliedGateClear(from,to,wall,sim):!meleeSegmentClear(from,to,wall,margin,sim))return false;
   for(const link of nearby.links){
-    if(segmentDistance(from,to,link.collisionStart,link.collisionEnd)<.85+margin)return false;
+    if(segmentDistance(from,to,link.collisionStart,link.collisionEnd)<linkCollisionRadius(sim,link)+margin)return false;
   }
   return true;
 }

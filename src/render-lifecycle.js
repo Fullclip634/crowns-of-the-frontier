@@ -22,9 +22,14 @@ export function releaseRenderers(view){
   view.webglBloomPipeline=null;
   view.webglBloomLoading=false;
   disposeSkyDome(view);
-  for(const key of ['forestShadowMap','epicWaterTex','epicMistTex','epicFireTex','epicSmokeTex','epicPlumeGeo','epicSmokeGeo','epicMistGeo']){
+  for(const key of ['forestShadowMap','epicWaterTex','epicMistTex','epicFireTex','epicSmokeTex','epicPlumeGeo','epicSmokeGeo','epicMistGeo','lockBarMat','lockIronMat']){
     view[key]?.dispose?.();
     view[key]=null;
+  }
+  if(view.damagedGateMaterials){
+    for(const mat of view.damagedGateMaterials.values())mat?.dispose?.();
+    view.damagedGateMaterials.clear();
+    view.damagedGateMaterials=null;
   }
   view.environmentTarget?.dispose();
   view.environmentTarget=null;

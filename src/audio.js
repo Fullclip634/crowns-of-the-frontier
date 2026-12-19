@@ -9,7 +9,7 @@ const UI_CUE_NAMES=new Set([
   'select','order','coin','complete','alarm','victory',
   'defeat','age-up','chat-all','chat-team','flare','tribute','notice-warn',
   'place','bld-town','bld-castle','bld-dock','convert','relic',
-  'gate-lock','gate-unlock','gate-open','gate-close','palisade-select',
+  'gate-lock','gate-unlock','palisade-select',
 ]);
 
 export class AudioEngine {

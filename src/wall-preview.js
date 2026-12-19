@@ -53,7 +53,7 @@ export class WallPreview{
       const point=plan.segments[i];
       const segAngle=point.angle??defaultAngle;
       if(point.isCorner)cornerPoint=point;
-      const isEndCap=Boolean(point.support);
+      const isEndCap=Boolean(point.supports?.length);
       this.pose.position.set(point.x,view.groundHeight(point.x,point.z)+wallH*.5+.05,point.z);
       this.pose.rotation.set(0,segAngle,0);
       this.pose.scale.set(isEndCap?.72:1,point.isCorner?wallH*1.12:wallH,point.isCorner?wallD*1.18:wallD);
@@ -84,7 +84,8 @@ export class WallPreview{
     view.wallPreviewDiagnostics={segments:count,blocked:plan.blocked||0,unaffordable:plan.unaffordable||0,drawCalls:count?(cornerPoint?4:3):plan.start?2:0,from:plan.from,to:plan.to,tier,corner:!!cornerPoint};
   }
   showGateSnap(plan){
-    if(!plan?.sections?.length&&!plan?.outerLinks?.length){this.clearGateSnap();return;}
+    const outerWalls=plan?.outer||plan?.outerLinks||[];
+    if(!plan?.sections?.length&&!outerWalls.length){this.clearGateSnap();return;}
     const view=this.view;
     let count=0;
     for(const section of plan.sections||[]){
@@ -97,10 +98,10 @@ export class WallPreview{
       this.snapRings.setColorAt(count,this.color.setHex(0xe8995a));
       count++;
     }
-    for(const id of plan.outerLinks||[]){
+    for(const entry of outerWalls){
       if(count>=12)break;
-      const other=view.sim?.get?.(id);
-      if(!other)continue;
+      const other=typeof entry==='object'&&entry?entry:view.sim?.get?.(entry);
+      if(!other||other.hp<=0)continue;
       this.pose.position.set(other.x,view.groundHeight(other.x,other.z)+.24,other.z);
       this.pose.rotation.set(0,0,0);
       this.pose.scale.set(.85,.85,.85);

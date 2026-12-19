@@ -8,7 +8,7 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 // keeps tactical planning from changing the engine's current route or order.
 function reachableContact(sim,engine,target){
   const probe={...engine,path:[],stuckTime:0},grid=unitNavigationGrid(sim,probe),work=constructionNavigationGrid(sim,target,engine.owner),labels=navigationRegions(sim,grid),from=sim.cell(engine.x,engine.z),start=from.z*sim.gridSize+from.x;
-  for(const point of meleePositions(engine,target).sort((a,b)=>distance(engine,a)-distance(engine,b))){
+  for(const point of meleePositions(engine,target,sim).sort((a,b)=>distance(engine,a)-distance(engine,b))){
     if(Math.abs(point.x)>sim.halfWorld-3||Math.abs(point.z)>sim.halfWorld-3||!meleeWorldSegmentClear(point,point,target,engine.r+.05,sim,engine))continue;
     const candidate=meleeWorkGrid(sim,probe,target,work,point);if(!candidate)continue;
     const cell=sim.cell(point.x,point.z),end=cell.z*sim.gridSize+cell.x;

@@ -223,22 +223,25 @@ export function drawMinimap(canvas,sim,view,settings,options={}){
       for(const b of list){
         if(b.hp<=0||(b.type!=='wall'&&b.type!=='gate'))continue;
         if(!(b.owner===0||sim.isVisible(b.x,b.z)))continue;
-        byId.set(b.id,b);
+        const styleMode=minimapFilterStyle(filter,b);
+        if(styleMode==='hidden')continue;
+        byId.set(b.id,{b,styleMode});
       }
       if(!byId.size)return;
       ctx.save();
       ctx.lineCap='round';
       ctx.lineWidth=Math.max(1.6,1.35*scale);
-      for(const a of byId.values()){
+      for(const {b:a,styleMode}of byId.values()){
         if(!a.wallLinks?.length)continue;
         const fill=a.owner>=0?(playerColors[a.owner]||'#e3d3a2'):'#e3d3a2';
         ctx.strokeStyle=fill;
         for(const id of a.wallLinks){
-          const b=byId.get(id);
-          if(!b||a.id>=b.id||a.owner!==b.owner)continue;
+          const entry=byId.get(id);
+          if(!entry||a.id>=entry.b.id||a.owner!==entry.b.owner)continue;
+          ctx.globalAlpha=(styleMode==='muted'||entry.styleMode==='muted')?.34:1;
           ctx.beginPath();
           ctx.moveTo(coord(a.x),coord(a.z));
-          ctx.lineTo(coord(b.x),coord(b.z));
+          ctx.lineTo(coord(entry.b.x),coord(entry.b.z));
           ctx.stroke();
         }
       }

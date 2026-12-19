@@ -323,7 +323,7 @@ export function installRealm3D(WorldView){
   };
   p.foliageFog=function(menu){this.forestFog(menu);};
   p.releaseNode=function(node){
-    const sharedMaterials=new Set([...Object.values(this.materials),...this.teamMaterials,...(this.sceneryFogMaterials?.values()||[]),...(this.scaffoldDriftwoodMat?[this.scaffoldDriftwoodMat]:[]),...(this.scaffoldOakMat?[this.scaffoldOakMat]:[]),...(this.scaffoldPlankMat?[this.scaffoldPlankMat]:[])]),sharedGeometry=new Set([...Object.values(this.geo),...(this.authoredGeometry||[]),...(this.sharedModelGeometry||[]),...retainedEpicPropGeometries(),...retainedImperialWildlifeGeometries()]);
+    const sharedMaterials=new Set([...Object.values(this.materials),...this.teamMaterials,...(this.sceneryFogMaterials?.values()||[]),...(this.scaffoldDriftwoodMat?[this.scaffoldDriftwoodMat]:[]),...(this.scaffoldOakMat?[this.scaffoldOakMat]:[]),...(this.scaffoldPlankMat?[this.scaffoldPlankMat]:[]),...(this.lockBarMat?[this.lockBarMat]:[]),...(this.lockIronMat?[this.lockIronMat]:[]),...(this.damagedGateMaterials?.values()||[])]),sharedGeometry=new Set([...Object.values(this.geo),...(this.authoredGeometry||[]),...(this.sharedModelGeometry||[]),...retainedEpicPropGeometries(),...retainedImperialWildlifeGeometries()]);
     node.traverse(mesh=>{if(!mesh.isMesh)return;if(!sharedGeometry.has(mesh.geometry))mesh.geometry.dispose();if(!sharedMaterials.has(mesh.material))mesh.material.dispose();});
     this.foundationHeights.delete(node.userData.entity);
   };
@@ -517,7 +517,7 @@ export function installRealm3D(WorldView){
         }
         const open=shouldGateOpen(this.sim,e,landUnits);
         if(node.userData.gateOpenState!==undefined&&node.userData.gateOpenState!==open&&!menu){
-          this.audio?.playGateSfx?.(open?'open':'close',e);
+          this.audio?.playGateSfx?.(open?'open':'close',e,this.sim);
         }
         node.userData.gateOpenState=open;
         const desired=open?(gate.userData.terrainGate?.openLift||2.5):0;
@@ -531,12 +531,14 @@ export function installRealm3D(WorldView){
             const frameMat=this.lockIronMat??=standardMaterial({color:0x2b2d31,roughness:.55,metalness:.75});
             const lockGroup=new THREE.Group();
             lockGroup.name='Gate lock seal';
-            const bar=new THREE.Mesh(new THREE.BoxGeometry(2.58,.18,.34),frameMat);
+            const barGeo=this.geo.lockBar??=new THREE.BoxGeometry(2.58,.18,.34);
+            const crestGeo=this.geo.lockCrest??=new THREE.OctahedronGeometry(.26,0);
+            const bar=new THREE.Mesh(barGeo,frameMat);
             bar.position.set(0,1.62,0);
-            const crest=new THREE.Mesh(new THREE.OctahedronGeometry(.26,0),barMat);
+            const crest=new THREE.Mesh(crestGeo,barMat);
             crest.position.set(0,1.62,.20);
-            const crestBack=crest.clone();
-            crestBack.position.z=-.20;
+            const crestBack=new THREE.Mesh(crestGeo,barMat);
+            crestBack.position.set(0,1.62,-.20);
             lockGroup.add(bar,crest,crestBack);
             node.add(lockGroup);
             node.userData.lockBar=lockGroup;

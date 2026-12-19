@@ -445,7 +445,7 @@ export function authoredBuilding(view,e){
     else if(e.type==='towncenter')root.userData.chimneyOutlet=new THREE.Vector3(2.65,7.85,-3.15);
     return root;
   }
-  const early=earlyAgeBuildingTemplate(e.type,faction,playerAge,tier,corner);
+  const early=earlyAgeBuildingTemplate(e.type,faction,playerAge,tier,corner||bend==='hub');
   if(early){
     const root=bindAuthoredTemplate(view,early.template,early.key,e.owner,'early-ages');
     const earlyScale=early.scale||1;
@@ -463,7 +463,7 @@ export function authoredBuilding(view,e){
       authoredAgeVariant:true,
       ...(e.type==='towncenter'||e.type==='dock'||isAgeStyled(e.type)?{architectureAge:playerAge,architectureLabel:style.label}:{}),
       ...(e.type==='wall'||e.type==='gate'?{wallTier:tier}:{}),
-      ...(e.type==='wall'?{wallCorner:corner}:{}),
+      ...(e.type==='wall'?{wallCorner:corner||bend==='hub',wallBend:bend}:{}),
       ...(early.template.userData.gateHousingHeight?{gateHousingHeight:early.template.userData.gateHousingHeight}:{}),
       ...(early.template.userData.artRevision?{artRevision:early.template.userData.artRevision}:{}),
     };
@@ -515,11 +515,18 @@ export function sizeMasonryGate(view,root,tier){
   const housing=(metadata.gateHousingHeight??3.5)*rise;
   metadata.gateHousingHeight=housing;
   // Detect any flag & pole mesh so banners never distort vertically into tall ribbons.
-  const isFlagPart=part=>Boolean(part.userData?.flag||part.parent?.userData?.flag||part.userData?.assetMaterial==='team'||part.userData?.assetMaterial==='darkwood');
+  const isFlag=part=>Boolean(part.userData?.flag||part.parent?.userData?.flag||part.userData?.assetMaterial==='team');
+  const isPole=part=>part.userData?.assetMaterial==='darkwood';
   for(const part of root.children){
     if(!part.isMesh)continue;
-    if(isFlagPart(part)){
+    if(isFlag(part)){
       part.position.y*=rise;
+      continue;
+    }
+    if(isPole(part)){
+      if(!part.geometry.boundingBox)part.geometry.computeBoundingBox();
+      const topY=(part.geometry.boundingBox?.max.y??0)*part.scale.y;
+      part.position.y=part.position.y*rise+topY*(rise-1);
       continue;
     }
     part.scale.set(part.scale.x*width,part.scale.y*rise,part.scale.z*depth);

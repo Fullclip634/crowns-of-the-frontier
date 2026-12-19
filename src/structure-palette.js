@@ -505,7 +505,7 @@ export function packBuildingModel(view,root,e){
   const sultanateRoof=surfaceAge>=3?linearHex(0xb8a36e):surfaceAge===2?linearHex(0x7c9398):style.roof;
   const tint=masonry?(fortified?[.84,.89,.96]:palisade?[1,1,1]:[.98,.93,.86]):(isSultanate?sultanateTint:metadata.authoredAgeVariant?[1,1,1]:style.tint),roofFinish=ageStyled?(isSultanate?sultanateRoof:style.roof):null,roughnessScale=fortified?1.08:1+surfaceAge*.01;
   const surfaceFaction=isSultanate?'sun':faction;
-  const key=[e.type,faction,surfaceAge,metadata.artRevision||'base',metadata.authoredAgeVariant?'early':'std',metadata.wallCorner?'corner':'run',e.owner,metadata.detail||'procedural',view.settings?.quality,
+  const key=[e.type,faction,surfaceAge,metadata.artRevision||'base',metadata.authoredAgeVariant?'early':'std',metadata.wallBend||(metadata.wallCorner?'corner':'run'),e.owner,metadata.detail||'procedural',view.settings?.quality,
     view.teamMaterials[e.owner]?.color.getHex(),view.roofMaterials?.[e.owner]?.color.getHex(),tier,isSnowBiome(view.sim?.options?.map)?'snow':'dry'].join(':');
   view.structureGeometryCache??=new Map();view.sharedModelGeometry??=new Set();
   root.updateMatrixWorld(true);

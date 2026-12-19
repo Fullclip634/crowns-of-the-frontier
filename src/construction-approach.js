@@ -60,7 +60,7 @@ function approach(sim,worker,target,dt,cache,positions,segmentClear,resolveGrid=
       if(Math.abs(dx)>=reach||Math.abs(dz)>=reach)continue;
       if(Math.hypot(dx,dz)<reach)others.push(e);
     }
-    for(const point of positions(worker,target)){
+    for(const point of positions(worker,target,sim)){
       if(Math.abs(point.x)>limit||Math.abs(point.z)>limit)continue;
       const cell=sim.cell(point.x,point.z),id=cell.z*sim.gridSize+cell.x;if(workGrid[id]&&!resolveGrid)continue;
       let cost=Math.hypot(point.x-worker.x,point.z-worker.z);

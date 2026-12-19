@@ -68,7 +68,7 @@ function impactTarget(view,entity,target,root){
   const length=Math.hypot(dx,dz)||1;
   const ground=view.entityHeight(target,x,z);
   if(target.kind!=='building')return new Vector3(x+dx/length*(target.r||.65),ground+(target.type==='knight'?2.2:1.45),z+dz/length*(target.r||.65));
-  const angle=target.wallAngle||0,c=Math.cos(angle),s=Math.sin(angle),half=meleeFootprint(target);
+  const angle=target.wallAngle||0,c=Math.cos(angle),s=Math.sin(angle),half=meleeFootprint(target,view.sim);
   const a=Math.max(-half.x,Math.min(half.x,c*dx-s*dz)),b=Math.max(-half.z,Math.min(half.z,s*dx+c*dz));
   return new Vector3(x+c*a+s*b,ground+(entity.type==='ram'?1.4:1.64),z-s*a+c*b);
 }

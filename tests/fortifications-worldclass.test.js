@@ -25,8 +25,15 @@ import {wallBlockedByHostileUnits} from '../src/placement-obstacles.js';
 import {shouldGateOpen} from '../src/gate-behavior.js';
 import {clearSegment} from '../src/navigation.js';
 import {meleeFootprint} from '../src/melee-contact.js';
+import {canAttackFrom} from '../src/ai-siege.js';
+import {AudioEngine} from '../src/audio.js';
 import {buildingSelectCue,collapseAudioProfile} from '../src/sampled-audio.js';
-import {buildDamagedStructureGeometry} from '../src/building-damage-visuals.js';
+import {buildDamagedStructureGeometry,updateBuildingDamageVisuals} from '../src/building-damage-visuals.js';
+import {packBuildingModel} from '../src/structure-palette.js';
+import {releaseRenderers} from '../src/render-lifecycle.js';
+import {WallPreview} from '../src/wall-preview.js';
+import {createRoomCore} from '../src/room-core.js';
+import {drawMinimap} from '../src/minimap.js';
 import {WORKER_COMMANDS} from '../src/sim-worker-protocol.js';
 import {connectCliffPassWall} from '../src/terrain-barriers.js';
 
@@ -229,11 +236,20 @@ test('fallback sizeMasonryGate scales portcullis X with jambs and preserves unst
     const leaf=baseGate.userData.portcullis;
     const pBox=new THREE.Box3().setFromObject(leaf);
     assert.ok(pBox.min.x<=-1.35&&pBox.max.x>=1.35,`fallback fortified portcullis widens with jambs ([${pBox.min.x.toFixed(2)}, ${pBox.max.x.toFixed(2)}])`);
+    baseGate.updateMatrixWorld(true);
+    let flagBox=null,poleBox=null;
     baseGate.traverse(n=>{
       if(n.userData?.flag&&expectedScaleY!==null){
         assert.ok(Math.abs(n.scale.y-expectedScaleY)<1e-6,`fallback banner stays unstretched (${n.scale.y} vs ${expectedScaleY})`);
+        flagBox=new THREE.Box3().setFromObject(n);
+      }
+      if(n.isMesh&&n.userData?.assetMaterial==='darkwood'){
+        poleBox=new THREE.Box3().setFromObject(n);
       }
     });
+    assert.ok(flagBox&&poleBox,'fallback gate exposes both banner and darkwood flagpole');
+    assert.ok(poleBox.max.y>=flagBox.max.y-0.05,`fallback flagpole rises to support raised banner (${poleBox.max.y.toFixed(2)} vs ${flagBox.max.y.toFixed(2)})`);
+    assert.ok(poleBox.min.y<flagBox.min.y,`fallback flagpole seats below banner (${poleBox.min.y.toFixed(2)} vs ${flagBox.min.y.toFixed(2)})`);
   }finally{
     clearAuthoredAssets();
   }
@@ -382,16 +398,23 @@ test('L-turn wall drafting, wallBendKind hubs, cliff pass clearance, tier footpr
   hA.wallLinks=[hMid.id];hC.wallLinks=[hMid.id];hMid.wallLinks=[hA.id,hC.id];
   assert.equal(wallBendKind(sHub,hMid),'hub','45°/135° bend resolves to octagonal hub');
 
-  // Tier-aware footprints scale cleanly
+  // Tier-aware footprints scale cleanly AND large melee attackers (rams, heroes) reach connected palisade walls
   const fPal=meleeFootprint({kind:'building',type:'wall',r:BUILDINGS.wall.r,owner:0},emptySandbox(0));
   const fFort=meleeFootprint({kind:'building',type:'wall',r:BUILDINGS.wall.r,owner:0},Object.assign(emptySandbox(3),{players:[{age:3,tech:{[FORTIFIED_WALL_TECH]:1}}]}));
   assert.ok(fFort.z>fPal.z,'fortified wall melee footprint is deeper than palisade');
+  const sPal=emptySandbox(0);
+  const pRun=[0,1,2].map(i=>sPal.addBuilding('wall',1,i*WALL_SPACING,20,true));
+  const palRam=sPal.addUnit('ram',0,pRun[1].x,12);
+  const palHero=sPal.addUnit('hero_alder',0,pRun[1].x+3,12);
+  assert.equal(canAttackFrom(sPal,palRam,pRun[1]),true,'battering ram can reach connected palisade wall');
+  assert.equal(canAttackFrom(sPal,palHero,pRun[1]),true,'melee hero can reach connected palisade wall');
 
-  // Cliff pass clearance leaves >= 4.35m for gatehouse placement under v11 rules
+  // Cliff pass clearance leaves >= 4.35m for gatehouse placement AND keeps gate linked to both flanks
   const sCliff=emptySandbox(2);
   const pass=connectCliffPassWall(sCliff,0,{x:-12,z:20},{x:12,z:20},{x:0,z:20},{withGate:true,withTower:false});
   assert.equal(pass.gates.length,1);
   assert.ok(pass.walls.length>=2);
+  assert.equal(pass.gates[0].wallLinks.length,2,'cliff pass gate links cleanly to both flanking walls');
   for(const w of pass.walls)assert.ok(distance(w,pass.gates[0])>=4.35-1e-6,`cliff pass wall clears gate by >=4.35m (${distance(w,pass.gates[0]).toFixed(2)})`);
 
   // Tier-aware audio selection & collapse profiles
@@ -410,4 +433,283 @@ test('L-turn wall drafting, wallBendKind hubs, cliff pass clearance, tier footpr
   const d1=buildDamagedStructureGeometry(base,'wall',2,{seed:1});
   assert.notDeepEqual(Array.from(d0.attributes.position.array),Array.from(d1.attributes.position.array),'different breach seeds vary damaged wall silhouettes');
   base.dispose();d0.dispose();d1.dispose();
+});
+
+test('open-ground gate auto-linking, naval exclusion on gate swap, and exact 90° L-turn invariants',()=>{
+  // 1. Open-ground gate placed next to an existing wall auto-links cleanly
+  const sim=emptySandbox(2);
+  const worker=sim.addUnit('villager',0,0,14);
+  const existing=sim.addBuilding('wall',0,0,20,true);
+  const gate=sim.build('gate',5.5,20,[worker.id],0);
+  assert.ok(gate&&gate.type==='gate');
+  assert.ok(gate.wallLinks.includes(existing.id),'open-ground gate auto-links to adjacent wall');
+  assert.ok(existing.wallLinks.includes(gate.id),'adjacent wall links back to open-ground gate');
+
+  // 2. Hostile naval unit near shoreline wall does NOT block gate conversion
+  const sNavy=emptySandbox(2);
+  const run=[0,1,2].map(i=>sNavy.addBuilding('wall',0,i*WALL_SPACING,20,true));
+  sNavy.addUnit('galley',1,run[1].x,run[1].z+3.0);
+  assert.ok(gateConversionPlan(sNavy,run[1].id,0),'hostile naval vessel does not block land gate conversion');
+
+  // 3. L-turn wall drafting keeps exact 90° corners across arbitrary drag widths
+  for(const dx of [4,5,6,7,8,9,10,11,12,13,14]){
+    const sTurn=emptySandbox(2);
+    const w=sTurn.addUnit('villager',0,-4,14);
+    const draft=new WallPlacement();
+    draft.drag({x:0,z:20},{x:dx,z:32},true);
+    const plan=wallPlacementPlan(sTurn,draft,[w.id]);
+    assert.equal(plan.canBuild,true,`dx=${dx}: ${plan.message}`);
+    const built=sTurn.buildWallDraft(plan.start,plan.end,[w.id],0,false,{corner:true,axisFirst:'x'});
+    assert.equal(built.length,plan.count,`dx=${dx}: built count matches preview`);
+    const cornerWalls=built.filter(e=>wallBendKind(sTurn,e)==='corner');
+    assert.equal(cornerWalls.length,1,`dx=${dx}: built L-turn produces exact 90° corner bastion`);
+  }
+
+  // 4. L-turn ending on an existing wall has zero corner overlap & matches preview
+  const sEnd=emptySandbox(2);
+  const wEnd=sEnd.addUnit('villager',0,-4,14);
+  const targetWall=sEnd.addBuilding('wall',0,10,32,true);
+  const endDraft=new WallPlacement();
+  endDraft.drag({x:0,z:20},{x:targetWall.x,z:targetWall.z},true);
+  const endPlan=wallPlacementPlan(sEnd,endDraft,[wEnd.id]);
+  assert.equal(endPlan.canBuild,true,endPlan.message);
+  const endBuilt=sEnd.buildWallDraft(endPlan.start,endPlan.end,[wEnd.id],0,false,{corner:true,axisFirst:'x'});
+  assert.equal(endBuilt.length,endPlan.count,'L-turn ending on existing wall matches preview count');
+  assert.ok(targetWall.wallLinks.length>=1,'L-turn connects into terminal existing wall');
+
+  // 5. L-turn where leg1 hits an existing wall still plans and builds leg2 without aborting
+  const sMid=emptySandbox(2);
+  const wMid=sMid.addUnit('villager',0,-4,14);
+  sMid.addBuilding('wall',0,12,20,true);
+  const midDraft=new WallPlacement();
+  midDraft.drag({x:0,z:20},{x:12,z:32},true);
+  const midPlan=wallPlacementPlan(sMid,midDraft,[wMid.id]);
+  assert.equal(midPlan.canBuild,true,midPlan.message);
+  assert.ok(midPlan.segments.some(s=>s.z>24),'leg2 is planned even when leg1 ends on an existing wall');
+  const midBuilt=sMid.buildWallDraft(midPlan.start,midPlan.end,[wMid.id],0,false,{corner:true,axisFirst:'x'});
+  assert.equal(midBuilt.length,midPlan.count,'L-turn with existing wall at corner matches preview count');
+
+  // 6. Shift-drag is live/non-sticky while toggleCorner() stays pinned
+  const stickyDraft=new WallPlacement();
+  stickyDraft.drag({x:0,z:20},{x:12,z:32},true);
+  assert.equal(stickyDraft.corner,true);
+  assert.equal(stickyDraft.cornerPinned,false);
+  stickyDraft.drag({x:0,z:20},{x:12,z:32},false);
+  assert.equal(stickyDraft.corner,false,'releasing Shift returns draft to straight line');
+  stickyDraft.toggleCorner();
+  assert.equal(stickyDraft.cornerPinned,true);
+  stickyDraft.drag({x:0,z:20},{x:12,z:32},false);
+  assert.equal(stickyDraft.corner,true,'pinned L-turn persists without holding Shift');
+});
+
+test('wallCorner vs wallHub structure cache separation, palisade hub wallBend, and shared material lifecycle',async()=>{
+  const [{gltf:baseGltf,bytes:baseBytes},{gltf:earlyGltf},{gltf:fortGltf}]=await Promise.all([
+    loadGLB('../src/assets3d/frontier-balanced.glb'),
+    loadGLB('../src/assets3d/frontier-early-ages.glb'),
+    loadGLB('../src/assets3d/frontier-fortifications.glb'),
+  ]);
+  const baseAssets=registerAuthoredAssets(baseGltf,'medium',baseBytes.length);
+  registerEarlyAgeArtwork(earlyGltf.scene);
+  registerFortificationsArtwork(fortGltf.scene);
+  try{
+    const view=makeViewFor(baseAssets);
+    const sim=emptySandbox(2,'alder');
+    view.sim=sim;
+
+    // 90° corner vs 135° hub for identical owner/civ/tier must pack into DISTINCT cached geometries
+    const cA=sim.addBuilding('wall',0,0,20,true);
+    const cMid=sim.addBuilding('wall',0,WALL_SPACING,20,true);
+    const cB=sim.addBuilding('wall',0,WALL_SPACING,20+WALL_SPACING,true);
+    cA.wallLinks=[cMid.id];cB.wallLinks=[cMid.id];cMid.wallLinks=[cA.id,cB.id];
+
+    const hA=sim.addBuilding('wall',0,20,20,true);
+    const hMid=sim.addBuilding('wall',0,20+WALL_SPACING,20,true);
+    const hB=sim.addBuilding('wall',0,20+WALL_SPACING+WALL_SPACING*Math.SQRT1_2,20+WALL_SPACING*Math.SQRT1_2,true);
+    hA.wallLinks=[hMid.id];hB.wallLinks=[hMid.id];hMid.wallLinks=[hA.id,hB.id];
+
+    assert.equal(wallBendKind(sim,cMid),'corner');
+    assert.equal(wallBendKind(sim,hMid),'hub');
+
+    const cornerNode=packBuildingModel(view,buildingModel(view,cMid),cMid);
+    const hubNode=packBuildingModel(view,buildingModel(view,hMid),hMid);
+    let cornerGeo=null,hubGeo=null;
+    cornerNode.traverse(m=>{if(m.isMesh&&m.userData.structureSurface)cornerGeo=m.geometry;});
+    hubNode.traverse(m=>{if(m.isMesh&&m.userData.structureSurface)hubGeo=m.geometry;});
+    assert.ok(cornerGeo&&hubGeo);
+    assert.notEqual(cornerGeo,hubGeo,'wallcorner and wallhub must never collide in structureGeometryCache');
+
+    // Palisade 135° hub sets wallCorner: true AND wallBend: 'hub' so archDirty does not loop
+    sim.players[0].age=0;
+    sim.revision++;
+    const palHub=buildingModel(view,hMid);
+    assert.equal(palHub.userData.model3d.wallTier,'palisade');
+    assert.equal(palHub.userData.model3d.wallCorner,true,'palisade hub uses corner bastion template');
+    assert.equal(palHub.userData.model3d.wallBend,'hub','palisade hub records wallBend=hub');
+
+    // releaseNode must NEVER dispose shared lock/damaged-gate materials or cached lock geometries
+    sim.players[0].age=2;
+    sim.revision++;
+    const gateEnt=sim.addBuilding('gate',0,0,40,true);
+    gateEnt.hp=gateEnt.maxHp*.25;
+    const gateNode=packBuildingModel(view,buildingModel(view,gateEnt),gateEnt);
+    updateBuildingDamageVisuals(view,gateEnt,gateNode);
+    assert.ok(view.damagedGateMaterials?.size>0,'damaged gate caches shared scorched portcullis material');
+    view.lockBarMat=new THREE.MeshStandardMaterial({color:0xc93b34});
+    view.lockIronMat=new THREE.MeshStandardMaterial({color:0x2b2d31});
+    view.geo.lockBar=new THREE.BoxGeometry(2.58,.18,.34);
+    view.geo.lockCrest=new THREE.OctahedronGeometry(.26,0);
+    gateNode.add(new THREE.Mesh(view.geo.lockBar,view.lockIronMat));
+    gateNode.add(new THREE.Mesh(view.geo.lockCrest,view.lockBarMat));
+
+    const disposed=[];
+    const spyDispose=(obj,label)=>{const orig=obj.dispose.bind(obj);obj.dispose=()=>{disposed.push(label);return orig();};};
+    spyDispose(view.lockBarMat,'lockBarMat');
+    spyDispose(view.lockIronMat,'lockIronMat');
+    spyDispose(view.geo.lockBar,'lockBarGeo');
+    spyDispose(view.geo.lockCrest,'lockCrestGeo');
+    for(const mat of view.damagedGateMaterials.values())spyDispose(mat,'damagedGateMat');
+
+    view.releaseNode(gateNode);
+    assert.deepEqual(disposed,[],'releaseNode preserves shared lock materials, damaged gate materials, and lock geometries');
+
+    // Full renderer teardown DOES dispose lockBarMat, lockIronMat, and damagedGateMaterials
+    releaseRenderers(view);
+    assert.ok(disposed.includes('lockBarMat'),'releaseRenderers disposes lockBarMat');
+    assert.ok(disposed.includes('lockIronMat'),'releaseRenderers disposes lockIronMat');
+    assert.ok(disposed.includes('damagedGateMat'),'releaseRenderers disposes damagedGateMaterials');
+    assert.equal(view.damagedGateMaterials,null);
+  }finally{
+    clearFortificationsArtwork();
+    clearEarlyAgeArtwork();
+    clearAuthoredAssets();
+  }
+});
+
+test('multiplayer room-core accepts L-turn and rotated-gate options while blocking unsafe objects',()=>{
+  const core=createRoomCore({tickInterval:60000});
+  const mkWs=()=>{const inbox=[];return {readyState:1,bufferedAmount:0,inbox,send(t){inbox.push(JSON.parse(t));},close(){this.readyState=3;},terminate(){this.readyState=3;}};};
+  try{
+    const hostWs=mkWs(),guestWs=mkWs();
+    const host=core.connect(hostWs),guest=core.connect(guestWs);
+    host.message(JSON.stringify({type:'create',name:'Host',faction:'alder',options:{mode:'skirmish',map:'highlands',seed:512}}));
+    const session=hostWs.inbox.find(m=>m.type==='session');
+    guest.message(JSON.stringify({type:'join',name:'Guest',faction:'raven',code:session.code}));
+    guest.message(JSON.stringify({type:'ready',ready:true}));
+    host.message(JSON.stringify({type:'start'}));
+
+    const room=core.rooms.get(session.code);
+    assert.ok(room?.sim,'room started simulation');
+    const sim=room.sim;
+    for(const e of sim.entities)if(e.kind==='resource')e.hp=0;
+    sim.players[0].age=2;
+    sim.players[0].resources={food:9000,wood:9000,gold:9000,stone:9000};
+    const tc=sim.owned(0,'building','towncenter')[0];
+    const worker=sim.owned(0,'unit','villager')[0];
+    const sx=tc.x+10,sz=tc.z+10;
+
+    // 1. L-turn buildWallDraft with bounded options object succeeds
+    const wallsBefore=sim.owned(0,'building','wall').length;
+    host.message(JSON.stringify({type:'action',method:'buildWallDraft',args:[sx,sz,sx+10,sz+10,[worker.id],{corner:true,axisFirst:'x'}]}));
+    const wallsAfter=sim.owned(0,'building','wall');
+    assert.ok(wallsAfter.length>wallsBefore+3,'multiplayer L-turn buildWallDraft accepted and built walls');
+    assert.ok(wallsAfter.some(w=>wallBendKind(sim,w)==='corner'),'multiplayer L-turn produced a 90° corner bastion');
+
+    // 2. Rotated open-ground gate build with {angle} layout succeeds
+    let gx=null,gz=null;
+    for(let ox=-18;ox<=18&&gx===null;ox+=3)for(let oz=-18;oz<=18&&gx===null;oz+=3){
+      const x=tc.x+ox,z=tc.z+oz;
+      if(sim.canSee(0,{x,z,r:0})&&sim.buildValid('gate',x,z,0)){gx=x;gz=z;}
+    }
+    assert.ok(gx!==null,'found visible open tile near Town Center for gate');
+    const angle=Math.PI/4;
+    host.message(JSON.stringify({type:'action',method:'build',args:['gate',gx,gz,[worker.id],0,false,{angle}]}));
+    const gates=sim.owned(0,'building','gate');
+    assert.equal(gates.length,1,'multiplayer rotated gate accepted');
+    assert.ok(Math.abs(gates[0].wallAngle-angle)<1e-6,'multiplayer rotated gate preserves custom angle');
+
+    // 3. Prototype-polluting or oversized objects are silently rejected
+    let bx=null,bz=null;
+    for(let ox=-20;ox<=20&&bx===null;ox+=3)for(let oz=-20;oz<=20&&bx===null;oz+=3){
+      const x=tc.x+ox,z=tc.z+oz;
+      if(sim.canSee(0,{x,z,r:0})&&sim.buildValid('gate',x,z,0)){bx=x;bz=z;}
+    }
+    assert.ok(bx!==null,'found second open tile for unsafe-object rejection test');
+    const countBeforeBad=sim.owned(0,'building','gate').length;
+    host.message('{"type":"action","method":"build","args":["gate",'+bx+','+bz+',['+worker.id+'],0,false,{"__proto__":1,"angle":0}]}');
+    host.message(JSON.stringify({type:'action',method:'build',args:['gate',bx,bz,[worker.id],0,false,{a:1,b:2,c:3,d:4,e:5,f:6,g:7,h:8,i:9}]}));
+    assert.equal(sim.owned(0,'building','gate').length,countBeforeBad,'unsafe or oversized action option objects are rejected');
+  }finally{
+    core.close();
+  }
+});
+
+test('WallPreview.showGateSnap renders outer-link rings, playGateSfx tracks upgraded tiers & ignores uiVolume=0, and minimap wall lines obey filters',()=>{
+  // 1. WallPreview.showGateSnap highlights both replaced sections AND outer-link walls
+  const sim=emptySandbox(2);
+  const walls=[0,1,2,3,4].map(i=>sim.addBuilding('wall',0,i*WALL_SPACING,20,true));
+  const gatePlan=gatePlacementPlan(sim,walls[2].x,walls[2].z,0);
+  assert.equal(gatePlan.sections.length,3);
+  assert.equal(gatePlan.outer.length,2);
+  const previewView={sim,scene:new THREE.Scene(),groundHeight:()=>0,hideGhost(){}};
+  const preview=new WallPreview(previewView);
+  preview.showGateSnap(gatePlan);
+  assert.equal(preview.snapRings.visible,true);
+  assert.equal(preview.snapRings.count,gatePlan.sections.length+gatePlan.outer.length,'showGateSnap renders orange replaced-section rings AND green outer-link rings');
+  preview.hide();
+
+  // 2. playGateSfx plays when uiVolume===0 and upgrades from palisade wood creak to stone SFX after Castle Age
+  const audio=new AudioEngine({volume:1,uiVolume:0});
+  let now=10;
+  audio.context={state:'running',get currentTime(){return now;}};
+  audio.sampleBank=new Set(['bld-castle']);
+  const calls=[];
+  audio.playWorldSfx=(cue,entity,opts)=>{calls.push({kind:'world',cue,rate:opts.rate});return true;};
+  audio.play=cue=>{calls.push({kind:'proc',cue});};
+
+  const sAudio=emptySandbox(0);
+  const pGate=sAudio.addBuilding('gate',0,0,20,true);
+  assert.equal(pGate.builtTier,'palisade');
+  assert.equal(audio.playGateSfx('open',pGate,sAudio),true,'palisade gate SFX plays even when uiVolume=0');
+  assert.equal(calls.at(-1).kind,'proc','palisade gate plays procedural wood creak');
+
+  sAudio.players[0].age=2;
+  sAudio.revision++;
+  now+=5;
+  assert.equal(audio.playGateSfx('open',pGate,sAudio),true,'upgraded stone gate SFX plays after Castle Age');
+  assert.equal(calls.at(-1).kind,'world','upgraded gate automatically switches to stone world SFX');
+
+  // 3. Minimap drawWallLines respects minimapFilterStyle (muted under economy filter)
+  const prevCanvas=globalThis.HTMLCanvasElement,prevDoc=globalThis.document;
+  const wallLineAlphas=[];
+  class FakeCanvas{constructor(){this.width=64;this.height=64;}getContext(){return ctx;}}
+  const ctx={
+    globalAlpha:1,lineCap:'butt',
+    save(){this._saved={a:this.globalAlpha,c:this.lineCap};},
+    restore(){if(this._saved){this.globalAlpha=this._saved.a;this.lineCap=this._saved.c;}},
+    clearRect(){},drawImage(){},fillRect(){},strokeRect(){},
+    createImageData(w,h){return {width:w,height:h,data:new Uint8ClampedArray(w*h*4)};},
+    putImageData(){},beginPath(){},moveTo(){},lineTo(){},arc(){},closePath(){},fill(){},
+    stroke(){if(this.lineCap==='round')wallLineAlphas.push(this.globalAlpha);},
+  };
+  globalThis.HTMLCanvasElement=FakeCanvas;
+  globalThis.document={createElement:()=>new FakeCanvas()};
+  try{
+    const sMap=emptySandbox(2);
+    sMap.addBuilding('wall',0,0,20,true);
+    sMap.addBuilding('wall',0,WALL_SPACING,20,true);
+    const land=new Landscape(512,'highlands',sMap.worldSize,sMap.spawnPositions,sMap.startingSites);
+    const camera=new THREE.PerspectiveCamera(45,16/9,1,200);
+    camera.position.set(0,40,40);camera.lookAt(0,0,0);camera.updateMatrixWorld();camera.updateProjectionMatrix();
+    const mapView={landscape:land,camera,target:{x:0,z:0},groundHeight:()=>0,exploredRevision:1};
+    const canvas=new FakeCanvas();
+    drawMinimap(canvas,sMap,mapView,{fog:false},{filter:'economy'});
+    assert.ok(wallLineAlphas.length>0,'wall lines stroked under economy filter');
+    assert.ok(wallLineAlphas.every(a=>Math.abs(a-.34)<1e-6),'minimap wall lines are muted under economy filter');
+    wallLineAlphas.length=0;
+    drawMinimap(canvas,sMap,mapView,{fog:false},{filter:'all'});
+    assert.ok(wallLineAlphas.length>0&&wallLineAlphas.every(a=>Math.abs(a-1)<1e-6),'minimap wall lines draw full opacity under all filter');
+  }finally{
+    globalThis.HTMLCanvasElement=prevCanvas;
+    globalThis.document=prevDoc;
+  }
 });
