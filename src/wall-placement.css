@@ -1,15 +1,17 @@
 #placement-controls.wall-controls{width:min(410px,calc(100vw - 32px));padding:8px;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 24px #0003}
-#placement-controls.gate-controls{width:min(360px,calc(100vw - 32px));padding:8px;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 24px #0003}
+#placement-controls.gate-controls{width:min(380px,calc(100vw - 32px));padding:8px;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 24px #0003}
 .wall-placement-status{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:24px;margin-bottom:6px;font-size:11px;line-height:1.35;color:#d4dfc6}
 .wall-placement-status strong{flex:0 0 auto;color:var(--gold);font-size:11px}
 .wall-placement-actions{display:grid;grid-template-columns:1.25fr .88fr .66fr .94fr .72fr;gap:5px}
-#placement-controls .gate-placement-actions{display:flex;gap:6px;align-items:center}
-#placement-controls .gate-placement-status{font-size:11px;color:#d4dfc6;margin-bottom:4px;min-height:16px}
+#placement-controls .gate-placement-actions{display:flex;gap:6px;align-items:stretch}
+#placement-controls .gate-placement-actions button{flex:1 1 0}
+#placement-controls .gate-placement-actions button.primary{flex:1.45 1 0}
+#placement-controls .gate-placement-status{font-size:11px;line-height:1.35;color:#d4dfc6;margin-bottom:6px;min-height:18px}
 #placement-controls .gate-placement-status strong{color:var(--gold)}
 .stat-tag.is-locked{background:#7d2e2acc;color:#ffd4d2;border-color:#c45c55}
 button.gate-lock-btn[aria-pressed=true]{background:#7d2e2a55;border-color:#c45c55;color:#ffd4d2}
 #placement-controls.wall-controls button{min-width:0;min-height:44px;padding:5px;font-size:11px;box-shadow:none;touch-action:manipulation}
-#placement-controls.gate-controls button{min-width:0;min-height:36px;padding:5px 10px;font-size:11px;box-shadow:none;touch-action:manipulation}
+#placement-controls.gate-controls button{min-width:0;min-height:38px;padding:5px 10px;font-size:11px;box-shadow:none;touch-action:manipulation}
 #placement-controls.wall-controls button[aria-pressed=true]{background:#ad935a44;color:var(--gold)}
 #hud.wall-placing #objectives{visibility:hidden;pointer-events:none}
 @media(max-width:900px){
@@ -17,10 +19,16 @@ button.gate-lock-btn[aria-pressed=true]{background:#7d2e2a55;border-color:#c45c5
   #hud #placement-controls.wall-controls,#hud #placement-controls.gate-controls{left:8px;right:8px;width:auto}
   #hud.wall-placing #toasts{top:calc(var(--wall-controls-bottom,140px) + 6px);left:auto;right:8px}
 }
+@media(max-width:480px){
+  .wall-placement-actions{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+  .wall-placement-actions [data-action=wall-build]{grid-column:1 / -1}
+  #placement-controls.wall-controls button{padding:5px 3px}
+}
 @media(pointer:coarse) and (max-height:520px) and (orientation:landscape),(pointer:coarse) and (max-width:600px) and (orientation:portrait){
   #hud.wall-placing .camera-controls{display:none}
   #hud.wall-placing .selection-panel,#hud.wall-placing .command-panel{display:none}
   #hud #placement-controls.wall-controls,#hud #placement-controls.gate-controls{left:8px;right:8px;top:52px;width:auto;padding:5px}
   .wall-placement-status{min-height:20px;margin-bottom:3px;font-size:11px}
+  #placement-controls .gate-placement-status{margin-bottom:4px}
   #placement-controls.wall-controls button,#placement-controls.gate-controls button{min-height:44px;font-size:11px}
 }

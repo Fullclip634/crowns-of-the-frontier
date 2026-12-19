@@ -29,7 +29,7 @@ import './mission-loading.css';
 import './startup-loading.css';
 import './medieval-chrome.css';
 import './phone-hud.css';
-import {WallPlacement,wallPlacementPlan,wallPointerPoint} from './wall-placement.js';
+import {WallPlacement,GatePlacement,wallPlacementPlan,gatePlacementPreview,wallPointerPoint} from './wall-placement.js';
 import {WallPreview} from './wall-preview.js';
 import {gateConversionPlan,gatePlacementPlan} from './gate-conversion.js';
 import {mechanicalUnit} from './maintenance.js';
@@ -158,7 +158,7 @@ let modalOpener=null;
 let tacticalMode=null;
 let unloadMode=false;
 let view,sim,playing=false,paused=false,speed=1,selection=[],buildType=null,attackMove=false,groups={},modal=null,uiTime=0,mapTime=0,accumulator=0,last=performance.now(),lastAutosave=0;
-const wallDraft=new WallPlacement();let wallPlaced=false,wallPlanAt=-Infinity,wallPlanKey='',wallPlan=null,wallControlsKey='',gatePlacementAngle=0,lastGatePoint=null;
+const wallDraft=new WallPlacement(),gateDraft=new GatePlacement();let wallPlaced=false,wallPlanAt=-Infinity,wallPlanKey='',wallPlan=null,wallControlsKey='',gatePlan=null,gatePlanAt=-Infinity,gatePlanKey='',gateControlsKey='';
 const simulationPacer=new SimulationPacer();
 let pointer=null,keys=new Set(),touches=new Map(),pinch=null,portraitDismissed=false,setupOptions={faction:'alder',difficulty:'normal',map:'highlands',mapSize:'large',seed:Math.floor(Math.random()*999999)};
 const chat=new BattleChatPanel($('#hud'),{send:(text,channel,requestId)=>net.chat(text,channel,requestId),onOpen:()=>{keys.clear();pointer=null;touches.clear();pinch=null;edgeScroll.reset();$('#selection-box').style.display='none';},onMessage:message=>{audio.play(message.channel==='team'?'chat-team':'chat-all');}});
@@ -680,8 +680,8 @@ function showHelp(){
   if(playing)paused=true;
   const k=id=>esc(keyLabel(settings.bindings[id]));
   const panKeys=`${k('panUp')}/${k('panLeft')}/${k('panDown')}/${k('panRight')}`;
-  const phone=`<div><h3>Phone & tablet</h3><p>Play in landscape. Tap your units to select. With a unit selected, tap open ground to move, an enemy to attack, or a resource to gather.</p><p>Select a Town Center, Castle, Watchtower, or Bombard tower and tap <b>Shelter</b> to call nearby villagers inside. Sheltered units heal automatically, and Town Centers, Castles, and Watchtowers add defensive arrows. Tap <b>Return to work</b> (or <b>Ungarrison</b>) to release them. Selected villagers also have a <b>Shelter</b> button.</p><p>Tap <b>×</b> on the selection bar to clear your selection; your troops keep their orders. To inspect another unit or building, tap × or long-press it.</p><p>Drag the battlefield to pan, even with units selected. Pinch with two fingers to zoom. Tap the top-right <b>⋯</b> button to rotate the camera, change viewing angle, or hide panels. Double-tap a troop to select nearby troops of the same type. <b>Army</b> selects your soldiers; <b>Idle</b> cycles idle villagers.</p><p>Tap <b>Build</b>, choose a building, then tap open land. For <b>walls</b>, tap a start and an end, or drag a line. Review the preview and resource cost (wood for palisades in Frontier/Feudal Age; stone from Castle Age), then tap <b>Build wall</b>. Tap <b>Move map</b> to pan, then <b>Place wall</b> to continue. <b>Reset</b> clears only the preview; <b>Cancel</b> or <b>Done</b> exits while ordered walls keep building.</p><p>Placed something by mistake? Select the building, then open <b>Options</b>. <b>Cancel construction</b> refunds 70% for unfinished buildings; <b>Demolish</b> refunds 20% for completed buildings.</p><p>Tap or drag the minimap to move the camera. Tap <b>More</b> for Attack, Stop, Town, and Map. Tap <b>Queues</b> in the top bar to open production and cancel queued items.</p><p>In multiplayer, tap <b>Chat</b> to message everyone or only your human allies. Chat messages live only for the active match.</p><p>Tap <b>Menu</b>, then <b>Controls & strategy</b>, to open this guide again.</p></div>`;
-  const desktop=`<div><h3>Mouse & keyboard</h3><p>Move the mouse to an edge of the game window to scroll the camera (toggle or adjust speed in Settings). Click to select, drag a box to select a group, Shift-click to add units, and double-click to select nearby troops of the same type.</p><p><b>Right-click</b> to move, attack, gather, build, repair, heal, or set a building's rally point. <b>Shift + right-click</b> queues orders. <b>Alt + left-click</b> drops a tactical flare.</p><p><b>${panKeys} / Arrows:</b> pan · <b>${k('rotateLeft')}/${k('rotateRight')}:</b> rotate · <b>${k('camera-view')}:</b> camera angle · <b>Wheel:</b> zoom · <b>Middle drag:</b> pan · <b>${k('home')}:</b> town · <b>${k('army')}:</b> army · <b>${k('build')}:</b> build · <b>${k('attackmove')}:</b> attack move · <b>${k('patrol')}:</b> patrol · <b>${k('guard')}:</b> guard · <b>${k('stop')}:</b> stop · <b>${k('idle')}:</b> idle villagers · <b>${k('production')}:</b> queues · <b>${k('tech-tree')}:</b> tech tree · <b>${k('last-alert')}:</b> jump to alert · <b>${k('inspect')}:</b> inspect · <b>Tab:</b> cycle subgroup · <b>Alt+1–4:</b> ally orders · <b>Esc:</b> pause/cancel</p><p><b>Walls:</b> open Build → Defense → Wall (Wooden palisade or Stone wall), then click a start and an end or drag a line. Review the preview, then choose <b>Build wall</b>. Use <b>Move map</b>, middle drag, the minimap, or camera keys to pan. <b>Reset</b> clears the preview; <b>Cancel</b>, right-click, or Esc exits while ordered walls keep building.</p><p><b>Ctrl + 1–9:</b> store group · <b>1–9:</b> recall group · <b>${k('focus')}:</b> focus selection</p></div>`;
+  const phone=`<div><h3>Phone & tablet</h3><p>Play in landscape. Tap your units to select. With a unit selected, tap open ground to move, an enemy to attack, or a resource to gather.</p><p>Select a Town Center, Castle, Watchtower, or Bombard tower and tap <b>Shelter</b> to call nearby villagers inside. Sheltered units heal automatically, and Town Centers, Castles, and Watchtowers add defensive arrows. Tap <b>Return to work</b> (or <b>Ungarrison</b>) to release them. Selected villagers also have a <b>Shelter</b> button.</p><p>Tap <b>×</b> on the selection bar to clear your selection; your troops keep their orders. To inspect another unit or building, tap × or long-press it.</p><p>Drag the battlefield to pan, even with units selected. Pinch with two fingers to zoom. Tap the top-right <b>⋯</b> button to rotate the camera, change viewing angle, or hide panels. Double-tap a troop to select nearby troops of the same type. <b>Army</b> selects your soldiers; <b>Idle</b> cycles idle villagers.</p><p>Tap <b>Build</b>, choose a building, then tap open land. For <b>walls</b>, tap a start and an end or drag a line; tap <b>L-turn</b> for a 90° corner wall (tap again to switch X/Z axis), review the preview and cost (wood for palisades in Frontier/Feudal Age; stone from Castle Age), then tap <b>Build wall</b>. Tap <b>Move map</b> to pan, then <b>Place wall</b> to continue. <b>Reset</b> clears only the preview; <b>Cancel</b> or <b>Done</b> exits while ordered walls keep building.</p><p>For <b>gatehouses</b>, tap open land or an existing straight wall to preview and snap-replace sections, tap <b>Rotate</b> to turn an open-ground gate, then tap <b>Place gate</b>. Select any completed gatehouse and tap <b>Lock gate</b> to seal even allied traffic.</p><p>Placed something by mistake? Select the building, then open <b>Options</b>. <b>Cancel construction</b> refunds 70% for unfinished buildings; <b>Demolish</b> refunds 20% for completed buildings.</p><p>Tap or drag the minimap to move the camera. Tap <b>More</b> for Attack, Stop, Town, and Map. Tap <b>Queues</b> in the top bar to open production and cancel queued items.</p><p>In multiplayer, tap <b>Chat</b> to message everyone or only your human allies. Chat messages live only for the active match.</p><p>Tap <b>Menu</b>, then <b>Controls & strategy</b>, to open this guide again.</p></div>`;
+  const desktop=`<div><h3>Mouse & keyboard</h3><p>Move the mouse to an edge of the game window to scroll the camera (toggle or adjust speed in Settings). Click to select, drag a box to select a group, Shift-click to add units, and double-click to select nearby troops of the same type.</p><p><b>Right-click</b> to move, attack, gather, build, repair, heal, or set a building's rally point. <b>Shift + right-click</b> queues orders. <b>Alt + left-click</b> drops a tactical flare.</p><p><b>${panKeys} / Arrows:</b> pan · <b>${k('rotateLeft')}/${k('rotateRight')}:</b> rotate · <b>${k('camera-view')}:</b> camera angle · <b>Wheel:</b> zoom · <b>Middle drag:</b> pan · <b>${k('home')}:</b> town · <b>${k('army')}:</b> army · <b>${k('build')}:</b> build · <b>R:</b> rotate gate · <b>${k('attackmove')}:</b> attack move · <b>${k('patrol')}:</b> patrol · <b>${k('guard')}:</b> guard · <b>${k('stop')}:</b> stop · <b>${k('idle')}:</b> idle villagers · <b>${k('production')}:</b> queues · <b>${k('tech-tree')}:</b> tech tree · <b>${k('last-alert')}:</b> jump to alert · <b>${k('inspect')}:</b> inspect · <b>Tab:</b> cycle subgroup · <b>Alt+1–4:</b> ally orders · <b>Esc:</b> pause/cancel</p><p><b>Walls & gates:</b> open Build → Defense → Wall (Palisade or Stone), click or drag a line (<b>Shift-drag</b> or <b>L-turn</b> for a 90° corner), then choose <b>Build wall</b>. For <b>Gatehouses</b>, press <b>R</b> to rotate on open land or click an existing straight wall to snap-replace sections; select any completed gatehouse to <b>Lock/Unlock</b> allied passage. Use <b>Move map</b>, middle drag, the minimap, or camera keys to pan. <b>Reset</b> clears the preview; <b>Cancel</b>, right-click, or Esc exits while ordered walls keep building.</p><p><b>Ctrl + 1–9:</b> store group · <b>1–9:</b> recall group · <b>${k('focus')}:</b> focus selection</p></div>`;
   showModal(`<h2>Controls & strategy</h2><div class="help-grid">${touchDevice?phone+desktop:desktop+phone}</div><div class="strategy-tip"><b>A good first five minutes</b><p>Keep training villagers. Build houses before reaching the population cap. Place gathering camps near resources. Mix spearmen with archers, advance your age, and bring siege weapons against fortifications. Add healers to preserve expensive troops.</p></div><button class="secondary" data-action="codex">Open the complete field guide</button><button class="text-button" data-action="credits">About & credits</button>`,playing?'help-game':'help',true);
 }
 let treeFaction=null;
@@ -699,7 +699,7 @@ function setAttackMove(enabled){
   control.setAttribute('aria-pressed',String(enabled));
   $('#order-hint').textContent=enabled?'Choose a destination. Troops will fight enemies along the way.':isAISpectator()?'Select a kingdom to watch the battle.':'Select units to issue orders.';syncContextBanner();
 }
-function cancelBuild(){buildType=null;wallDraft.clear();wallPlaced=false;wallPlan=null;wallPlanKey=wallControlsKey='';gatePlacementAngle=0;lastGatePoint=null;edgeScroll.reset();$('#hud').classList.remove('wall-placing');$('#build-panel').classList.add('hidden');$('#placement-controls').classList.add('hidden');$('#placement-controls').classList.remove('wall-controls','gate-controls');view?.wallPreview?.hide();view?.hideGhost();$('#world').classList.remove('placing');$('#order-hint').textContent=isAISpectator()?'Select a kingdom to watch the battle.':'Select units to issue orders.';syncContextBanner();}
+function cancelBuild(){buildType=null;wallDraft.clear();gateDraft.clear();wallPlaced=false;wallPlan=null;wallPlanKey=wallControlsKey='';gatePlan=null;gatePlanKey=gateControlsKey='';edgeScroll.reset();$('#hud').classList.remove('wall-placing');$('#build-panel').classList.add('hidden');const pc=$('#placement-controls');pc.classList.add('hidden');pc.classList.remove('wall-controls','gate-controls');delete pc.dataset.gateConfirm;view?.wallPreview?.hide();view?.hideGhost();$('#world').classList.remove('placing');$('#order-hint').textContent=isAISpectator()?'Select a kingdom to watch the battle.':'Select units to issue orders.';syncContextBanner();}
 function updateWallPlacement(force=false){
   if(buildType!=='wall'||!view||!sim)return;const now=performance.now();if(!force&&now-wallPlanAt<50)return;
   const ids=workers(),key=wallDraft.version+':'+sim.revision+':'+sim.players[0].age+':'+JSON.stringify(sim.players[0].resources)+':'+ids.join(',');
@@ -716,17 +716,83 @@ function confirmWallPlacement(){
   if(buildType!=='wall')return;updateWallPlacement(true);if(!wallPlan.canBuild)return;const plan=wallPlan,opts=plan.corner?{corner:true,axisFirst:plan.axisFirst}:null,built=opts?sim.buildWallDraft(plan.start,plan.end,workers(),0,false,opts):sim.buildWallDraft(plan.start,plan.end,workers());
   if(built===true||Array.isArray(built)&&built.length){wallPlaced=true;wallDraft.clear();wallPlan=null;wallPlanKey='';view.wallPreview?.hide();updateWallPlacement(true);toast(built===true?'Wall construction requested.':`${built.length} wall ${built.length===1?'section':'sections'} ordered. ${touchDevice?'Tap':'Click'} a new start or choose Done.`);renderHUD();}
 }
+function updateGatePlacement(force=false){
+  if(buildType!=='gate'||!view||!sim)return;
+  const now=performance.now();
+  if(!force&&now-gatePlanAt<50)return;
+  const ids=workers(),key=gateDraft.version+':'+sim.revision+':'+sim.players[0].age+':'+JSON.stringify(sim.players[0].resources)+':'+ids.join(',');
+  if(!force&&key===gatePlanKey&&now-gatePlanAt<150)return;
+  gatePlanAt=now;gatePlanKey=key;
+  gatePlan=gatePlacementPreview(sim,gateDraft,ids,0);
+  if(gatePlan.point){
+    view.showGhost('gate',gatePlan.x,gatePlan.z,gatePlan.valid,gatePlan.angle);
+    if(gatePlan.snapped){view.wallPreview??=new WallPreview(view);view.wallPreview.showGateSnap(gatePlan.gateSnap);}
+    else view.wallPreview?.clearGateSnap();
+  }else{
+    view.hideGhost();
+    view.wallPreview?.clearGateSnap();
+  }
+  const showConfirm=touchDevice||gateDraft.touchPreview;
+  const controlKey=JSON.stringify([showConfirm,gateDraft.placed,!!gatePlan.point,gatePlan.valid,gatePlan.affordable,gatePlan.canBuild,gatePlan.snapped,gatePlan.sections.length,gatePlan.cost,gatePlan.angleDeg,gatePlan.hasWorkers,gatePlan.ageReady]);
+  if(controlKey===gateControlsKey)return;
+  const panel=$('#placement-controls');
+  if(!gateControlsKey||panel.dataset.gateConfirm!==String(showConfirm)){
+    panel.dataset.gateConfirm=String(showConfirm);
+    panel.innerHTML=`<div id="gate-placement-status" class="gate-placement-status" role="status"></div><div class="gate-placement-actions">${showConfirm?'<button class="primary" data-action="gate-build">Place gate</button>':''}<button data-action="gate-rotate" title="Rotate open-ground gate (R)">Rotate</button><button data-action="cancel-build">${showConfirm?'Cancel':'Done building'}</button></div>`;
+  }
+  gateControlsKey=controlKey;
+  const status=panel.querySelector('#gate-placement-status');
+  if(!gatePlan.point){
+    status.textContent=showConfirm?`Angle: ${gatePlan.angleDeg}° · Tap open land or an existing wall to preview.`:`Angle: ${gatePlan.angleDeg}° · Press R to rotate or click an existing wall.`;
+  }else if(!gatePlan.valid){
+    status.textContent=`Blocked site — ${showConfirm?'tap':'choose'} clear land or a straight wall.`;
+  }else if(!gatePlan.hasWorkers){
+    status.textContent='Select a villager to place this gate.';
+  }else if(!gatePlan.affordable){
+    status.innerHTML=`${gatePlan.snapped?`Snapped (${gatePlan.sections.length} ${gatePlan.sections.length===1?'wall':'walls'})`:`Angle: ${gatePlan.angleDeg}°`} · Need <strong>${costText(gatePlan.cost)}</strong>`;
+  }else if(gatePlan.snapped){
+    status.innerHTML=`Snapped: replacing ${gatePlan.sections.length} ${gatePlan.sections.length===1?'wall':'walls'} · Net <strong>${costText(gatePlan.cost)}</strong>`;
+  }else if(showConfirm){
+    status.innerHTML=`Ready (${gatePlan.angleDeg}°) · <strong>${costText(gatePlan.cost)}</strong> — tap Place gate or Rotate.`;
+  }else{
+    status.innerHTML=`Angle: ${gatePlan.angleDeg}° · <strong>${costText(gatePlan.cost)}</strong> · Press R to rotate or click an existing wall.`;
+  }
+  const confirm=panel.querySelector('[data-action=gate-build]');
+  if(confirm){
+    confirm.disabled=!gatePlan.canBuild;
+    confirm.textContent=gatePlan.snapped&&gatePlan.valid?'Place snapped gate':'Place gate';
+  }
+  const rotate=panel.querySelector('[data-action=gate-rotate]');
+  if(rotate){
+    rotate.disabled=gatePlan.snapped;
+    rotate.textContent=gatePlan.snapped?'Wall-aligned':`Rotate ${gatePlan.angleDeg}°`;
+  }
+  const cancel=panel.querySelector('[data-action=cancel-build]');
+  if(cancel)cancel.textContent=showConfirm?(gateDraft.placed?'Done':'Cancel'):'Done building';
+}
+function confirmGatePlacement(){
+  if(buildType!=='gate'||!gateDraft.point)return;
+  updateGatePlacement(true);
+  if(!gatePlan?.canBuild)return;
+  const point=gateDraft.point,layout=gatePlan.layout;
+  const result=layout?sim.build('gate',point.x,point.z,workers(),0,false,layout):sim.build('gate',point.x,point.z,workers());
+  if(result){
+    audio.play('place');
+    const pos=result?.x!==undefined?result:point;
+    view.mark(pos.x,pos.z);
+    gateDraft.markPlaced();
+    gatePlan=null;gatePlanKey='';
+    view.hideGhost();view.wallPreview?.clearGateSnap();
+    updateGatePlacement(true);
+    const name=wallDisplayName(sim,{kind:'building',type:'gate',owner:0});
+    toast(result===true?`${name} construction requested.`:`${name} ordered. Tap another spot or choose Done.`);
+  }
+  renderHUD();
+}
 function rotateGatePlacement(){
   if(buildType!=='gate')return;
-  gatePlacementAngle=(gatePlacementAngle+Math.PI/4)%Math.PI;
-  if(lastGatePoint&&view){const preview=placementPreview('gate',lastGatePoint);if(preview){view.showGhost('gate',preview.x,preview.z,preview.valid,preview.angle);if(preview.gateSnap?.sections?.length){view.wallPreview??=new WallPreview(view);view.wallPreview.showGateSnap(preview.gateSnap);}else view.wallPreview?.clearGateSnap();}else updateGatePlacementStatus();}
-  else updateGatePlacementStatus();
-}
-function updateGatePlacementStatus(plan=null){
-  if(buildType!=='gate')return;
-  const el=$('#gate-placement-status');if(!el)return;
-  if(plan?.sections?.length)el.innerHTML=`Snapped: replacing ${plan.sections.length} ${plan.sections.length===1?'wall':'walls'} · Net <strong>${costText(plan.cost)}</strong>`;
-  else{const deg=Math.round((gatePlacementAngle*180)/Math.PI)%180;el.textContent=`Angle: ${deg}° · ${touchDevice?'Tap Rotate':'Press R to rotate'} or tap an existing wall.`;}
+  gateDraft.rotate();
+  updateGatePlacement(true);
 }
 function applyAccessibility(){document.documentElement.classList.toggle('high-contrast',!!settings.highContrast);document.documentElement.classList.toggle('reduced-motion',!!settings.reducedMotion);}
 function refreshShortcutLabels(){for(const button of document.querySelectorAll('[data-action],[data-keybind-action]')){const key=settings.bindings[button.dataset.keybindAction||button.dataset.action];if(key){const label=keyLabel(key);if(button.id!=='idle-villager-pill')button.title=button.title.replace(/ \([^)]*\)$/,'')+' ('+label+')';const badge=button.querySelector('.cmd-key');if(badge)badge.textContent=label.length<=3?label.toUpperCase():label.slice(0,3).toUpperCase();}}}
@@ -958,6 +1024,7 @@ function action(name,shiftKey=false){
   if(name==='send-donation'){sendAllianceGift();return;}
   if(name==='wall-build'){confirmWallPlacement();return;}
   if(name==='wall-corner'){if(!wallDraft.corner)wallDraft.toggleCorner();else if(wallDraft.axisFirst==='x')wallDraft.flipCornerAxis();else{wallDraft.flipCornerAxis();wallDraft.toggleCorner();}updateWallPlacement(true);return;}
+  if(name==='gate-build'){confirmGatePlacement();return;}
   if(name==='gate-rotate'){rotateGatePlacement();return;}
   if(name==='wall-reset'){wallDraft.clear();view?.wallPreview?.hide();updateWallPlacement(true);return;}
   if(name==='wall-pan'){wallDraft.togglePan();edgeScroll.reset();view?.hideGhost();updateWallPlacement(true);return;}
@@ -1175,7 +1242,7 @@ document.addEventListener('click',event=>{const el=event.target.closest('button,
   if(el.dataset.codex)showCodex(el.dataset.codex);
   if(el.dataset.buildTab){buildCategory=el.dataset.buildTab;renderBuildPanel();return;}
   if(el.dataset.focusEntity){const id=Number(el.dataset.focusEntity),e=sim.get(id);if(event.shiftKey){setSelection(selection.filter(x=>x!==id));}else if(e){setSelection([id]);view.focus(e.x,e.z);}return;}
-  if(el.dataset.build){cancelBuild();buildType=el.dataset.build;$('#build-panel').classList.add('hidden');$('#placement-controls').classList.remove('hidden');$('#world').classList.add('placing');const verb=touchDevice?'Tap':'Click';$('#order-hint').textContent=buildType==='wall'?`${verb} or drag a wall line (Shift-drag for L-turn). ${verb} a tree to join it, then choose Build wall.`:buildType==='gate'?`Choose open land (${touchDevice?'tap Rotate':'press R to rotate'}) or ${verb.toLowerCase()} an existing wall to place ${wallDisplayName(sim,{kind:'building',type:'gate',owner:0})}.`:'Choose open land to place '+BUILDINGS[buildType].name+'.';syncContextBanner();if(buildType==='wall'){$('#hud').classList.add('wall-placing');$('#placement-controls').classList.add('wall-controls');updateWallPlacement(true);}else if(buildType==='gate'){$('#placement-controls').classList.add('gate-controls');$('#placement-controls').innerHTML='<div id="gate-placement-status" class="gate-placement-status"></div><div class="gate-placement-actions"><button data-action="gate-rotate" title="Rotate open-ground gate (R)">Rotate</button><button data-action="cancel-build">Done building</button></div>';updateGatePlacementStatus();}else $('#placement-controls').innerHTML='<button data-action="cancel-build">Done building</button>';}
+  if(el.dataset.build){cancelBuild();buildType=el.dataset.build;$('#build-panel').classList.add('hidden');$('#placement-controls').classList.remove('hidden');$('#world').classList.add('placing');const gateName=buildType==='gate'?wallDisplayName(sim,{kind:'building',type:'gate',owner:0}):'';$('#order-hint').textContent=buildType==='wall'?(touchDevice?'Tap or drag a wall line, or tap L-turn for a corner. Tap a tree to join it, then tap Build wall.':'Click or drag a wall line (Shift-drag or L-turn for a corner). Click a tree to join it, then click Build wall.'):buildType==='gate'?(touchDevice?`Tap open land or an existing wall to preview ${gateName}, tap Rotate to turn, then tap Place gate.`:`Choose open land (press R to rotate) or click an existing wall to place ${gateName}.`):'Choose open land to place '+BUILDINGS[buildType].name+'.';syncContextBanner();if(buildType==='wall'){$('#hud').classList.add('wall-placing');$('#placement-controls').classList.add('wall-controls');updateWallPlacement(true);}else if(buildType==='gate'){$('#hud').classList.add('wall-placing');$('#placement-controls').classList.add('gate-controls');updateGatePlacement(true);}else $('#placement-controls').innerHTML='<button data-action="cancel-build">Done building</button>';}
   if(el.dataset.townBell){const sent=sim.townBell(Number(el.dataset.townBell));if(sent===false&&net.active)return;toast(sent?'Nearby villagers are seeking shelter.':'No nearby villagers or no shelter space.');renderSelection();}
   if(el.dataset.returnWork){sim.returnToWork(Number(el.dataset.returnWork));renderSelection();}
   if(el.dataset.train){const ids=el.dataset.building==='group'?selection:[Number(el.dataset.building)];trainAcrossBuildings(sim,el.dataset.train,ids,Number(el.dataset.batch)||(event.shiftKey?5:1));renderSelection();renderProduction();}
@@ -1236,8 +1303,8 @@ const releaseObjectiveLayout=watchObjectiveLayout(document),releasePlacementLayo
 const RALLY_BUILDINGS=new Set(Object.values(UNITS).flatMap(u=>u.at||[]));
 const canCommandSelection=list=>list.some(e=>e.owner===0&&(e.kind==='unit'||(e.kind==='building'&&RALLY_BUILDINGS.has(e.type))));
 function issue(point,target,append=false){if(isAISpectator()||activeReplay||!point||!insideMap(point.x,point.z,sim.worldSize))return;const ownedSelected=selected().filter(e=>e.owner===0),ids=ownedSelected.map(e=>e.id);if(!ids.length||!canCommandSelection(ownedSelected))return;const decalKind=resolveCommandDecalKind(sim,ownedSelected,target,{attackMove,tacticalMode,unloadMode});const speaker=ownedSelected.find(isHumanVoiceUnit);const limit=sim.halfWorld-3,x=Math.max(-limit,Math.min(limit,point.x)),z=Math.max(-limit,Math.min(limit,point.z));if(tacticalMode){const accepted=tacticalMode==='patrol'?sim.patrol(ids,x,z,append):sim.guard(ids,target?.id,append);if(!accepted){toast(tacticalMode==='guard'?'Choose a friendly unit or building and select military units.':'Select military units to patrol.','warning');return;}tacticalMode=null;$('#order-hint').textContent='Select units to issue orders.';syncContextBanner();if(speaker)audio.voice?.('order',speaker,sim.players[0]?.faction);}else if(sim.smartCommand(ids,target,x,z,append,attackMove)===false)return;else if(speaker){const isEnemy=target&&target.owner!==undefined&&target.owner!==0,isResource=target&&(target.kind==='resource'||(target.kind==='building'&&target.progress<1)),kind=(attackMove||isEnemy)?'attack':isResource?'work':'order';audio.voice?.(kind,speaker,sim.players[0]?.faction);}view.mark(x,z,decalKind);if(attackMove)setAttackMove(false);renderSelection();}
-function placementPreview(type,point){if(!point)return null;if(type==='gate'){lastGatePoint=point;const plan=gatePlacementPlan(sim,point.x,point.z,0);updateGatePlacementStatus(plan);return {x:plan.x,z:plan.z,valid:plan.valid,angle:plan.sections.length?(plan.angle||0):gatePlacementAngle,gateSnap:plan};}return {x:point.x,z:point.z,valid:sim.buildValid(type,point.x,point.z),angle:0};}
-function place(point,event){if(isAISpectator()||!point||!buildType)return;const gateLayout=buildType==='gate'&&gatePlacementAngle!==0&&!gatePlacementPlan(sim,point.x,point.z,0).sections.length?{angle:gatePlacementAngle}:undefined;const result=gateLayout?sim.build(buildType,point.x,point.z,workers(),0,false,gateLayout):sim.build(buildType,point.x,point.z,workers());if(result){audio.play('place');const pos=result?.x!==undefined?result:point;view.mark(pos.x,pos.z);if(!event.shiftKey&&(buildType!=='wall'||event.pointerType==='touch'))cancelBuild();}renderHUD();}
+function placementPreview(type,point){if(!point)return null;if(type==='gate'){gateDraft.preview(point,false);updateGatePlacement(true);return gatePlan;}return {x:point.x,z:point.z,valid:sim.buildValid(type,point.x,point.z),angle:0};}
+function place(point,event){if(isAISpectator()||!point||!buildType)return;const gateLayout=buildType==='gate'&&gateDraft.angle!==0&&!gatePlacementPlan(sim,point.x,point.z,0).sections.length?{angle:gateDraft.angle}:undefined;const result=gateLayout?sim.build(buildType,point.x,point.z,workers(),0,false,gateLayout):sim.build(buildType,point.x,point.z,workers());if(result){audio.play('place');const pos=result?.x!==undefined?result:point;view.mark(pos.x,pos.z);if(!event.shiftKey&&(buildType!=='wall'||event.pointerType==='touch'))cancelBuild();}renderHUD();}
 function placementPointerPoint(event){if(buildType==='wall'&&!wallDraft.panning)return wallPointerPoint(view,event.clientX,event.clientY);if(buildType==='gate'){const target=view.pick(event.clientX,event.clientY);if(target?.hp>0&&target.kind==='building'&&target.type==='wall'&&target.owner===0)return {x:target.x,z:target.z};}return view.groundPoint(event.clientX,event.clientY);}
 function connectBattlefieldView(){
   view.onGraphicsFailure=failure=>recordGraphicsFailure(failure);
@@ -1252,7 +1319,7 @@ function bindBattlefieldInput(){const canvas=view.renderer.domElement;canvas.add
     clearTimeout(longPressTimer);longPressFired=false;
     if(pointer.touch&&!buildType&&!pingMode&&!attackMove&&!tacticalMode){const lx=e.clientX,ly=e.clientY;longPressTimer=setTimeout(()=>{if(!pointer||pointer.dragged||pointer.pinched)return;const hit=view.pick(lx,ly)||touchUnitAt(view,lx,ly);if(hit){longPressFired=true;setSelection([hit.id]);}},420);}
   });
-  canvas.addEventListener('pointermove',e=>{if(!playing||(paused&&!exploringEnd)){view.hoverEntityId=null;updateWorldCursor(null);return;}if(e.pointerType!=='touch'&&!pointer&&!buildType&&!exploringEnd){const now=performance.now();if(now-hoverPickAt>=70){hoverPickAt=now;const hit=view.pick(e.clientX,e.clientY);view.hoverEntityId=hit?.id??null;updateWorldCursor(hit);}}const p=buildType==='gate'?placementPointerPoint(e):view.groundPoint(e.clientX,e.clientY);if(buildType&&(buildType!=='wall'||!wallDraft.start&&!wallDraft.panning)){const preview=placementPreview(buildType,p);if(preview){view.showGhost(buildType,preview.x,preview.z,preview.valid,preview.angle);if(buildType==='gate'){if(preview.gateSnap?.sections?.length){view.wallPreview??=new WallPreview(view);view.wallPreview.showGateSnap(preview.gateSnap);}else view.wallPreview?.clearGateSnap();}}else view.hideGhost();}
+  canvas.addEventListener('pointermove',e=>{if(!playing||(paused&&!exploringEnd)){view.hoverEntityId=null;updateWorldCursor(null);return;}if(e.pointerType!=='touch'&&!pointer&&!buildType&&!exploringEnd){const now=performance.now();if(now-hoverPickAt>=70){hoverPickAt=now;const hit=view.pick(e.clientX,e.clientY);view.hoverEntityId=hit?.id??null;updateWorldCursor(hit);}}const p=buildType==='gate'?placementPointerPoint(e):view.groundPoint(e.clientX,e.clientY);if(buildType&&(buildType!=='wall'||!wallDraft.start&&!wallDraft.panning)&&(buildType!=='gate'||e.pointerType!=='touch')){if(buildType==='gate'){if(p){gateDraft.preview(p,false);updateGatePlacement(true);}else{gateDraft.point=null;view.hideGhost();view.wallPreview?.clearGateSnap();}}else{const preview=placementPreview(buildType,p);if(preview)view.showGhost(buildType,preview.x,preview.z,preview.valid,preview.angle);else view.hideGhost();}}
     if(touches.has(e.pointerId))touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(pinch){if(touches.size===2){const pts=[...touches.values()],d=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);if(pinch.distance!==null)view.zoomBy((pinch.distance-d)*.1);pinch.distance=d;}return;}
     if(!pointer||pointer.pinched)return;const dx=e.clientX-pointer.lastX,dy=e.clientY-pointer.lastY;if(Math.hypot(e.clientX-pointer.x,e.clientY-pointer.y)>8)pointer.dragged=true;
@@ -1261,7 +1328,7 @@ function bindBattlefieldInput(){const canvas=view.renderer.domElement;canvas.add
   });
   canvas.addEventListener('pointerup',e=>{clearTimeout(longPressTimer);touches.delete(e.pointerId);if(!touches.size)pinch=null;else if(pinch)pinch.distance=null;$('#selection-box').style.display='none';if(!pointer||paused||exploringEnd){pointer=null;return;}const old=pointer;pointer=null;if(old.pinched||longPressFired){longPressFired=false;return;}const point=buildType==='wall'&&!wallDraft.panning&&!old.dragged?old.start:placementPointerPoint(e);
     if((pingMode||(e.altKey&&old.button===0))&&!old.dragged&&point){dropTacticalPing(point.x,point.z,'flare','Tactical flare');return;}
-    if(buildType){if(old.button!==0)return;if(buildType==='wall'){if(wallDraft.panning)return;if(point){if(old.dragged&&old.start)wallDraft.drag(old.start,point,e.shiftKey||wallDraft.cornerPinned);else wallDraft.point(point);updateWallPlacement(true);}}else if(!old.dragged)place(point,e);return;}
+    if(buildType){if(old.button!==0)return;if(buildType==='wall'){if(wallDraft.panning)return;if(point){if(old.dragged&&old.start)wallDraft.drag(old.start,point,e.shiftKey||wallDraft.cornerPinned);else wallDraft.point(point);updateWallPlacement(true);}}else if(buildType==='gate'&&old.touch){if(!old.dragged&&point){gateDraft.preview(point,true);updateGatePlacement(true);}}else if(!old.dragged)place(point,e);return;}
     const target=view.pick(e.clientX,e.clientY)||(old.touch?touchUnitAt(view,e.clientX,e.clientY):null);
     if(old.dragged){if(!old.touch&&old.button===0){const rect=canvas.getBoundingClientRect(),minX=Math.min(old.x,e.clientX),maxX=Math.max(old.x,e.clientX),minY=Math.min(old.y,e.clientY),maxY=Math.max(old.y,e.clientY);const units=sim.owned(0,'unit').filter(unit=>{const p=view.project(unit,rect);return p.visible&&p.x>=minX&&p.x<=maxX&&p.y>=minY&&p.y<=maxY;});setSelection(e.shiftKey?[...selection,...units.map(u=>u.id)]:units.map(u=>u.id));}return;}
     if(unloadMode&&point){const ship=selected().find(e=>e.type==='transport');if(ship&&sim.unload(ship.id,point.x,point.z)){unloadMode=false;$('#order-hint').textContent='Select units to issue orders.';syncContextBanner();view.mark(point.x,point.z);}return;}
@@ -1430,8 +1497,9 @@ function frame(now){if(renderClosed||syncGraphicsRecovery())return;const elapsed
   if(graphicsBusy!==lastGraphicsBusy){lastGraphicsBusy=graphicsBusy;graphicsStatusEl.classList.toggle('hidden',!graphicsBusy);worldEl.setAttribute('aria-busy',String(graphicsBusy));}
   if(graphicsBusy){const statusText=firstFrame?'Preparing the battlefield…':'Updating graphics…';if(statusText!==lastGraphicsText){lastGraphicsText=statusText;setUIText(graphicsStatusEl,statusText);}}
   if(view&&!view.renderingReleased){const canPanCamera=playing&&!modal&&!chat.opened&&(!paused&&!sim.ended||exploringEnd);const keyboardPan=['panUp','panDown','panLeft','panRight'].some(id=>heldControl(keys,id,settings.bindings));const edgeMoved=edgeScroll.tick(view,dt,{active:canPanCamera&&!keyboardPan&&(buildType!=='wall'||wallDraft.panning),enabled:settings.edgeScroll,speed:settings.edgeScrollSpeed});
-    if(edgeMoved&&buildType&&buildType!=='wall'&&edgeScroll.point){const point=buildType==='gate'?placementPointerPoint({clientX:edgeScroll.point.x,clientY:edgeScroll.point.y}):view.groundPoint(edgeScroll.point.x,edgeScroll.point.y);const preview=placementPreview(buildType,point);if(preview){view.showGhost(buildType,preview.x,preview.z,preview.valid,preview.angle);if(buildType==='gate'){if(preview.gateSnap?.sections?.length){view.wallPreview??=new WallPreview(view);view.wallPreview.showGateSnap(preview.gateSnap);}else view.wallPreview?.clearGateSnap();}}else view.hideGhost();}
+    if(edgeMoved&&buildType&&buildType!=='wall'&&edgeScroll.point){const point=buildType==='gate'?placementPointerPoint({clientX:edgeScroll.point.x,clientY:edgeScroll.point.y}):view.groundPoint(edgeScroll.point.x,edgeScroll.point.y);if(buildType==='gate'){if(point){gateDraft.preview(point,false);updateGatePlacement(true);}else{view.hideGhost();view.wallPreview?.clearGateSnap();}}else{const preview=placementPreview(buildType,point);if(preview)view.showGhost(buildType,preview.x,preview.z,preview.valid,preview.angle);else view.hideGhost();}}
     if(buildType==='wall'&&!view.graphicsFatal)updateWallPlacement();
+    if(buildType==='gate'&&gateDraft.touchPreview&&gateDraft.point&&!view.graphicsFatal)updateGatePlacement();
     if(playing&&!firstFrame&&!document.hidden&&!view.graphicsRebuilding&&!view.graphicsFatal&&(!paused&&!sim.ended||exploringEnd)){const pan=dt*view.zoom*.42;if(heldControl(keys,'panUp',settings.bindings))view.pan(0,-pan);if(heldControl(keys,'panDown',settings.bindings))view.pan(0,pan);if(heldControl(keys,'panLeft',settings.bindings))view.pan(-pan,0);if(heldControl(keys,'panRight',settings.bindings))view.pan(pan,0);if(heldControl(keys,'rotateLeft',settings.bindings)){view.angle+=dt;view.updateCamera();}if(heldControl(keys,'rotateRight',settings.bindings)){view.angle-=dt;view.updateCamera();}
       if(!paused&&!sim.ended){const steps=simulationPacer.advance(elapsed,speed);if(simWorker.active&&!net.active){if(steps>0)simWorker.requestSteps(steps,speed);}else{for(let i=0;i<steps;i++)if(!net.active){if(activeReplay){activeReplay.step(sim);if(activeReplay.finished||sim.ended){paused=true;setUIText($('#replay-toggle-btn'),'Finished');$('#replay-toggle-btn').disabled=true;if(activeReplay.failed)toast('A recorded command failed. Playback stopped.','warning');break;}}view.localMotion.capture(sim);sim.tick(SIMULATION_STEP);view.localMotion.commit(sim);}}accumulator=simulationPacer.accumulator;uiTime+=dt;if(uiTime>.3){matchTimeline.sample(sim);if(activeReplay){setUIText($('#replay-status'),`REPLAY · ${formatTime(sim.time)} / ${formatTime(activeReplay.record.duration||0)}`);const rp=$('#replay-progress');if(rp)rp.style.width=`${Math.round(activeReplay.progress*100)}%`;}renderHUD(false);renderSelection();uiTime=0;}if(!activeReplay&&sim.time-lastAutosave>60){lastAutosave=sim.time;scheduleAutosave();}}
     }

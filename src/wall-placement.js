@@ -1,5 +1,6 @@
 import {AGES,BUILDINGS} from './data.js';
 import {wallBuildCost} from './fortified-walls.js';
+import {gatePlacementPlan} from './gate-conversion.js';
 import {wallLinePoints,wallSupport} from './walls.js';
 
 const finite=point=>point&&Number.isFinite(point.x)&&Number.isFinite(point.z);
@@ -41,6 +42,33 @@ export class WallPlacement{
   togglePan(){this.panning=!this.panning;this.version++;return this.panning;}
   toggleCorner(){const next=!this.corner;this.cornerPinned=next;this.corner=next;this.version++;return this.corner;}
   flipCornerAxis(){this.axisFirst=this.axisFirst==='x'?'z':'x';this.version++;return this.axisFirst;}
+}
+
+// Touch and desktop gate placement draft: desktop hovers & single-clicks while
+// touch previews first, allows live rotation/panning, and confirms via Place gate.
+export class GatePlacement{
+  constructor(){this.clear();}
+  clear(){this.point=null;this.angle=0;this.touchPreview=false;this.placed=false;this.version=(this.version||0)+1;}
+  preview(point,touch=false){if(!finite(point))return false;this.point=copy(point);if(touch)this.touchPreview=true;this.version++;return true;}
+  rotate(){this.angle=(this.angle+Math.PI/4)%Math.PI;this.version++;return this.angle;}
+  markPlaced(){this.placed=true;this.point=null;this.touchPreview=false;this.version++;}
+}
+
+export function gatePlacementPreview(sim,draft,workerIds=[],owner=0){
+  const deg=Math.round(((draft.angle%Math.PI)+Math.PI)%Math.PI*180/Math.PI)%180;
+  const ageReady=sim.players[owner].age>=BUILDINGS.gate.age;
+  if(!draft.point){
+    return {point:null,x:0,z:0,valid:false,affordable:true,canBuild:false,snapped:false,sections:[],outer:[],cost:null,angle:draft.angle,angleDeg:deg,layout:undefined,gateSnap:null,hasWorkers:true,ageReady};
+  }
+  const plan=gatePlacementPlan(sim,draft.point.x,draft.point.z,owner);
+  const workers=workerIds.map(id=>sim.get(id)).filter(unit=>unit?.type==='villager'&&unit.owner===owner&&unit.hp>0&&!unit.embarked);
+  const affordable=sim.canAfford(plan.cost,owner);
+  const snapped=Boolean(plan.sections?.length);
+  const angle=snapped?(plan.angle||0):draft.angle;
+  const angleDeg=Math.round(((angle%Math.PI)+Math.PI)%Math.PI*180/Math.PI)%180;
+  const canBuild=Boolean(plan.valid&&affordable&&workers.length>0&&ageReady);
+  const layout=!snapped&&draft.angle!==0?{angle:draft.angle}:undefined;
+  return {point:copy(draft.point),x:plan.x,z:plan.z,valid:plan.valid,affordable,canBuild,snapped,sections:plan.sections,outer:plan.outer,cost:plan.cost,angle,angleDeg,layout,gateSnap:plan,hasWorkers:workers.length>0,ageReady};
 }
 
 export function wallCornerTurnPoint(from,to,axisFirst='x'){

@@ -17,7 +17,7 @@ import {
 import {groundGatePortcullis,updateGatePortcullis} from '../src/building-grounding.js';
 import {Landscape} from '../src/landscape.js';
 import {WALL_SPACING,wallBendKind} from '../src/walls.js';
-import {WallPlacement,wallPlacementPlan} from '../src/wall-placement.js';
+import {WallPlacement,GatePlacement,wallPlacementPlan,gatePlacementPreview} from '../src/wall-placement.js';
 import {FORTIFICATIONS_RULES_VERSION} from '../src/replay.js';
 import {wallTier,wallBuildCostForTier,wallRepairProfile,FORTIFIED_WALL_TECH} from '../src/fortified-walls.js';
 import {gateConversionPlan,gatePlacementPlan} from '../src/gate-conversion.js';
@@ -35,6 +35,7 @@ import {WallPreview} from '../src/wall-preview.js';
 import {createRoomCore} from '../src/room-core.js';
 import {drawMinimap} from '../src/minimap.js';
 import {WORKER_COMMANDS} from '../src/sim-worker-protocol.js';
+import {SimWorkerClient} from '../src/sim-worker-client.js';
 import {connectCliffPassWall} from '../src/terrain-barriers.js';
 
 async function loadGLB(relPath){
@@ -712,4 +713,83 @@ test('WallPreview.showGateSnap renders outer-link rings, playGateSfx tracks upgr
     globalThis.HTMLCanvasElement=prevCanvas;
     globalThis.document=prevDoc;
   }
+});
+
+test('phone GatePlacement touch preview/confirm, worker snapped-gate build parity, portrait CSS, and touch help text',async()=>{
+  // 1. GatePlacement touch preview, live 45° rotation, affordability, and wall-snap net cost
+  const sim=emptySandbox(2);
+  const worker=sim.addUnit('villager',0,-6,14);
+  const draft=new GatePlacement();
+  const idle=gatePlacementPreview(sim,draft,[worker.id],0);
+  assert.equal(idle.canBuild,false);
+  assert.equal(idle.angleDeg,0);
+
+  // Open-ground touch preview + rotation
+  assert.equal(draft.preview({x:0,z:32},true),true);
+  assert.equal(draft.touchPreview,true);
+  draft.rotate();
+  const open=gatePlacementPreview(sim,draft,[worker.id],0);
+  assert.equal(open.canBuild,true);
+  assert.equal(open.snapped,false);
+  assert.equal(open.angleDeg,45);
+  assert.ok(Math.abs(open.layout.angle-Math.PI/4)<1e-6,'rotated open-ground preview passes custom angle layout');
+
+  // Unaffordable gate disables Place gate cleanly
+  sim.players[0].resources.stone=0;
+  const broke=gatePlacementPreview(sim,draft,[worker.id],0);
+  assert.equal(broke.valid,true);
+  assert.equal(broke.affordable,false);
+  assert.equal(broke.canBuild,false);
+  sim.players[0].resources.stone=9000;
+
+  // Wall-snapped touch preview overrides rotation, returns net cost, and clears layout
+  const run=[0,1,2,3,4].map(i=>sim.addBuilding('wall',0,i*WALL_SPACING,20,true));
+  draft.preview({x:run[2].x,z:run[2].z},true);
+  const snapped=gatePlacementPreview(sim,draft,[worker.id],0);
+  assert.equal(snapped.canBuild,true);
+  assert.equal(snapped.snapped,true);
+  assert.equal(snapped.sections.length,3);
+  assert.equal(snapped.outer.length,2);
+  assert.equal(snapped.layout,undefined,'wall-snapped gate does not force manual rotation angle');
+  assert.ok((snapped.cost.stone||0)<90,'wall-snapped gate charges net stone after wall credit');
+  draft.markPlaced();
+  assert.equal(draft.placed,true);
+  assert.equal(draft.point,null);
+  assert.equal(draft.touchPreview,false);
+
+  // 2. Worker-mode shadow build('gate', ...) recognizes snapped walls & net cost
+  const wSim=emptySandbox(2);
+  const wWorker=wSim.addUnit('villager',0,-6,14);
+  const wRun=[0,1,2,3,4].map(i=>wSim.addBuilding('wall',0,i*WALL_SPACING,20,true));
+  const netPlan=gatePlacementPlan(wSim,wRun[2].x,wRun[2].z,0);
+  wSim.players[0].resources={food:0,wood:netPlan.cost.wood||0,gold:0,stone:netPlan.cost.stone||0};
+  const posted=[];
+  const listeners={};
+  const fakeWorker={postMessage(msg){posted.push(msg);},addEventListener(t,fn){listeners[t]=fn;},removeEventListener(){},terminate(){}};
+  const prevWorker=globalThis.Worker;
+  globalThis.Worker=function(){return fakeWorker;};
+  const client=new SimWorkerClient();
+  try{
+    assert.equal(client.attach(wSim,{options:wSim.options}),true);
+    listeners.message?.({data:{type:'ready'}});
+    const res=wSim.build('gate',wRun[2].x,wRun[2].z,[wWorker.id],0);
+    assert.ok(res&&Number.isFinite(res.x)&&Number.isFinite(res.z),'worker shadow build returns snapped gate coordinates on net budget');
+    assert.ok(posted.some(m=>m.type==='cmd'&&m.method==='build'&&m.args[0]==='gate'),'worker receives build gate command');
+  }finally{
+    client.dispose();
+    globalThis.Worker=prevWorker;
+  }
+
+  // 3. Portrait responsive CSS & touch/desktop Help/HUD copy guardrails
+  const css=await fs.readFile(new URL('../src/wall-placement.css',import.meta.url),'utf8');
+  assert.match(css,/@media\(max-width:480px\)\{[\s\S]*?\[data-action=wall-build\]\{grid-column:1 \/ -1\}/,'portrait phones promote Build wall onto full-width row');
+  assert.match(css,/#placement-controls\.gate-controls button\{[^}]*min-height:/,'gate controls define button sizing');
+  assert.match(css,/#placement-controls\.wall-controls button,#placement-controls\.gate-controls button\{min-height:44px/,'touch devices enforce 44px tap targets on wall and gate bars');
+
+  const mainSrc=await fs.readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  assert.match(mainSrc,/data-action="gate-build"/,'touch gate confirmation CTA wired');
+  assert.match(mainSrc,/buildType==='gate'[\s\S]*?wall-placing/,'gate placement clears compact phone HUD overlays');
+  assert.match(mainSrc,/tap <b>L-turn<\/b>/,'phone help documents L-turn walls');
+  assert.match(mainSrc,/tap <b>Lock gate<\/b>/,'phone help documents gate locking');
+  assert.match(mainSrc,/<b>R:<\/b> rotate gate/,'desktop help documents R gate rotation');
 });

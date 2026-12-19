@@ -1,6 +1,6 @@
 import {SIMULATION_STEP} from './simulation-pacing.js';
 import {wallBuildCost} from './fortified-walls.js';
-import {gateConversionPlan} from './gate-conversion.js';
+import {gateConversionPlan,gatePlacementPlan} from './gate-conversion.js';
 import {GARRISONS,garrisonCount,canGarrisonUnit} from './garrison.js';
 import {WORKER_COMMANDS,serializeCommandArgs,applyWorkerDelta} from './sim-worker-protocol.js';
 
@@ -279,11 +279,12 @@ export class SimWorkerClient {
 
         if(method==='build'){
           const [type,x,z,,owner=0]=args;
-          const valid=sim.buildValid(type,x,z,owner);
-          const cost=sim.cost(wallBuildCost(sim,owner,type),owner,'building');
+          const gatePlan=type==='gate'?gatePlacementPlan(sim,x,z,owner):null;
+          const valid=gatePlan?gatePlan.valid:sim.buildValid(type,x,z,owner);
+          const cost=gatePlan?gatePlan.cost:sim.cost(wallBuildCost(sim,owner,type),owner,'building');
           const affordable=sim.canAfford(cost,owner);
           send(method,args);
-          return valid&&affordable?{x,z}:false;
+          return valid&&affordable?{x:gatePlan?gatePlan.x:x,z:gatePlan?gatePlan.z:z}:false;
         }
         if(method==='buildWallDraft'||method==='buildWallLine'){
           send(method,args);
