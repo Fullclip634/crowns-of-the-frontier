@@ -340,18 +340,60 @@ export function drawBattlePreviewCanvas(ctx,{map,worldSize=480,seed=2026,size=26
   if(detail){
     ctx.fillStyle='#564e46';
     ctx.beginPath();
-    for(const barrier of detail.barriers){
+    for(const barrier of detail.barriers||[]){
       const x=pixel(barrier.x),y=pixel(barrier.z),radius=barrier.r*units;
       ctx.moveTo(x+radius,y);ctx.arc(x,y,radius,0,Math.PI*2);
     }
     ctx.fill();
+    for(const wall of detail.walls||[]){
+      const wx=pixel(wall.x),wy=pixel(wall.z),a=wall.wallAngle||0,c=Math.cos(a),s=Math.sin(a);
+      const hw=Math.max(wall.type==='gate'?2.6:1.8,(wall.r||1.8)*units*1.15);
+      const ht=wall.type==='gate'?1.5:1.05;
+      ctx.fillStyle=wall.type==='gate'?'#f3e6c2':'#c8c1b0';
+      ctx.beginPath();
+      ctx.moveTo(wx-c*hw-s*ht,wy+s*hw-c*ht);
+      ctx.lineTo(wx+c*hw-s*ht,wy-s*hw-c*ht);
+      ctx.lineTo(wx+c*hw+s*ht,wy-s*hw+c*ht);
+      ctx.lineTo(wx-c*hw+s*ht,wy+s*hw+c*ht);
+      ctx.closePath?.();
+      ctx.fill();
+    }
+    const foodItems=detail.food||[];
+    if(foodItems.length){
+      ctx.fillStyle='#b57960';
+      ctx.beginPath();
+      for(const f of foodItems){
+        if(f.water)continue;
+        const fx=pixel(f.x),fy=pixel(f.z);
+        ctx.moveTo(fx+2.1,fy);ctx.arc(fx,fy,2.1,0,Math.PI*2);
+      }
+      ctx.fill();
+      ctx.fillStyle='#c5dee2';
+      ctx.beginPath();
+      for(const f of foodItems){
+        if(!f.water)continue;
+        const fx=pixel(f.x),fy=pixel(f.z);
+        ctx.moveTo(fx+2.1,fy);ctx.arc(fx,fy,2.1,0,Math.PI*2);
+      }
+      ctx.fill();
+    }
   }
 
   // 6. Contested gold & stone basins (subtle amber/slate pips)
-  for(const res of detail?detail.resources.filter(r=>r.type==='gold'||r.type==='stone').map(r=>({...r,x:r.x/worldSize+.5,y:r.z/worldSize+.5})):carto.minerals){
+  for(const res of detail?(detail.resources||[]).filter(r=>r.type==='gold'||r.type==='stone').map(r=>({...r,x:r.x/worldSize+.5,y:r.z/worldSize+.5})):carto.minerals){
     const rx=res.x*size,ry=res.y*size;
     ctx.fillStyle=res.type==='gold'?'#e7bd56':'#cbd0c8';
     ctx.beginPath();ctx.arc(rx,ry,2.8,0,Math.PI*2);ctx.fill();
+  }
+  if(detail){
+    const drawDiamond=(dx,dy,r,fill)=>{
+      ctx.fillStyle='rgba(20,28,22,0.72)';
+      ctx.beginPath();ctx.moveTo(dx,dy-(r+1.2));ctx.lineTo(dx+(r+1.2),dy);ctx.lineTo(dx,dy+(r+1.2));ctx.lineTo(dx-(r+1.2),dy);ctx.closePath?.();ctx.fill();
+      ctx.fillStyle=fill;
+      ctx.beginPath();ctx.moveTo(dx,dy-r);ctx.lineTo(dx+r,dy);ctx.lineTo(dx,dy+r);ctx.lineTo(dx-r,dy);ctx.closePath?.();ctx.fill();
+    };
+    for(const shrine of detail.shrines||[])drawDiamond(pixel(shrine.x),pixel(shrine.z),3.4,'#e8d69c');
+    for(const relic of detail.relics||[])drawDiamond(pixel(relic.x),pixel(relic.z),3.0,'#ffe268');
   }
 
   // 7. Subtle royal war-map parchment border frame & cardinal compass ticks

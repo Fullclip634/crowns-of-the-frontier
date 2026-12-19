@@ -314,7 +314,7 @@ export function terrain(material,u){
   }
   const strataWarp=sin(worldPos.x.mul(.19)).mul(1.5).add(cos(worldPos.z.mul(.19)).mul(1.5));
   const strata=float(.84).add(sin(worldPos.y.mul(6.4).add(strataWarp)).mul(.20)).add(cos(worldPos.y.mul(15.2).add(strataWarp.mul(1.7))).mul(.08));
-  const ledgeDust=smoothstep(.72,.93,worldNormalY);
+  const ledgeDust=isVolcanic?smoothstep(.66,.91,worldNormalY):smoothstep(.72,.93,worldNormalY);
   let rawRock;
   if(isVolcanic){
     // Multi-frequency jagged basalt fractures broken into localized magma pockets (matches WebGL2).
@@ -427,8 +427,8 @@ export function terrain(material,u){
     const pavingViewDelta=normalMap(vec3(pavingBump.mul(.5).add(.5),1.0),vec2(1.0)).sub(normalViewGeometry);
     material.normalNode=normalize(blendedView.add(pavingViewDelta));
   }else material.normalNode=null;
-  const wetSurface=wetness.mul(float(.35).add(max(terrainRoad,max(terrainPaving,weights.z)).mul(.65)));
   if(u.grassArm.value){
+    const wetSurface=wetness.mul(float(.35).add(max(terrainRoad,max(terrainPaving,weights.z)).mul(.65)));
     const armAccum=Fn(()=>{
       const accum=vec2(0).toVar();
       const wSum=float(0).toVar();

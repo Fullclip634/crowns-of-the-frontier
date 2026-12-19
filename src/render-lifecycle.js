@@ -16,6 +16,8 @@ export function releaseRenderers(view){
   view.unitOcclusion?.dispose();
   view.flightEffects?.dispose();
   view.attackEffects?.dispose();
+  view.terrainDetails?.dispose?.();
+  view.terrainDetails=null;
   view.bloomPipeline?.dispose?.();
   view.bloomPipeline=null;
   view.webglBloomPipeline?.dispose?.();

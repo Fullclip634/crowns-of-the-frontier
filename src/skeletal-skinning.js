@@ -182,13 +182,13 @@ export function resolveUnitClip(entity,gait){
   const mounted=Boolean(def?.role==='cavalry'||entity.type==='paladin');
   const blend=gait?.blend??Number(Boolean(entity.moving));
   if(blend>0.08){
-    const charging=Boolean(entity.order?.type==='attack'||entity.order?.type==='attackMove'||entity.target);
+    const charging=Boolean(entity.order?.type==='attack'||entity.order?.type==='attackmove'||entity.order?.type==='attackMove'||entity.target||entity.lastCombatTargetId);
     if(mounted)return 'cavalry_charge';
     return charging?'charge':'walk';
   }
   if(mounted)return 'cavalry_idle';
   if(entity.order?.type==='gather'||entity.order?.type==='build'||entity.order?.type==='repair')return 'gather';
-  if((entity.cooldown??0)>0&&entity.order?.type==='attack')return 'attack';
+  if((entity.cooldown??0)>0&&(entity.order?.type==='attack'||entity.lastCombatTargetId)&&def?.role!=='ranged'&&def?.role!=='siege')return 'attack';
   return 'idle';
 }
 
@@ -268,7 +268,9 @@ export function sampleUnitSkeletalRotation(view,joint,entity,out){
   // Synchronize locomotion clips to the exact stride phase so footsteps remain locked
   const phase=(clipName==='walk'||clipName==='charge'||clipName==='cavalry_charge')
     ? ((gait?.phase??(view.clock*8.5+(entity.id||0)*0.7))/(Math.PI*2))
-    : ((view.clock*0.5)+(entity.id||0)*0.17);
+    : clipName==='attack'
+      ? (1-Math.min(1,Math.max(0,(entity.cooldown||0)/(UNITS[entity.type]?.cooldown||1.2))))
+      : ((view.clock*0.5)+(entity.id||0)*0.17);
   if(!sampleSkeletalClip(clipName,boneName,phase,out))return false;
   if(clipName==='walk'||clipName==='charge'||clipName==='cavalry_charge'){
     const scale=Math.min(1,Math.max(0,blend));

@@ -20,12 +20,12 @@ function shapes(view,root){
   };
 }
 
-function staticBounds(root){
+function staticBounds(root,includePier=false){
   const bounds=new THREE.Box3(),box=new THREE.Box3(),local=new THREE.Matrix4();
   root.updateMatrixWorld(true);
   const inverse=root.matrixWorld.clone().invert();
   const visit=node=>{
-    if(node.userData.windmill||node.userData.dockPier||node.userData.flag)return;
+    if(node.userData.windmill||(!includePier&&node.userData.dockPier)||node.userData.flag)return;
     if(node.isMesh){
       if(!node.geometry.boundingBox)node.geometry.computeBoundingBox();
       local.multiplyMatrices(inverse,node.matrixWorld);
@@ -156,8 +156,10 @@ export function addRegionalBanners(view,root,e){
 
 export function matchRegionalAgeHeight(root,early,limit=1.24){
   if(!early)return;
-  const previous=staticBounds(early.template).getSize(new THREE.Vector3()).y*early.scale;
-  const current=staticBounds(root).getSize(new THREE.Vector3()).y;
+  const prevBox=staticBounds(early.template);
+  const includePier=prevBox.isEmpty();
+  const previous=(includePier?staticBounds(early.template,true):prevBox).getSize(new THREE.Vector3()).y*(early.scale||1);
+  const current=staticBounds(root,includePier).getSize(new THREE.Vector3()).y*(root.scale.y||1);
   if(current>.5)root.scale.y*=Math.min(limit,Math.max(1,previous/current));
 }
 

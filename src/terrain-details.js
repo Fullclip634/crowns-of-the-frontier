@@ -781,6 +781,7 @@ export class TerrainDetails{
         disposedGeos.add(mesh.geometry);
         mesh.geometry.dispose();
       }
+      if(mesh.isInstancedMesh)mesh.dispose();
     }
     const disposedMats=new Set();
     for(const mat of this.fogMaterials||[]){
@@ -789,6 +790,8 @@ export class TerrainDetails{
         mat.dispose();
       }
     }
+    this.cliffWallMeshes=[];
+    this.mountainMeshes=[];
     this.fogMaterials=[];
   }
 }

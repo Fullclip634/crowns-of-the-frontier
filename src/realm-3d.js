@@ -481,7 +481,7 @@ export function installRealm3D(WorldView){
     }
   };
   p.render=function(dt,menu){
-    animateWater(this);
+    animateWater(this,dt);
     updateBridgeVisibility(this,menu);
     if(this.materials.glow)this.materials.glow.emissiveIntensity=1.48+Math.sin(this.clock*7.2)*.28+Math.sin(this.clock*13.7)*.12;
     for(const [id,slot]of this.fallSlots||[]){const fall=this.treeFalls?.get(id);if(!fall)continue;const matrix=forestTransform(this,slot.base,id,false,fall);for(const part of slot.parts){part.setMatrixAt(slot.index,matrix);markInstancePrefix(part);}}
