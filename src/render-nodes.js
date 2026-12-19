@@ -3,7 +3,7 @@ import {MeshStandardNodeMaterial as ThreeStandardNodeMaterial,MeshBasicNodeMater
 import {bloom} from 'three/addons/tsl/display/BloomNode.js';
 import {configureCompatibilityShadow} from './compatibility-depth.js';
 export {WebGPURenderer,PMREMGenerator,ClippingGroup,RenderPipeline} from 'three/webgpu';
-import {Fn,If,attribute,varying,texture,textureLoad,reference,uniformArray,uv,vec2,vec3,vec4,mat3,mat4,int,ivec2,float,instanceIndex,instanceColor,positionGeometry,positionLocal,positionView,positionWorld,normalLocal,normalViewGeometry,normalView,positionViewDirection,cameraViewMatrix,cameraWorldMatrix,diffuseColor,materialColor,materialRoughness,materialOpacity,output,normalMap,mix,clamp,min,max,abs,dot,smoothstep,exp,pow,sin,cos,fract,floor,reflect,normalize,step,interleavedGradientNoise,vogelDiskSample,screenCoordinate,renderGroup,pass} from 'three/tsl';
+import {Fn,If,attribute,varying,texture,textureLoad,reference,uniformArray,uv,vec2,vec3,vec4,mat3,mat4,int,ivec2,float,instanceIndex,instanceColor,positionGeometry,positionLocal,positionView,positionWorld,normalLocal,normalViewGeometry,normalView,positionViewDirection,cameraViewMatrix,cameraWorldMatrix,diffuseColor,materialColor,materialRoughness,materialOpacity,output,normalMap,mix,clamp,min,max,abs,dot,smoothstep,exp,pow,sin,cos,fract,floor,reflect,normalize,step,dFdx,dFdy,interleavedGradientNoise,vogelDiskSample,screenCoordinate,renderGroup,pass} from 'three/tsl';
 
 const compatibilityPCF=Fn(({depthTexture,shadowCoord,shadow,depthLayer},builder)=>{
   const mapSize=reference('mapSize','vec2',shadow).setGroup(renderGroup),radius=reference('radius','float',shadow).setGroup(renderGroup),spread=radius.div(mapSize.x);
@@ -170,6 +170,10 @@ const sample=(holder,coords=uv(),fallback=white)=>{
   const node=texture(holder.value||fallback,coords);
   node.onRenderUpdate(()=>{node.value=holder.value||fallback;});return node;
 };
+const sampleGrad=(holder,coords,dx,dy,fallback=white)=>{
+  const node=texture(holder.value||fallback,coords).grad(dx,dy);
+  node.onRenderUpdate(()=>{node.value=holder.value||fallback;});return node;
+};
 
 export function terrain(material,u){
   const scale=value(u.scale,'vec3'),worldPos=varying(positionGeometry);
@@ -194,13 +198,38 @@ export function terrain(material,u){
   const shoreMix=isShore?max(shore,terrainBeach):shore;
   const mixed=mix(baseMix,vec3(0,1,0),clamp(terrainRoad.mul(.78).add(shoreMix.mul(.68)),0,.94));
   const lowDetail=!!u.lowDetail;
+  // Precompute screen-space gradients unconditionally before weight branching.
+  const grassDx=dFdx(coords[0]),grassDy=dFdy(coords[0]);
+  const soilDx=dFdx(coords[1]),soilDy=dFdy(coords[1]);
+  const rockTopUv=coords[2];
+  const rockDx=dFdx(rockTopUv),rockDy=dFdy(rockTopUv);
+  const worldDx=dFdx(worldPos),worldDy=dFdy(worldPos);
+  const rotDx=d=>vec2(d.x.mul(.836).sub(d.y.mul(.548)),d.x.mul(.548).add(d.y.mul(.836)));
   const grassRaw=lowDetail
     ? sample(u.grass,coords[0].mul(.52)).rgb
-    : mix(sample(u.grass,coords[0].mul(1.18)).rgb,sample(u.grass,rotUv(coords[0].mul(.21)).add(vec2(.19,.43))).rgb,.42);
+    : (()=>{
+      const grassMicro=sample(u.grass,coords[0].mul(1.18)).rgb;
+      const grassMeso=sample(u.grass,rotUv(coords[0].mul(.21)).add(vec2(.19,.43))).rgb;
+      const grassMacro=sample(u.grass,coords[0].mul(.052).add(vec2(.61,.27))).rgb;
+      return mix(mix(grassMicro,grassMeso,.42),grassMacro,.18);
+    })();
   const grassSample=clamp(grassRaw.sub(.5).mul(1.44).add(.5),.05,1.42);
   const soilSample=lowDetail
     ? sample(u.soil,coords[1].mul(.55)).rgb
-    : mix(sample(u.soil,coords[1]).rgb,sample(u.soil,rotUv(coords[1].mul(.19)).add(vec2(.31,.17))).rgb,.44);
+    : (isVolcanic||isLimestoneVale)
+      ? mix(sample(u.soil,coords[1]).rgb,sample(u.soil,rotUv(coords[1].mul(.19)).add(vec2(.31,.17))).rgb,.44)
+      : Fn(()=>{
+        const out=vec3(.5).toVar();
+        const needSoil=isShore?mixed.y.greaterThan(.005).or(terrainBeach.greaterThan(.01)):mixed.y.greaterThan(.005);
+        If(needSoil,()=>{
+          out.assign(mix(
+            sampleGrad(u.soil,coords[1],soilDx,soilDy).rgb,
+            sampleGrad(u.soil,rotUv(coords[1].mul(.19)).add(vec2(.31,.17)),rotDx(soilDx.mul(.19)),rotDx(soilDy.mul(.19))).rgb,
+            .44,
+          ));
+        });
+        return out;
+      })();
   const needTriplanar=!lowDetail||Boolean(u.grassNormal.value);
   let triW=null;
   if(needTriplanar){
@@ -209,11 +238,19 @@ export function terrain(material,u){
   }
   const rockSample=lowDetail
     ? sample(u.rock,coords[2]).rgb
-    : (()=>{
-      const rockTop=mix(sample(u.rock,coords[2]).rgb,sample(u.rock,rotUv(coords[2].mul(2.45)).add(vec2(.23,.41))).rgb,.44);
-      const rockSideX=sample(u.rock,worldPos.zy.mul(.088)).rgb;
-      const rockSideZ=sample(u.rock,worldPos.xy.mul(.088).add(vec2(.37,.19))).rgb;
-      return rockSideX.mul(triW.x).add(rockTop.mul(triW.y)).add(rockSideZ.mul(triW.z));
+    : Fn(()=>{
+      const out=vec3(.5).toVar();
+      If(mixed.z.greaterThan(.005),()=>{
+        const rockTop=mix(
+          sampleGrad(u.rock,rockTopUv,rockDx,rockDy).rgb,
+          sampleGrad(u.rock,rotUv(rockTopUv.mul(2.45)).add(vec2(.23,.41)),rotDx(rockDx.mul(2.45)),rotDx(rockDy.mul(2.45))).rgb,
+          .44,
+        );
+        const rockSideX=sampleGrad(u.rock,worldPos.zy.mul(.088),worldDx.zy.mul(.088),worldDy.zy.mul(.088)).rgb;
+        const rockSideZ=sampleGrad(u.rock,worldPos.xy.mul(.088).add(vec2(.37,.19)),worldDx.xy.mul(.088),worldDy.xy.mul(.088)).rgb;
+        out.assign(rockSideX.mul(triW.x).add(rockTop.mul(triW.y)).add(rockSideZ.mul(triW.z)));
+      });
+      return out;
     })();
   const lumaWeights=vec3(.3,.59,.11);
   const sampleLuma=vec3(dot(grassSample,lumaWeights),dot(soilSample,lumaWeights),dot(rockSample,lumaWeights).add(.16));
@@ -282,7 +319,11 @@ export function terrain(material,u){
   if(isVolcanic){
     // Multi-frequency jagged basalt fractures broken into localized magma pockets (matches WebGL2).
     const fq=worldPos.xz.mul(.34).add(vec2(worldPos.y.mul(.42),worldPos.y.mul(-.36)));
-    const fw=fq.add(vec2(sin(fq.x.mul(2.1).add(cos(fq.y.mul(1.9)))).mul(.42),cos(fq.y.mul(2.3).sub(sin(fq.x.mul(2.0)))).mul(.42)));
+    const fWarp=vec2(
+      sin(fq.x.mul(2.1).add(cos(fq.y.mul(1.9)))).mul(.72).add(cos(fq.y.mul(4.3).sub(fq.x.mul(3.1))).mul(.28)),
+      cos(fq.y.mul(2.3).sub(sin(fq.x.mul(2.0)))).mul(.72).add(sin(fq.x.mul(4.1).add(fq.y.mul(3.3))).mul(.28)),
+    );
+    const fw=fq.add(fWarp.mul(.58));
     const jag=sin(fw.x.mul(5.7).sub(fw.y.mul(4.9))).mul(.16).add(cos(fw.x.mul(8.3).add(fw.y.mul(7.1))).mul(.09));
     const ridgeA=abs(sin(fw.x.mul(1.65).add(fw.y.mul(1.05)).add(jag)).add(cos(fw.x.mul(.92).sub(fw.y.mul(1.75)).sub(jag))));
     const ridgeB=abs(sin(fw.x.mul(3.4).sub(fw.y.mul(2.5)).add(jag.mul(1.4))).add(cos(fw.y.mul(3.1).add(fw.x.mul(2.2)))));
@@ -306,9 +347,20 @@ export function terrain(material,u){
   const baseTerrainColor=grassCol.mul(weights.x).add(soilCol.mul(weights.y)).add(rockCol.mul(weights.z));
   const pavingHolder=u.paving||u.rock;
   const pavingUv=worldPos.xz.mul(.36);
-  const pavingTex=lowDetail
-    ? sample(pavingHolder,pavingUv).rgb
-    : mix(sample(pavingHolder,pavingUv).rgb,sample(pavingHolder,rotUv(pavingUv.mul(.31)).add(vec2(.41,.19))).rgb,.22);
+  const pavingDx=worldDx.xz.mul(.36),pavingDy=worldDy.xz.mul(.36);
+  const pavingTex=Fn(()=>{
+    const out=vec3(.5).toVar();
+    If(terrainPaving.greaterThan(.01),()=>{
+      if(lowDetail){
+        out.assign(sampleGrad(pavingHolder,pavingUv,pavingDx,pavingDy).rgb);
+      }else{
+        const pBase=sampleGrad(pavingHolder,pavingUv,pavingDx,pavingDy).rgb;
+        const pVar=sampleGrad(pavingHolder,rotUv(pavingUv.mul(.31)).add(vec2(.41,.19)),rotDx(pavingDx.mul(.31)),rotDx(pavingDy.mul(.31))).rgb;
+        out.assign(mix(pBase,pVar,.22));
+      }
+    });
+    return out;
+  })();
   const pavingLuma=dot(pavingTex,lumaWeights);
   const pavingAo=mix(.72,1.04,smoothstep(.16,.68,pavingLuma));
   const mortar=float(1).sub(smoothstep(.18,.44,pavingLuma));
@@ -323,29 +375,92 @@ export function terrain(material,u){
   const cloudMod=lowDetail?vec3(1):cloudLightNode(worldPos.xz,atm,1);
   material.colorNode=mix(materialColor.rgb,color,value(u.amount).mul(float(1).sub(packedGround))).mul(rainDarken).mul(cloudMod);
   const rockCoordHigh=uv().mul(scale.z.mul(6.5));
+  const rockHighDx=dFdx(rockCoordHigh),rockHighDy=dFdy(rockCoordHigh);
   if(u.grassNormal.value){
-    const grassNorm=sample(u.grassNormal,coords[0].mul(.42),flat).rgb;
-    const soilNorm=sample(u.soilNormal,coords[1].mul(.55),flat).rgb;
-    const rockNormTop=sample(u.rockNormal,rockCoordHigh,flat).rgb;
-    const rockNormX=sample(u.rockNormal,worldPos.zy.mul(.088),flat).rgb;
-    const rockNormZ=sample(u.rockNormal,worldPos.xy.mul(.088).add(vec2(.37,.19)),flat).rgb;
-    const rockNorm=rockNormX.mul(triW.x).add(rockNormTop.mul(triW.y)).add(rockNormZ.mul(triW.z));
-    material.normalNode=normalMap(grassNorm.mul(weights.x).add(soilNorm.mul(weights.y)).add(rockNorm.mul(weights.z)),vec2(mix(.68,.96,weights.z).mul(float(1).sub(terrainPaving.mul(.45)))));
+    const gsNorm=Fn(()=>{
+      const accum=vec3(0).toVar();
+      const wSum=float(0).toVar();
+      If(weights.x.greaterThan(.005),()=>{
+        const gNorm=mix(
+          sampleGrad(u.grassNormal,coords[0],grassDx,grassDy,flat).rgb,
+          sampleGrad(u.grassNormal,coords[0].mul(.17),grassDx.mul(.17),grassDy.mul(.17),flat).rgb,
+          .44,
+        );
+        accum.addAssign(gNorm.mul(weights.x));
+        wSum.addAssign(weights.x);
+      });
+      If(weights.y.greaterThan(.005),()=>{
+        const sNorm=mix(
+          sampleGrad(u.soilNormal,coords[1],soilDx,soilDy,flat).rgb,
+          sampleGrad(u.soilNormal,coords[1].mul(.19),soilDx.mul(.19),soilDy.mul(.19),flat).rgb,
+          .40,
+        );
+        accum.addAssign(sNorm.mul(weights.y));
+        wSum.addAssign(weights.y);
+      });
+      return wSum.greaterThan(.001).select(accum.div(wSum),vec3(.5,.5,1));
+    })();
+    const gsWeight=weights.x.add(weights.y);
+    const gsView=normalMap(gsNorm,vec2(float(.68).mul(float(1).sub(terrainPaving.mul(.55)))));
+    const blendedView=Fn(()=>{
+      const out=gsView.toVar();
+      If(weights.z.greaterThan(.005),()=>{
+        // Ben Golus Whiteout triplanar normal mapping in world space (matches WebGL2).
+        const rockRelief=float(1).sub(terrainPaving.mul(.55));
+        const tnYRaw=sampleGrad(u.rockNormal,rockCoordHigh,rockHighDx,rockHighDy,flat).rgb.mul(2).sub(1);
+        const tnXRaw=sampleGrad(u.rockNormal,worldPos.zy.mul(.088),worldDx.zy.mul(.088),worldDy.zy.mul(.088),flat).rgb.mul(2).sub(1);
+        const tnZRaw=sampleGrad(u.rockNormal,worldPos.xy.mul(.088).add(vec2(.37,.19)),worldDx.xy.mul(.088),worldDy.xy.mul(.088),flat).rgb.mul(2).sub(1);
+        const tnY=vec3(tnYRaw.xy.mul(rockRelief),tnYRaw.z);
+        const tnX=vec3(tnXRaw.xy.mul(rockRelief),tnXRaw.z);
+        const tnZ=vec3(tnZRaw.xy.mul(rockRelief),tnZRaw.z);
+        const wNormX=vec3(abs(tnX.z).mul(worldNormal.x),tnX.y.add(worldNormal.y),tnX.x.add(worldNormal.z));
+        const wNormY=vec3(tnY.x.add(worldNormal.x),abs(tnY.z).mul(worldNormal.y),tnY.y.negate().add(worldNormal.z));
+        const wNormZ=vec3(tnZ.x.add(worldNormal.x),tnZ.y.add(worldNormal.y),abs(tnZ.z).mul(worldNormal.z));
+        const rockWorldN=normalize(wNormX.mul(triW.x).add(wNormY.mul(triW.y)).add(wNormZ.mul(triW.z)));
+        const rockViewN=normalize(rockWorldN.transformDirection(cameraViewMatrix));
+        const rockShare=weights.z.div(max(gsWeight.add(weights.z),.001));
+        out.assign(normalize(mix(gsView,rockViewN,rockShare)));
+      });
+      return out;
+    })();
+    const pavingBump=clamp(vec2(dFdx(pavingLuma),dFdy(pavingLuma)).mul(10.0),vec2(-.48),vec2(.48)).mul(smoothstep(.08,.38,terrainPaving));
+    const pavingViewDelta=normalMap(vec3(pavingBump.mul(.5).add(.5),1.0),vec2(1.0)).sub(normalViewGeometry);
+    material.normalNode=normalize(blendedView.add(pavingViewDelta));
   }else material.normalNode=null;
+  const wetSurface=wetness.mul(float(.35).add(max(terrainRoad,max(terrainPaving,weights.z)).mul(.65)));
   if(u.grassArm.value){
-    const grassArmSample=sample(u.grassArm,coords[0].mul(.17));
-    const soilArmSample=sample(u.soilArm,coords[1].mul(.19));
-    const rockArmSample=sample(u.rockArm,rockCoordHigh);
-    const armAo=grassArmSample.r.mul(weights.x).add(soilArmSample.r.mul(weights.y)).add(rockArmSample.r.mul(weights.z));
-    const armRough=grassArmSample.g.mul(weights.x).add(soilArmSample.g.mul(weights.y)).add(rockArmSample.g.mul(weights.z));
+    const armAccum=Fn(()=>{
+      const accum=vec2(0).toVar();
+      const wSum=float(0).toVar();
+      If(weights.x.greaterThan(.005),()=>{
+        accum.addAssign(sampleGrad(u.grassArm,coords[0].mul(.17),grassDx.mul(.17),grassDy.mul(.17)).rg.mul(weights.x));
+        wSum.addAssign(weights.x);
+      });
+      If(weights.y.greaterThan(.005),()=>{
+        accum.addAssign(sampleGrad(u.soilArm,coords[1].mul(.19),soilDx.mul(.19),soilDy.mul(.19)).rg.mul(weights.y));
+        wSum.addAssign(weights.y);
+      });
+      If(weights.z.greaterThan(.005),()=>{
+        const rockArmTop=sampleGrad(u.rockArm,rockCoordHigh,rockHighDx,rockHighDy).rg;
+        const rockArmX=sampleGrad(u.rockArm,worldPos.zy.mul(.088),worldDx.zy.mul(.088),worldDy.zy.mul(.088)).rg;
+        const rockArmZ=sampleGrad(u.rockArm,worldPos.xy.mul(.088).add(vec2(.37,.19)),worldDx.xy.mul(.088),worldDy.xy.mul(.088)).rg;
+        accum.addAssign(rockArmX.mul(triW.x).add(rockArmTop.mul(triW.y)).add(rockArmZ.mul(triW.z)).mul(weights.z));
+        wSum.addAssign(weights.z);
+      });
+      return wSum.greaterThan(.001).select(accum.div(wSum),vec2(1,.85));
+    })();
+    const armAo=armAccum.r;
+    const armRough=armAccum.g;
     const shoreRough=mix(armRough,.30,shore.mul(.62));
     const roughness=clamp(isSnow?mix(shoreRough,.44,.38):shoreRough,.22,1);
     const pavingRough=mix(.92,.62,smoothstep(.22,.78,pavingLuma));
     const baseRough=materialRoughness.mul(mix(roughness,pavingRough,terrainPaving));
-    const wetSurface=wetness.mul(float(.35).add(max(terrainRoad,max(terrainPaving,weights.z)).mul(.65)));
     material.roughnessNode=clamp(mix(baseRough,.22,wetSurface.mul(.74)),.16,1);
     material.aoNode=mix(1,armAo,.65).mul(mix(1,pavingAo,terrainPaving.mul(.85)));
-  }else{material.roughnessNode=null;material.aoNode=null;}
+  }else{
+    material.roughnessNode=null;
+    material.aoNode=null;
+  }
   material.needsUpdate=true;
 }
 

@@ -124,11 +124,12 @@ function buildForest(view){
         const source=part.material;
         if(!materials.has(source)){const cloned=shadeBattlefieldFog(source.clone(),view);materials.set(source,cloned);}
         const mesh=new THREE.InstancedMesh(part.geometry,materials.get(source),entries.length);mesh.count=0;mesh.castShadow=part.userData.foliageDetail!=='closed leaf tips';mesh.receiveShadow=true;mesh.frustumCulled=false;mesh.userData.treeIds=ids;mesh.userData.model3d={kind:'resource',type:'wood'};
-        mesh.userData.foliageSway=leafy.has(source)||source===view.materials.snow;
+        const isLeaf=leafy.has(source)||source===view.materials.jungleLeaf;
+        mesh.userData.foliageSway=isLeaf||source===view.materials.snow;
         // One forest built from a single canopy still reads as rows of copies.
         // A small per-tree tint breaks that up without new geometry, and it is
         // derived from the tree id so it never changes between frames.
-        if(leafy.has(part.material)){for(let i=0;i<entries.length;i++)mesh.setColorAt(i,tints[i]);if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;}
+        if(isLeaf){for(let i=0;i<entries.length;i++)mesh.setColorAt(i,tints[i]);if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;}
         view.objects.add(mesh);parts.push(mesh);
       });
       sets.push({parts,ids});

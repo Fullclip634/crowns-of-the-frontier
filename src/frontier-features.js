@@ -460,10 +460,11 @@ export function buildFrontierFeatures(view){
   return state;
 }
 
-export function updateFrontierFeatures(view){
+export function updateFrontierFeatures(view,dt=0.016){
   const state=view.frontierFeatures;
   if(!state)return;
   const t=view.clock||0;
+  const step=Math.min(0.1,Math.max(0,Number.isFinite(dt)?dt:0.016));
   const reduced=Boolean(view.settings?.reducedMotion);
 
   // Scroll waterfall rushing whitewater sheet continuously downward!
@@ -488,14 +489,14 @@ export function updateFrontierFeatures(view){
   // Gently drift glacial ice floes downstream along winter rivers!
   if(!reduced&&state.iceFloes.length){
     for(const item of state.iceFloes){
-      item.z+=item.speed*.016;
+      item.z+=item.speed*step;
       if(item.z>item.maxZ)item.z=item.minZ;
       const mid=item.channel.center+Math.sin(item.z*item.channel.frequency)*item.channel.bend;
       const bob=Math.sin(t*1.7+item.phase)*.035;
       const underBridge=item.spans.some(s=>Math.abs(item.z-spanZ(s))<4.5);
       item.mesh.visible=!underBridge;
       item.mesh.position.set(mid+item.offset,0.04+bob,item.z);
-      item.mesh.rotation.y+=0.0015;
+      item.mesh.rotation.y+=0.09*step;
     }
   }
 

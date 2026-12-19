@@ -9,6 +9,9 @@ const GARMENT_TINT={
   villager:[1.02,.98,.87],spearman:[.78,.68,.53],swordsman:[.72,.65,.60],
   archer:[.61,.72,.51],marksman:[.69,.60,.47],knight:[.71,.67,.62],
   scout:[.93,.95,.88],outrider:[.77,.60,.50],sentinel:[.73,.73,.66],ironbreaker:[.66,.69,.74],
+  skirmisher:[.74,.69,.56],halberdier:[.70,.68,.60],champion:[.68,.64,.62],arbalester:[.58,.67,.54],
+  paladin:[.76,.72,.62],chukonu:[.62,.74,.64],firelancer:[.78,.58,.46],
+  hero_alder:[.72,.74,.80],hero_sun:[.86,.74,.52],hero_raven:[.64,.56,.62],hero_iron:[.62,.62,.66],hero_jade:[.54,.76,.66],
   monk:[.91,.82,.69],king:[.88,.77,.66],
 };
 const FIELD_FABRIC={
@@ -23,6 +26,12 @@ const HORSE_COAT={
   knight:new THREE.Color(0x584337).toArray(),
   scout:new THREE.Color(0x817568).toArray(),
   outrider:new THREE.Color(0x744531).toArray(),
+  paladin:new THREE.Color(0xe6dfd3).toArray(),
+  firelancer:new THREE.Color(0x4b3328).toArray(),
+  hero_alder:new THREE.Color(0xdcd6ca).toArray(),
+  hero_sun:new THREE.Color(0xb88f5e).toArray(),
+  hero_raven:new THREE.Color(0x2f2928).toArray(),
+  hero_jade:new THREE.Color(0x6e4736).toArray(),
 };
 
 

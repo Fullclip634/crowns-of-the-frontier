@@ -1,7 +1,7 @@
 import {captureFog,restoreFog} from './fog-snapshot.js';
 import {LIMESTONE_VALE,LEGACY_VALE,LEGACY_VALE_SIZE,isLimestoneVale,valeCliffAt,valeBuildBlocked} from './limestone-vale.js';
 import {buildLimestoneScenario} from './limestone-scenario.js';
-import {EPIC_TERRAIN_RULES_VERSION,MEDIEVAL_EXPANSION_RULES_VERSION,IMPERIAL_UPGRADES_RULES_VERSION,STARTING_SETTLEMENT_RULES_VERSION,SIMULATION_RULES_VERSION} from './replay.js';
+import {EPIC_TERRAIN_RULES_VERSION,MEDIEVAL_EXPANSION_RULES_VERSION,IMPERIAL_UPGRADES_RULES_VERSION,STARTING_SETTLEMENT_RULES_VERSION,WORLD_POLISH_RULES_VERSION,SIMULATION_RULES_VERSION} from './replay.js';
 import {isUnitUpgradeTech,unitUpgradePrerequisitesMet,unitUpgradeSpec} from './unit-upgrades.js';
 import {setupEndlessCitadel,spawnEndlessWave} from './endless-siege.js';
 import {retireDeadUnits} from './dead-unit-cleanup.js';
@@ -44,7 +44,7 @@ import {installMedievalMechanics,seedSacredRelics} from './medieval-mechanics.js
 import {tickHeroesAndWonders,awardHeroExperience,wonderPowerFor,HERO_DEFS,isHeroUnit,triggerHeroSkill,heroAttackMultiplier,heroArmorBonus} from './heroes.js';
 import {closestCandidates} from './closest-candidates.js';
 import {navalPairClearance,separationUnitVector,resolveNavalSpacing,navalDestinationOccupied} from './naval-spacing.js';
-import {BATTLEFIELD_LAYOUT_VERSION,replaceSkirmishStone,spaceStartingBuildings} from './battlefield-start.js';
+import {BATTLEFIELD_LAYOUT_VERSION,replaceSkirmishStone,replaceSkirmishDeposits,spaceStartingBuildings} from './battlefield-start.js';
 import {unitAttackRange,ensureGuardPost,applyRallyOrder,alertNearbyDefenders,pickCombatTarget,pickBuildingTarget} from './combat-targeting.js';
 
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -282,13 +282,15 @@ export class Simulation {
     const clusters=[[-57,15,'wood',20,true],[-13,49,'wood',22,true],[-53,51,'food',7,true],[-24,15,'gold',5,true],[-57,30,'stone',5,true],[-58,-32,'wood',25,false],[-25,-40,'gold',7,false],[-16,-16,'stone',6,false],[-14,13,'food',7,false],[-65,64,'wood',18,false]];
     const edgeLimit=this.halfWorld-5;
     const equalizeStone=!mission&&m==='skirmish'&&this.simulationRules>=STARTING_SETTLEMENT_RULES_VERSION;
+    const equalizeAll=!mission&&m==='skirmish'&&this.simulationRules>=WORLD_POLISH_RULES_VERSION;
     const plannedVeins=[];
     for(const [x,z,type,count,local]of clusters)for(const sign of [1,-1])for(let i=0;i<count;i++){
       const bx=local?x*sign+(sign===1?dx0:dx1):x*sign*mapScale,bz=local?z*sign+(sign===1?dz0:dz1):z*sign*mapScale;
       const nx=clamp(bx+(this.rng()-.5)*(type==='wood'?18:7),-edgeLimit,edgeLimit),nz=clamp(bz+(this.rng()-.5)*(type==='wood'?18:7),-edgeLimit,edgeLimit);
       if(type==='wood'&&reservedStartingLand(this,nx,nz))continue;
       const point={x:nx,z:nz};
-      const vein=equalizeStone&&local&&type==='stone'?{owner:sign===1?0:1,point}:null;
+      const trackDeposit=equalizeAll&&local&&(type==='stone'||type==='gold'||type==='food')||equalizeStone&&local&&type==='stone';
+      const vein=trackDeposit?{owner:sign===1?0:1,type,amount:type==='food'?350:1800,point}:null;
       if(vein)plannedVeins.push(vein);
       if(this.entities.some(e=>e.kind==='building'&&distance(e,point)<e.r+3)||this.isWater(nx,nz)||this.startClearing(nx,nz))continue;
       const resource=this.addNaturalResource(type,nx,nz,type==='wood'?220:type==='food'?350:1800);
@@ -297,7 +299,21 @@ export class Simulation {
     const span=145*mapScale;
     for(let i=0;i<28;i++){const x=(this.rng()-.5)*span,z=(this.rng()-.5)*span;if(!this.isWater(x,z)&&!reservedStartingLand(this,x,z)&&!this.startClearing(x,z)&&!this.entities.some(e=>e.kind==='building'&&distance(e,{x,z})<e.r+5))this.addNaturalResource('wood',x,z,240);}
     if(this.options.map==='winter')for(let i=0;i<85;i++){const x=(this.rng()-.5)*span,z=(this.rng()-.5)*span;if(!reservedStartingLand(this,x,z)&&!this.startClearing(x,z)&&!this.entities.some(e=>e.kind==='building'&&distance(e,{x,z})<e.r+6))this.addNaturalResource('wood',x,z,260);}
-    if(this.options.map==='canyon')for(let i=0;i<18;i++){const x=(this.rng()-.5)*28*mapScale,z=(this.rng()-.5)*65*mapScale;this.addNaturalResource(i%2?'stone':'gold',x,z,2200);}
+    if(this.options.map==='canyon'){
+      if(this.simulationRules>=WORLD_POLISH_RULES_VERSION){
+        for(let i=0;i<18;i++){
+          const type=i%2?'stone':'gold';
+          let placed=false;
+          for(let attempt=0;attempt<18&&!placed;attempt++){
+            const x=(this.rng()-.5)*28*mapScale,z=(this.rng()-.5)*65*mapScale;
+            if(this.isWater(x,z)||this.startClearing(x,z))continue;
+            if(this.entities.some(e=>e.hp>0&&((e.kind==='building'&&distance(e,{x,z})<e.r+3)||(e.kind==='resource'&&!e.water&&(e.type==='gold'||e.type==='stone')&&distance(e,{x,z})<3.0))))continue;
+            this.addNaturalResource(type,x,z,2200);
+            placed=true;
+          }
+        }
+      }else for(let i=0;i<18;i++){const x=(this.rng()-.5)*28*mapScale,z=(this.rng()-.5)*65*mapScale;this.addNaturalResource(i%2?'stone':'gold',x,z,2200);}
+    }
     // New biomes carry their own economy: arid/volcanic/highland worlds are
     // mineral rich and timber poor, woodlands and valleys reverse that. The
     // amounts use the same seeded RNG, so replays and saves stay deterministic.
@@ -309,6 +325,15 @@ export class Simulation {
           const x=(this.rng()-.5)*140*mapScale,z=(this.rng()-.5)*140*mapScale;
           if(this.isWater(x,z)||reservedStartingLand(this,x,z)||this.startClearing(x,z)||this.entities.some(e=>e.kind==='building'&&distance(e,{x,z})<e.r+4))continue;
           this.addNaturalResource(type,x,z,type==='wood'?220:type==='food'?350:1800);
+        }
+        if(this.simulationRules>=WORLD_POLISH_RULES_VERSION&&extra<0){
+          const pool=this.entities.filter(e=>e.hp>0&&e.kind==='resource'&&!e.water&&e.type===type&&e.startDeposit===undefined&&e.startForest===undefined&&!this.spawnPositions.some(p=>distance(e,p)<38));
+          const removeCount=Math.min(pool.length,type==='wood'?Math.round(-extra*14):-extra);
+          for(let i=0;i<removeCount&&pool.length>0;i++){
+            const pick=Math.floor(this.rng()*pool.length);
+            pool[pick].hp=0;
+            pool.splice(pick,1);
+          }
         }
       }
     }
@@ -324,10 +349,14 @@ export class Simulation {
     plantStartingForests(this);
     groupFieldForests(this);
     if(!mission)applyMapGeography(this);
-    if(plannedVeins.length)replaceSkirmishStone(this,plannedVeins);
+    if(plannedVeins.length){
+      if(equalizeAll)replaceSkirmishDeposits(this,plannedVeins);
+      else replaceSkirmishStone(this,plannedVeins);
+    }
     const legacyDeerMaps=[...EPIC_FRONTIER_MAPS,'timbervale','oakhold','threecrowns','frostvale','ironring','sunderedpass'];
     const livingDeerMaps=[...legacyDeerMaps,'highlands','valley','desert','winter','rivers','woodland','riverland','blackwood','bastion'];
-    if(!mission&&m!=='tutorial'&&(legacyDeerMaps.includes(this.options.map)||(this.simulationRules>=MEDIEVAL_EXPANSION_RULES_VERSION&&livingDeerMaps.includes(this.options.map))))seedDeerHerds(this);
+    const worldPolishDeerMaps=[...livingDeerMaps,'tundra','highland','archipelago','ironpass','coast','canyon'];
+    if(!mission&&m!=='tutorial'&&(legacyDeerMaps.includes(this.options.map)||(this.simulationRules>=MEDIEVAL_EXPANSION_RULES_VERSION&&livingDeerMaps.includes(this.options.map))||(this.simulationRules>=WORLD_POLISH_RULES_VERSION&&worldPolishDeerMaps.includes(this.options.map))))seedDeerHerds(this);
     seedCountrysideLivestock(this);
     seedSacredRelics(this);
     if(m==='koth'){
@@ -684,7 +713,8 @@ export class Simulation {
   tacticalEnabled(){return this.options.tacticalTerrain===true||this.options.tacticalTerrain!==false&&this.mapSupportsTacticalTerrain();}
   terrainCombatMultiplier(e,target,role){
     if(!this.tacticalEnabled()||!e||!target)return 1;
-    const phase=this.tacticalPhase(),a=tacticalHeight(this.options.map,this.options.seed,e.x,e.z,phase),b=tacticalHeight(this.options.map,this.options.seed,target.x,target.z,phase);
+    const phase=this.tacticalPhase(),flat=this.simulationRules>=WORLD_POLISH_RULES_VERSION?this.spawnPositions:null;
+    const a=tacticalHeight(this.options.map,this.options.seed,e.x,e.z,phase,flat),b=tacticalHeight(this.options.map,this.options.seed,target.x,target.z,phase,flat);
     return highGroundMultiplier(a,b,{siege:role==='siege'||target.kind==='building'});
   }
   attackDamage(e,target){const d=e.kind==='unit'?UNITS[e.type]:BUILDINGS[e.type],p=this.players[e.owner],role=d.role,rangedLand=role==='ranged'&&!d.naval,meleeLand=!d.naval&&role!=='ranged'&&role!=='siege';const upg=e.kind==='unit'?unitUpgradeSpec(this,e.owner,e.type):null;let n=(d.damage||0)+(upg?.damageBonus||0);if(d.naval)n*=1+(p.tech.seamanship||0)*.2;

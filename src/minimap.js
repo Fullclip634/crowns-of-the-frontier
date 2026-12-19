@@ -2,6 +2,8 @@ import {WORLD} from './data.js';
 import {cameraMapBox} from './map-geometry.js';
 import {campaignMapMarker} from './campaigns.js';
 import {bridgeSpans,spanZ,spanOuterHalfWidth} from './bridge-layout.js';
+import {terrainRoadPaths} from './terrain-layout.js';
+import {LEGACY_VALE,VALE_ART,LEGACY_VALE_ART,isLimestoneVale} from './limestone-vale.js';
 import {terrainBiome,isSnowBiome,isVolcanicBiome,treePalette} from './terrain-biomes.js';
 import {minimapFilterStyle} from './tactical-ux.js';
 
@@ -22,6 +24,39 @@ function paintBridges(ctx,map,coord,scale){
   }
 }
 
+function paintValeCliffs(ctx,map,coord,scale){
+  if(!isLimestoneVale(map))return;
+  const list=map===LEGACY_VALE?LEGACY_VALE_ART:VALE_ART;
+  ctx.save?.();
+  for(const site of list){
+    if(site.follow)continue;
+    const x=coord(site.x),y=coord(site.z),w=Math.max(2,site.width*scale),d=Math.max(2,site.depth*scale);
+    ctx.save?.();ctx.translate?.(x,y);if(site.angle)ctx.rotate?.(-site.angle);
+    ctx.fillStyle='#4a4b43';ctx.fillRect(-w/2,-d/2,w,d);
+    ctx.fillStyle='#8c8879';ctx.fillRect(-w*.42,-d*.42,w*.76,d*.76);
+    ctx.restore?.();
+  }
+  ctx.restore?.();
+}
+
+function paintRoads(ctx,land,coord,scale){
+  if(!land||typeof terrainRoadPaths!=='function')return;
+  let paths;try{paths=terrainRoadPaths(land);}catch{return;}
+  if(!paths?.length)return;
+  const prevCap=ctx.lineCap,prevJoin=ctx.lineJoin,prevStroke=ctx.strokeStyle,prevWidth=ctx.lineWidth;
+  ctx.save?.();
+  ctx.strokeStyle='rgba(176,154,116,0.48)';
+  ctx.lineCap='butt';ctx.lineJoin='round';
+  for(const road of paths){
+    const pts=road.points;if(!pts||pts.length<2)continue;
+    ctx.lineWidth=Math.max(1.1,(road.local?1.8:2.8)*scale);
+    ctx.beginPath();
+    for(let i=0;i<pts.length;i++){const px=coord(pts[i].x),py=coord(pts[i].z);if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);}
+    ctx.stroke();
+  }
+  ctx.restore?.();
+  ctx.lineCap=prevCap;ctx.lineJoin=prevJoin;ctx.strokeStyle=prevStroke;ctx.lineWidth=prevWidth;
+}
 function paintBarriers(ctx,sim,coord,scale){
   const barriers=sim?.barriers;
   if(!barriers?.length)return;
@@ -98,7 +133,9 @@ export function renderReliefBase(bctx,size,sim,view){
       }
     }
     bctx.putImageData(img,0,0);
+    paintRoads(bctx,land,coord,scale);
     paintBridges(bctx,map,coord,scale);
+    paintValeCliffs(bctx,map,coord,scale);
     paintBarriers(bctx,sim,coord,scale);
     return true;
   }
@@ -107,7 +144,9 @@ export function renderReliefBase(bctx,size,sim,view){
     bctx.strokeStyle='#5d9298';bctx.lineWidth=channel.width*2*scale;bctx.lineCap='butt';bctx.beginPath();
     for(let z=-half;z<=half;z+=2){const x=coord(channel.center+Math.sin(z*channel.frequency)*channel.bend),y=coord(z);if(z===-half)bctx.moveTo(x,y);else bctx.lineTo(x,y);}bctx.stroke();
   }
+  paintRoads(bctx,land,coord,scale);
   paintBridges(bctx,map,coord,scale);
+  paintValeCliffs(bctx,map,coord,scale);
   paintBarriers(bctx,sim,coord,scale);
   return false;
 }

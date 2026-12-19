@@ -348,7 +348,7 @@ export function drawBattlePreviewCanvas(ctx,{map,worldSize=480,seed=2026,size=26
   }
 
   // 6. Contested gold & stone basins (subtle amber/slate pips)
-  for(const res of detail?detail.resources.filter(r=>r.type!=='wood').map(r=>({...r,x:r.x/worldSize+.5,y:r.z/worldSize+.5})):carto.minerals){
+  for(const res of detail?detail.resources.filter(r=>r.type==='gold'||r.type==='stone').map(r=>({...r,x:r.x/worldSize+.5,y:r.z/worldSize+.5})):carto.minerals){
     const rx=res.x*size,ry=res.y*size;
     ctx.fillStyle=res.type==='gold'?'#e7bd56':'#cbd0c8';
     ctx.beginPath();ctx.arc(rx,ry,2.8,0,Math.PI*2);ctx.fill();
@@ -367,7 +367,7 @@ export function drawBattlePreviewCanvas(ctx,{map,worldSize=480,seed=2026,size=26
  * Generates a crisp 48x48 inline SVG mini cartographic map thumbnail for Skirmish Hub biome cards,
  * showing each map's real biome tone, rivers/bridges, woodland glades, and mountain ridges.
  */
-export function mapPreviewSvg(map){
+export function mapPreviewSvg(map,worldSize=null){
   const biome=terrainBiome(map),trees=treePalette(map),carto=mapCartography(map);
   const snow=isSnowBiome(map),volcanic=isVolcanicBiome(map),arid=isAridBiome(map);
   const bg=map==='winter'?'#b7c4b2':biome.map;
@@ -384,7 +384,8 @@ export function mapPreviewSvg(map){
   }
 
   // Water channels & stone/timber bridges
-  const channels=waterChannels(map),jungle=isJungleBiome(map),wSize=160;
+  const largeDefaults=new Set(['timbervale','bastion','ironpass','blackwood','ironring','sunderedpass','oakhold','threecrowns','emberroad','frostvale','waterfallgorge','frostfallsiege','deepwoodravine','templelagoon','ironfall']);
+  const channels=waterChannels(map),jungle=isJungleBiome(map),wSize=Number.isFinite(worldSize)&&worldSize>0?worldSize:(largeDefaults.has(map)?240:160);
   if(channels.length){
     const waterCol=volcanic?'#8a6a54':snow?'#7ca6b8':jungle?'#48c2b8':'#5ea0ad';
     for(const ch of channels){

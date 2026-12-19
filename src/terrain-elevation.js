@@ -40,7 +40,34 @@ export function terrainRelief(map,x,z,phase){
   return broadRelief(map,x,z,phase)+biomeProfile(map).strength*detail+scree;
 }
 
-export function tacticalHeight(map,seed,x,z,phase=terrainPhase(seed)){return broadRelief(map,x,z,phase);}
+const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
+
+export function tacticalHeight(map,seed,x,z,phase=terrainPhase(seed),settlements=null){
+  let h=broadRelief(map,x,z,phase);
+  // Match Landscape.heightAt() settlement flattening so flat starting bases
+  // never produce phantom high-ground combat or vision swings.
+  if(settlements?.length&&!isLimestoneVale(map)){
+    let settleBlend=1;
+    for(const point of settlements){
+      const dx=x-point.x,dz=z-point.z,d=Math.hypot(dx,dz);
+      if(d<72){
+        const angle=Math.atan2(dz,dx),warp=1+.15*Math.sin(angle*2+phase)+.10*Math.cos(angle*3-phase);
+        settleBlend=Math.min(settleBlend,smooth(12,48,d*warp));
+      }
+    }
+    h=.65+(h-.65)*settleBlend;
+  }
+  return h;
+}
+
+export function localReferenceHeight(map,seed,x,z,phase=terrainPhase(seed),settlements=null,radius=16){
+  return (
+    tacticalHeight(map,seed,x+radius,z,phase,settlements)+
+    tacticalHeight(map,seed,x-radius,z,phase,settlements)+
+    tacticalHeight(map,seed,x,z+radius,phase,settlements)+
+    tacticalHeight(map,seed,x,z-radius,phase,settlements)
+  )*.25;
+}
 
 // Elevation gameplay belongs to the new cliff/mesa biomes. The seven legacy
 // maps keep their published, regression-tested combat, fog and speed numbers.

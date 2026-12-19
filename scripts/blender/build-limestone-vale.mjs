@@ -4,7 +4,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const blenderExe = process.env.BLENDER_EXE || path.join(root, '.tools', 'blender-4.5.14-windows-x64', 'blender.exe');
+const blenderExe = process.env.BLENDER_BIN || process.env.BLENDER_EXE || path.join(root, '.tools', 'blender-4.5.14-windows-x64', 'blender.exe');
 const scriptPath = path.join(root, 'scripts', 'blender', 'author-limestone-vale.py');
 const outputGlb = path.join(root, 'src', 'assets3d', 'limestone-vale.glb');
 

@@ -59,7 +59,7 @@ test('Phase 2 terrain shading includes cobblestone plazas, triplanar rock normal
       mat.onBeforeCompile(shader);
       assert.match(shader.fragmentShader,/frontierTerrainpaving/,'samples real cobblestone texture');
       assert.match(shader.fragmentShader,/frontierVolcanicFissure/,'uses domain-warped organic volcanic fractures');
-      assert.match(shader.fragmentShader,/rockNormX \* triW\.x \+ rockNormTop \* triW\.y \+ rockNormZ \* triW\.z/,'uses triplanar cliff normals');
+      assert.match(shader.fragmentShader,/wNormX \* triW\.x \+ wNormY \* triW\.y \+ wNormZ \* triW\.z/,'uses Ben Golus Whiteout triplanar cliff normals');
       assert.match(shader.fragmentShader,/reflectedLight\.indirectDiffuse \*= terrainAo/,'wires ARM micro-AO into indirect diffuse');
       assert.equal(shader.uniforms.frontierTerrainpaving.value,surfaces.paving.color);
       // Verify active terrain samplers stay <= 12 (plus map + shadow + fog <= 15 <= 16 WebGPU/WebGL2 compatibility ceiling).

@@ -93,13 +93,13 @@ export function biomeCliffGeometry(map,{performance=false}={}){
   const highlands=map==='highlands'&&loaded.cliffs.get('highlands');
   if(highlands)return highlands.clone();
   if(performance)return null;
-  const style=isVolcanicBiome(map)?'volcanic':(isAridBiome(map)||['desert','canyon'].includes(map))?'arid':'meadow';
+  const style=isVolcanicBiome(map)?'volcanic':(isAridBiome(map)||map==='canyon')?'arid':'meadow';
   const geo=loaded.cliffs.get(style)||loaded.cliffs.get('meadow');
   return geo?geo.clone():null;
 }
 
 function cliffWallStyle(map){
-  return isVolcanicBiome(map)?'volcanic':isSnowBiome(map)?'snow':(isAridBiome(map)||map==='desert')?'arid':'meadow';
+  return isVolcanicBiome(map)?'volcanic':isSnowBiome(map)?'snow':isAridBiome(map)?'arid':'meadow';
 }
 
 export function biomeCliffWallGeometry(map){
@@ -128,7 +128,7 @@ export function biomeCliffSpurGeometry(map){
 
 export function biomeCliffCapGeometry(map){
   if(!loaded?.cliffCaps?.size||isVolcanicBiome(map))return null;
-  const style=isSnowBiome(map)?'snow':(isAridBiome(map)||map==='desert')?'arid':'meadow';
+  const style=isSnowBiome(map)?'snow':isAridBiome(map)?'arid':'meadow';
   const geo=loaded.cliffCaps.get(style)||loaded.cliffCaps.get('meadow');
   return geo?geo.clone():null;
 }
@@ -152,13 +152,13 @@ export function biomeMountainVariants(map){
 
 export function biomeBushGeometry(map){
   if(!loaded?.bushes?.size)return null;
-  const style=isSnowBiome(map)?'snow':(isAridBiome(map)||map==='desert')?'arid':'meadow';
+  const style=isSnowBiome(map)?'snow':isVolcanicBiome(map)?'meadow':isAridBiome(map)?'arid':'meadow';
   const geo=loaded.bushes.get(style)||loaded.bushes.get('meadow');
   return geo?geo.clone():null;
 }
 
 function landmarkStyle(map){
-  return isVolcanicBiome(map)?'volcanic':isSnowBiome(map)?'snow':(isAridBiome(map)||map==='desert')?'arid':'meadow';
+  return isVolcanicBiome(map)?'volcanic':isSnowBiome(map)?'snow':isAridBiome(map)?'arid':'meadow';
 }
 
 export function biomeRuinGeometry(map){

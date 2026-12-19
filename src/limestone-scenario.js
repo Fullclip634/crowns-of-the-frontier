@@ -41,7 +41,7 @@ function spawnValeWildlife(sim,point,map){
       deer.grazeTimer=1.8+i*1.1;deer.wandering=false;deer.wanderX=dx;deer.wanderZ=dz;
     }
   });
-  // 4. River Fish Shoals glistening along the winding turquoise river north & south of both fords
+  // 4. River Fish Shoals (decorative valley ambience; docks are disabled on Limestone Vale)
   for(const z of [-168,-142,-116,-88,-60,-32,32,58,82,132,158,178]){
     const riverMid=Math.sin(z*.028)*11;
     const fx=riverMid+(sim.rng()-.5)*4.2;

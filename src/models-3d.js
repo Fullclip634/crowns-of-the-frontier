@@ -10,7 +10,6 @@ import {biomeVolcanicTreeModel} from './biome-art.js';
 import {cloneEpicProp,epicPropRoot} from './epic-props-art.js';
 import {cloneImperialWildlifeProp} from './imperial-wildlife-art.js';
 import {bindWildlifeRig} from './wildlife-rig.js';
-import {shadeBattlefieldFog} from './fog-surface.js';
 
 const Y=new THREE.Vector3(0,1,0);
 function standard(color,extra={}){return standardMaterial({color,roughness:.85,...extra});}
@@ -553,14 +552,8 @@ export function treeModel(view,map,variant=0,far=false){
     if(jungle){
       // Dedicated neutral-white vertex-colored materials so Blender's sunlit golden-lime crowns & deep shadow
       // undersides render at 100% full color brilliance without double-darkening against legacy leaf tint!
-      const jLeaf=view.materials.jungleLeaf??=(()=>{
-        const m=standardMaterial({color:0x6ab352,roughness:.88,vertexColors:true});
-        shadeBattlefieldFog(m,view);return m;
-      })();
-      const jTrunk=view.materials.jungleTrunk??=(()=>{
-        const m=standardMaterial({color:0xffffff,roughness:.88,vertexColors:true});
-        shadeBattlefieldFog(m,view);return m;
-      })();
+      const jLeaf=view.materials.jungleLeaf??=standardMaterial({color:0x6ab352,roughness:.88,vertexColors:true});
+      const jTrunk=view.materials.jungleTrunk??=standardMaterial({color:0xffffff,roughness:.88,vertexColors:true});
       jungle.traverse(part=>{
         if(!part.isMesh)return;
         part.material=part.userData?.assetMaterial==='trunk'?jTrunk:jLeaf;

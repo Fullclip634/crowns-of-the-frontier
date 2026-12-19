@@ -7,16 +7,16 @@ const spans={
   archipelago:[{center:-40,halfLength:12},{center:40,halfLength:12}],
   waterfallgorge:[
     {center:0,z:0,halfLength:13,style:'stone'},
-    {center:4,z:46,halfLength:11,style:'timber'},
+    {center:8,z:46,halfLength:11,style:'timber'},
   ],
   frostfallsiege:[
     {center:-6,z:0,halfLength:13,style:'stone'},
-    {center:-1,z:46,halfLength:11,style:'timber'},
+    {center:0,z:46,halfLength:11,style:'timber'},
   ],
   templelagoon:[
     {center:-42,z:4,halfLength:13.5,style:'stone'},
     {center:24,z:0,halfLength:12.5,style:'stone'},
-    {center:28,z:46,halfLength:11,style:'timber'},
+    {center:30,z:46,halfLength:11,style:'timber'},
   ],
   ironfall:[
     {center:-14,z:0,halfLength:12.5,style:'stone'},

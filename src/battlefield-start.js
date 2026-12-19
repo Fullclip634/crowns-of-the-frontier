@@ -203,8 +203,12 @@ export function ensureStartingSupplies(sim){
 // Retain each planned opening vein that workers can reach. Replace blocked
 // ones close to their intended site on the same bank as the settlement.
 export function replaceSkirmishStone(sim,plannedVeins){
+  return replaceSkirmishDeposits(sim,plannedVeins.map(vein=>({type:'stone',amount:1800,...vein})));
+}
+
+export function replaceSkirmishDeposits(sim,plannedVeins){
   const {map}=sim.options;
-  for(const {owner,point,deposit} of plannedVeins){
+  for(const {owner,point,deposit,type='stone',amount=1800} of plannedVeins){
     const start=sim.spawnPositions[owner],bank=landBank(map,start.x,start.z);
     const grid=sim.grid(owner),region=settlementRegion(sim,grid,start);
     if(!region||deposit?.hp>0&&supplyApproach(sim,grid,region,deposit))continue;
@@ -217,13 +221,13 @@ export function replaceSkirmishStone(sim,plannedVeins){
         sim.barriers.some(barrier=>near(barrier,candidate,barrier.r+r+.5))||
         sim.entities.some(e=>e!==deposit&&e.hp>0&&((solidBuilding(e)&&near(e,candidate,e.r+3))||
           (solidResource(e)&&near(e,candidate,e.r+r+1)))))return false;
-      return supplyApproach(sim,grid,region,{...candidate,kind:'resource',type:'stone',r},true);
+      return supplyApproach(sim,grid,region,{...candidate,kind:'resource',type,r},true);
     });
     if(!reserve)continue;
     if(deposit?.hp>0){
       Object.assign(deposit,reserve);
       sim.revision++;
-    }else sim.addNaturalResource('stone',reserve.x,reserve.z,1800).startDeposit=owner;
+    }else sim.addNaturalResource(type,reserve.x,reserve.z,amount).startDeposit=owner;
   }
 }
 

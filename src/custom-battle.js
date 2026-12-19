@@ -1,5 +1,5 @@
 import {revealVisionCircle} from './vision-circle.js';
-import {tacticalHeight,elevationVisionBonus,biomeVisionModifier} from './terrain-elevation.js';
+import {tacticalHeight,localReferenceHeight,elevationVisionBonus,biomeVisionModifier} from './terrain-elevation.js';
 import {WORLD,FACTIONS,DIFFICULTIES,UNITS,BUILDINGS,seededRandom} from './data.js';
 import {AI_PACES,recordBaseAlarm} from './allied-ai.js';
 import {normalizePersonality} from './ai-personalities.js';
@@ -10,7 +10,7 @@ import {landBank,waterChannels} from './map-water.js';
 import {seedArchipelagoFish,seedWaterwayFish} from './ai-waterways.js';
 import {seedDeerHerds,seedCountrysideLivestock} from './wildlife.js';
 import {releaseHeldRelics,seedSacredRelics} from './medieval-mechanics.js';
-import {CITADEL_OBJECTIVES_RULES_VERSION,MEDIEVAL_EXPANSION_RULES_VERSION} from './replay.js';
+import {CITADEL_OBJECTIVES_RULES_VERSION,MEDIEVAL_EXPANSION_RULES_VERSION,WORLD_POLISH_RULES_VERSION} from './replay.js';
 import {applyMapGeography,finishStartingWoodlines} from './terrain-barriers.js';
 import {spawnHeroGeneral} from './heroes.js';
 import {clearStartingDeposits,clearStartingUnitPositions,ensureStartingSupplies,openStartingGateLanes,spaceStartingBuildings} from './battlefield-start.js';
@@ -54,7 +54,7 @@ function availableRelicCount(entities){
 }
 
 export function battlePreset(preset='2v2'){
-  const n=preset==='4v4'||preset==='ffa8'?8:preset==='3v3'?6:4,split=preset==='1v3'?1:n/2;
+  const n=preset==='1v1'?2:preset==='4v4'||preset==='ffa8'?8:preset==='3v3'?6:4,split=preset==='1v3'?1:n/2;
   return Array.from({length:8},(_,i)=>({enabled:i<n,name:i===0?'Your kingdom':`Kingdom ${i+1}`,faction:['alder','sun','raven','iron','jade'][i%5],team:preset.startsWith('ffa')?i+1:i<split?1:2,difficulty:'normal'}));
 }
 export function normalizeBattle(options){
@@ -273,7 +273,9 @@ function initializeBattle(sim){
   for(let i=0;i<scattered;i++){
     const x=(sim.rng()-.5)*(sim.worldSize-16),z=(sim.rng()-.5)*(sim.worldSize-16);
     if(sim.isWater(x,z)||reservedStartingLand(sim,x,z)||sim.startClearing(x,z)||sim.entities.some(e=>e.kind==='building'&&Math.hypot(e.x-x,e.z-z)<e.r+6))continue;
-    sim.addNaturalResource(i%19===0?'gold':i%23===0?'stone':'wood',x,z,i%19===0||i%23===0?2400:300);
+    const type=i%19===0?'gold':i%23===0?'stone':'wood';
+    if(sim.simulationRules>=WORLD_POLISH_RULES_VERSION&&type!=='wood'&&sim.spawnPositions.some(p=>Math.hypot(p.x-x,p.z-z)<45))continue;
+    sim.addNaturalResource(type,x,z,type==='wood'?300:2400);
   }
   plantStartingForests(sim);
   groupFieldForests(sim);
@@ -479,10 +481,15 @@ export function visibilityFor(sim,owner,explored,observer=false){
   if(observer){visible.fill(1);explored.fill(1);return visible;}
   const reveal=(e,r)=>{const c=sim.cell(e.x,e.z),rc=Math.ceil(r/2);revealVisionCircle(visible,explored,size,c.x,c.z,rc);};
   const shared=sim.options.mode==='custom'&&sim.options.shareVision;
-  const tactical=typeof sim.tacticalEnabled==='function'&&sim.tacticalEnabled(),phase=tactical?sim.tacticalPhase():0,originHeight=tactical?tacticalHeight(sim.options.map,sim.options.seed,0,0,phase):0,biomeBonus=tactical?biomeVisionModifier(sim.options.map):0;
+  const tactical=typeof sim.tacticalEnabled==='function'&&sim.tacticalEnabled(),phase=tactical?sim.tacticalPhase():0,polish=sim.simulationRules>=WORLD_POLISH_RULES_VERSION,originHeight=tactical&&!polish?tacticalHeight(sim.options.map,sim.options.seed,0,0,phase):0,biomeBonus=tactical?biomeVisionModifier(sim.options.map):0;
   const unitSight=e=>{
     let r=typeof sim.unitVision==='function'?sim.unitVision(e):(Number.isFinite(e.vision)?e.vision:UNITS[e.type].vision);
-    if(tactical)r=Math.max(6,r+elevationVisionBonus(tacticalHeight(sim.options.map,sim.options.seed,e.x,e.z,phase),originHeight)+biomeBonus);
+    if(tactical){
+      const flat=polish?sim.spawnPositions:null;
+      const unitH=tacticalHeight(sim.options.map,sim.options.seed,e.x,e.z,phase,flat);
+      const refH=polish?localReferenceHeight(sim.options.map,sim.options.seed,e.x,e.z,phase,flat):originHeight;
+      r=Math.max(6,r+elevationVisionBonus(unitH,refH)+biomeBonus);
+    }
     return r;
   };
   if(typeof sim.candidatesFor==='function'){

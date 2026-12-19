@@ -88,7 +88,7 @@ function jointAngle(view,m,e){
   if(m.type==='leg')return m.riding?Math.sin(phase)*blend*.025:walk*.46;
   if(m.type==='torso')return blend>.01?walk*.022:Math.sin(view.clock*1.7+e.id)*.009;
   if(m.type==='head')return blend>.01?-.018:Math.sin(view.clock*1.4+e.id)*.012;
-  if(m.type==='cape')return Math.sin(view.clock*2+e.id)*(.025+(view.weatherState?.intensity||0)*.035)+(e.moving?.07:0);
+  if(m.type==='cape')return Math.sin(view.clock*2+e.id)*(.025+(view.weatherState?.amount||0)*.035)+(e.moving?.07:0);
   if(m.type==='sail')return Math.sin(view.clock*1.5+e.id)*.035;
   if(m.type==='oar')return e.moving?Math.sin(view.clock*3+e.id)*.18*m.side:0;
   if(m.type==='ram')return 0;

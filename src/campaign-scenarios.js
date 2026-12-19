@@ -5,7 +5,7 @@ import {plantStartingForests} from './starting-forests.js';
 import {groupFieldForests} from './field-forests.js';
 import {seedDeerHerds} from './wildlife.js';
 import {seedWaterwayFish} from './ai-waterways.js';
-import {MEDIEVAL_EXPANSION_RULES_VERSION} from './replay.js';
+import {MEDIEVAL_EXPANSION_RULES_VERSION,WORLD_POLISH_RULES_VERSION} from './replay.js';
 import {waterChannels,waterFords} from './map-water.js';
 import {ravineRoadAt} from './terrain-layout.js';
 import {bridgeSpans,spanZ} from './bridge-layout.js';
@@ -521,6 +521,7 @@ export function buildActFourScenario(sim){
 
   plantStartingForests(sim);
   groupFieldForests(sim);
+  if(mode==='campaign14'&&sim.simulationRules>=WORLD_POLISH_RULES_VERSION)seedWaterwayFish(sim,{spacing:26,baseAmount:1600});
   const rng=seededRandom((sim.options.seed||2026)+9911);
   for(let i=0;i<140;i++){
     const x=(rng()-.5)*(sim.worldSize-18),z=(rng()-.5)*(sim.worldSize-18);
@@ -855,6 +856,7 @@ function buildActFiveScenario(sim){
   }
 
   // Every Act V citadel already carries rich sheltered inner deposits & woodland coves; skip redundant starting-forest bloat!
+  if(['campaign15','campaign16','campaign17'].includes(mode)&&sim.simulationRules>=WORLD_POLISH_RULES_VERSION)seedWaterwayFish(sim,{spacing:26,baseAmount:1600});
   const rng=seededRandom((sim.options.seed||2026)+9973);
   for(let i=0;i<(sim.players.length>4?40:65);i++){
     const x=(rng()-.5)*(sim.worldSize-18),z=(rng()-.5)*(sim.worldSize-18);

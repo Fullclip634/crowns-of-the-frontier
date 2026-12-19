@@ -11,10 +11,10 @@ const SEAM_BLEND_RADIUS=0.14;
 export function mapJointToBone(joint,entity=null){
   if(!joint||!joint.type)return null;
   const side=(joint.side??1)>=0?'R':'L';
-  const mounted=Boolean(joint.riding||entity?.type==='knight'||entity?.type==='scout'||entity?.type==='outrider');
+  const mounted=Boolean(joint.riding||UNITS[entity?.type]?.role==='cavalry'||entity?.type==='paladin');
   switch(joint.type){
     case 'torso':return mounted?'Rider_Torso':'Chest';
-    case 'head':return mounted?'Horse_Head':'Head';
+    case 'head':return mounted?(joint.riding?null:'Horse_Head'):'Head';
     case 'arm':return mounted?(side==='R'?'Rider_Arm_R':'UpperArm_L'):`UpperArm_${side}`;
     case 'forearm':return `Forearm_${side}`;
     case 'leg':return `Thigh_${side}`;
@@ -82,31 +82,48 @@ function extractClipBank(gltf){
   const qTmp=new THREE.Quaternion();
   for(const clip of gltf.animations||[]){
     const boneTracks=new Map();
+    const translationTracks=new Map();
     for(const track of clip.tracks||[]){
-      if(!track.name.endsWith('.quaternion'))continue;
-      const boneName=track.name.slice(0,-'.quaternion'.length);
-      const restInv=restByBone.get(boneName);
-      const raw=track.values;
-      const deltas=new Float32Array(raw.length);
-      for(let i=0;i<raw.length;i+=4){
-        qTmp.set(raw[i],raw[i+1],raw[i+2],raw[i+3]);
-        // Strip bind-pose rest orientation so sampling yields pure local pose delta
-        if(restInv)qTmp.premultiply(restInv);
-        qTmp.normalize();
-        deltas[i]=qTmp.x;
-        deltas[i+1]=qTmp.y;
-        deltas[i+2]=qTmp.z;
-        deltas[i+3]=qTmp.w;
+      if(track.name.endsWith('.quaternion')){
+        const boneName=track.name.slice(0,-'.quaternion'.length);
+        const restInv=restByBone.get(boneName);
+        const raw=track.values;
+        const deltas=new Float32Array(raw.length);
+        for(let i=0;i<raw.length;i+=4){
+          qTmp.set(raw[i],raw[i+1],raw[i+2],raw[i+3]);
+          // Strip bind-pose rest orientation so sampling yields pure local pose delta
+          if(restInv)qTmp.premultiply(restInv);
+          qTmp.normalize();
+          deltas[i]=qTmp.x;
+          deltas[i+1]=qTmp.y;
+          deltas[i+2]=qTmp.z;
+          deltas[i+3]=qTmp.w;
+        }
+        boneTracks.set(boneName,{
+          times:track.times,
+          values:deltas,
+        });
+      }else if(track.name.endsWith('.position')){
+        const boneName=track.name.slice(0,-'.position'.length);
+        const raw=track.values;
+        const deltas=new Float32Array(raw.length);
+        const x0=raw[0]||0,y0=raw[1]||0,z0=raw[2]||0;
+        for(let i=0;i<raw.length;i+=3){
+          deltas[i]=raw[i]-x0;
+          deltas[i+1]=raw[i+1]-y0;
+          deltas[i+2]=raw[i+2]-z0;
+        }
+        translationTracks.set(boneName,{
+          times:track.times,
+          values:deltas,
+        });
       }
-      boneTracks.set(boneName,{
-        times:track.times,
-        values:deltas,
-      });
     }
     clips.set(clip.name,{
       name:clip.name,
       duration:Math.max(clip.duration||0.001,0.001),
       tracks:boneTracks,
+      translations:translationTracks,
     });
   }
   return {
@@ -162,7 +179,7 @@ export function resolveUnitClip(entity,gait){
   if(!entity)return 'idle';
   if((entity.hp??1)<=0)return 'die';
   const def=UNITS[entity.type];
-  const mounted=Boolean(def?.role==='cavalry'||entity.type==='knight'||entity.type==='scout'||entity.type==='outrider');
+  const mounted=Boolean(def?.role==='cavalry'||entity.type==='paladin');
   const blend=gait?.blend??Number(Boolean(entity.moving));
   if(blend>0.08){
     const charging=Boolean(entity.order?.type==='attack'||entity.order?.type==='attackMove'||entity.target);
@@ -170,6 +187,8 @@ export function resolveUnitClip(entity,gait){
     return charging?'charge':'walk';
   }
   if(mounted)return 'cavalry_idle';
+  if(entity.order?.type==='gather'||entity.order?.type==='build'||entity.order?.type==='repair')return 'gather';
+  if((entity.cooldown??0)>0&&entity.order?.type==='attack')return 'attack';
   return 'idle';
 }
 
@@ -210,6 +229,28 @@ export function sampleSkeletalClip(clipName,boneName,normalizedTime,out){
   out.x=_eulerOut.x;
   out.y=_eulerOut.y;
   out.z=_eulerOut.z;
+  return true;
+}
+
+/** Zero-GC linear sampler returning local XYZ translation delta relative to frame 0. */
+export function sampleSkeletalTranslation(clipName,boneName,normalizedTime,out){
+  const clip=registry?.clips.get(clipName);
+  if(!clip)return false;
+  const track=clip.translations?.get(boneName);
+  if(!track||track.times.length===0)return false;
+  const times=track.times,vals=track.values,count=times.length;
+  const loop=clipName!=='die';
+  const norm=loop?(((normalizedTime%1)+1)%1):Math.min(1,Math.max(0,normalizedTime));
+  const t=norm*clip.duration;
+  if(t<=times[0]){out.x=vals[0];out.y=vals[1];out.z=vals[2];return true;}
+  if(t>=times[count-1]){const off=(count-1)*3;out.x=vals[off];out.y=vals[off+1];out.z=vals[off+2];return true;}
+  let lo=0,hi=count-1;
+  while(hi-lo>1){const mid=(lo+hi)>>1;if(times[mid]<=t)lo=mid;else hi=mid;}
+  const alpha=(t-times[lo])/Math.max(times[hi]-times[lo],1e-6);
+  const o0=lo*3,o1=hi*3;
+  out.x=vals[o0]+(vals[o1]-vals[o0])*alpha;
+  out.y=vals[o0+1]+(vals[o1+1]-vals[o0+1])*alpha;
+  out.z=vals[o0+2]+(vals[o1+2]-vals[o0+2])*alpha;
   return true;
 }
 

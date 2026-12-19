@@ -146,10 +146,11 @@ class PartBuilder:
                 bb = max(0.0, min(1.0, tint[2] * g))
                 loop[vc_layer] = (r, gg, bb, 1.0)
 
-    def box(self, role, cx, cy, cz, sx, sy, sz, rot_z=0.0, tint=(1.0, 1.0, 1.0), z_grad=0.0):
+    def box(self, role, cx, cy, cz, sx, sy, sz, rot_z=0.0, rot_y=0.0, tint=(1.0, 1.0, 1.0), z_grad=0.0):
         bm = self._bm(role)
         mat = (
             Matrix.Translation((cx, cy, cz))
+            @ Matrix.Rotation(rot_y, 4, "Y")
             @ Matrix.Rotation(rot_z, 4, "Z")
             @ Matrix.Diagonal((sx, sy, sz, 1.0))
         )
@@ -1003,7 +1004,7 @@ def build_feudal_iron_mill(mats, col):
     for i in range(4):
         a = i * math.pi * 0.5 + math.pi * 0.25
         b.rod("iron", (math.cos(a) * 1.46, 0.25 + math.sin(a) * 1.46, 4.05), (0.0, 0.25, 5.58), 0.07, segs=5)
-    b.box("darkwood", 0.0, -1.06, 4.25, 0.46, 1.26, 0.46)
+    b.box("darkwood", 0.0, -1.36, 4.25, 0.46, 1.56, 0.46)
     b.cylinder("iron", 0.0, -1.64, 4.08, 4.42, 0.22, 0.22, segs=8)
     # Attached stone granary wing
     b.box_z("stone", 1.42, 0.35, -0.46, 1.68, 1.34, 1.72)
@@ -1014,7 +1015,7 @@ def build_feudal_iron_mill(mats, col):
 
     rotor = bpy.data.objects.new(f"{key}:rotor", None)
     rotor["windmill"] = True
-    rotor.location = (0.0, -1.74, 4.25)
+    rotor.location = (0.0, -2.08, 4.25)
     rotor.parent = root
     col.objects.link(rotor)
     rb = PartBuilder(f"{key}:rotor", mats, parent=rotor)
@@ -1024,11 +1025,11 @@ def build_feudal_iron_mill(mats, col):
         ca, sa = math.cos(ang), math.sin(ang)
         rb.rod("darkwood", (0.0, 0.0, 0.0), (ca * 1.74, 0.0, sa * 1.74), 0.075, segs=5)
         rb.rod("iron", (ca * 0.34, 0.0, sa * 0.34), (ca * 1.66, 0.0, sa * 1.66), 0.045, segs=4)
-        # Sail paddle
+        # Sail paddle aligned cleanly to the angled arm in the XZ rotor plane
         sx_n, sz_n = -sa, ca
         cx_s = ca * 1.06 + sx_n * 0.24
         cz_s = sa * 1.06 + sz_n * 0.24
-        rb.box("canvas", cx_s, 0.03, cz_s, 1.18, 0.05, 0.46, rot_z=0.0)
+        rb.box("canvas", cx_s, 0.03, cz_s, 1.18, 0.05, 0.46, rot_y=-ang)
     _, rtris = rb.finalize(col, link_root=False)
     return root, tris + rtris
 
@@ -1344,7 +1345,7 @@ def build_castle_iron_mill(mats, col):
         ca, sa = math.cos(ang), math.sin(ang)
         sx_n, sz_n = -sa, ca
         rb.rod("darkwood", (0.0, 0.0, 0.0), (ca * 2.38, 0.0, sa * 2.38), 0.09, segs=5)
-        rb.box("canvas", ca * 1.44 + sx_n * 0.30, 0.04, sa * 1.44 + sz_n * 0.30, 1.56, 0.06, 0.58)
+        rb.box("canvas", ca * 1.44 + sx_n * 0.30, 0.04, sa * 1.44 + sz_n * 0.30, 1.56, 0.06, 0.58, rot_y=-ang)
     _, rtris = rb.finalize(col, link_root=False)
     return root, tris + rtris
 
@@ -1378,6 +1379,11 @@ def build_castle_iron_mine(mats, col):
     b.box_z("iron", -0.82, -1.35, 0.24, 0.92, 1.48, 0.94)
     b.box_z("gold", -0.68, -1.35, 0.88, 1.20, 0.88, 0.62)
     b.box_z("stone", -1.16, -1.35, 0.86, 1.12, 0.54, 0.62)
+    # Track rails & four iron flanged wheels supporting the ore cart
+    for ry in (-0.84, -1.86):
+        b.box_z("darkwood", -0.82, ry, 0.0, 0.10, 1.75, 0.14)
+        for wx in (-1.29, -0.35):
+            b.rod("iron", (wx, ry - 0.06, 0.17), (wx, ry + 0.06, 0.17), 0.17, segs=8)
     b.barrel(1.12, -1.35, 0.0)
     root, tris = b.finalize(col)
     return root, tris

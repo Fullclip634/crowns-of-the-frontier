@@ -1,12 +1,12 @@
 import {isLimestoneVale} from './limestone-vale.js';
-import {tacticalHeight,elevationVisionBonus,biomeVisionModifier} from './terrain-elevation.js';
+import {tacticalHeight,localReferenceHeight,elevationVisionBonus,biomeVisionModifier} from './terrain-elevation.js';
 import {UNITS,BUILDINGS,TECHS} from './data.js';
 import {disembarkSlots} from './disembark.js';
-import {bridgeFootprint} from './bridge-layout.js';
+import {bridgeFootprint,bridgeSpans} from './bridge-layout.js';
 import {navigationRegions} from './navigation.js';
 import {takeFromResource} from './resource-vision.js';
 import {seedArchipelagoFish,seedWaterwayFish,waterwayRegion} from './ai-waterways.js';
-import {MEDIEVAL_EXPANSION_RULES_VERSION,STARTING_SETTLEMENT_RULES_VERSION} from './replay.js';
+import {MEDIEVAL_EXPANSION_RULES_VERSION,STARTING_SETTLEMENT_RULES_VERSION,WORLD_POLISH_RULES_VERSION} from './replay.js';
 import {navalSpawnPoint,dockPierCenter,DOCK_PIER_RADIUS} from './naval-spacing.js';
 import {formationSlot} from './tactics.js';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -43,6 +43,7 @@ export function installFrontiers(Simulation){
     this.players.forEach(player=>{player.tech.seamanship??=0;});
     if(this.options.map==='archipelago')seedArchipelagoFish(this);
     if(['templelagoon','riverland','waterfallgorge','threecrowns','rivers'].includes(this.options.map)&&this.simulationRules>=MEDIEVAL_EXPANSION_RULES_VERSION)seedWaterwayFish(this);
+    if(['valley','frostfallsiege','ironfall'].includes(this.options.map)&&this.simulationRules>=WORLD_POLISH_RULES_VERSION)seedWaterwayFish(this);
     if(this.options.map==='coast'){
       // Recordings made before rules version 3 still start the Coast tutorial in Feudal.
       const teachAgeUp=this.options.mode==='tutorial'&&this.simulationRules>=3;
@@ -129,7 +130,7 @@ export function installFrontiers(Simulation){
       if(unit.type==='fishingboat')this.assignWorker(unit);
     }
   };
-  p.assignWorker=function(e){if(e.type==='fishingboat'){const region=this.options.map==='archipelago'?waterwayRegion(this,e):null;
+  p.assignWorker=function(e){if(e.type==='fishingboat'){const region=(this.options.map==='archipelago'||(this.simulationRules>=WORLD_POLISH_RULES_VERSION&&bridgeSpans(this.options.map).length>0))?waterwayRegion(this,e):null;
       const fish=this.nearest(e,t=>t.kind==='resource'&&t.water&&t.amount>0&&(region===null||region>0&&waterwayRegion(this,t,e.owner)===region));if(fish){e.gatherType='food';e.order={type:'gather',target:fish.id};e.path=[];}return;}original.assignWorker.call(this,e);};
   p.smartCommand=function(ids,target,x,z,append=false,attackMove=false,owner=0){
     if(!Number.isFinite(x)||!Number.isFinite(z)||Math.abs(x)>this.halfWorld||Math.abs(z)>this.halfWorld)return false;
@@ -185,10 +186,15 @@ export function installFrontiers(Simulation){
   p.canSee=function(owner,entity){
     if(this.options.mode==='custom'&&entity.kind==='building'&&this.revealedOwners?.includes(entity.owner))return true;
     const shared=this.options.mode==='custom'&&this.options.shareVision,key=shared?'team:'+this.players[owner].team:'owner:'+owner;
-    const tactical=typeof this.tacticalEnabled==='function'&&this.tacticalEnabled(),phase=tactical?this.tacticalPhase():0,originHeight=tactical?tacticalHeight(this.options.map,this.options.seed,0,0,phase):0,biomeBonus=tactical?biomeVisionModifier(this.options.map):0;
+    const tactical=typeof this.tacticalEnabled==='function'&&this.tacticalEnabled(),phase=tactical?this.tacticalPhase():0,polish=this.simulationRules>=WORLD_POLISH_RULES_VERSION,originHeight=tactical&&!polish?tacticalHeight(this.options.map,this.options.seed,0,0,phase):0,biomeBonus=tactical?biomeVisionModifier(this.options.map):0;
     const unitSight=e=>{
       let r=typeof this.unitVision==='function'?this.unitVision(e):(Number.isFinite(e.vision)?e.vision:UNITS[e.type].vision);
-      if(tactical)r=Math.max(6,r+elevationVisionBonus(tacticalHeight(this.options.map,this.options.seed,e.x,e.z,phase),originHeight)+biomeBonus);
+      if(tactical){
+        const flat=polish?this.spawnPositions:null;
+        const unitH=tacticalHeight(this.options.map,this.options.seed,e.x,e.z,phase,flat);
+        const refH=polish?localReferenceHeight(this.options.map,this.options.seed,e.x,e.z,phase,flat):originHeight;
+        r=Math.max(6,r+elevationVisionBonus(unitH,refH)+biomeBonus);
+      }
       return r;
     };
     if(this.sightCache?.time!==this.time||this.sightCache?.revision!==this.revision)this.sightCache={time:this.time,revision:this.revision,teams:new Map()};

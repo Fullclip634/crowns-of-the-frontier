@@ -113,9 +113,9 @@ export class TerrainDetails{
     this.entries=[];this.dummy=new THREE.Object3D();this.color=new THREE.Color();
     this.fogMaterials=[material];
 
-    const coastal=land.map==='coast'||land.map==='archipelago',highlands=land.map==='highlands';
+    const coastal=land.map==='coast'||land.map==='archipelago'||land.map==='templelagoon',highlands=land.map==='highlands';
     const rocky=isRockyBiome(land.map);
-    const palette=highlands&&cliffGeo?[0xbfc2ba,0xd2cdbf,0xa4ada1]:isVolcanicBiome(land.map)?[0x655d59,0x79716d,0x514e47]:isSnowBiome(land.map)?[0x929da7,0xbac4c6,0x747d87]:coastal?[0x9d9b88,0xb5af98,0x797b72]:isAridBiome(land.map)||['desert','canyon'].includes(land.map)?[0xc9ad7e,0xdcc59b,0x9e835c]:rocky?[0x9ca097,0xb3b7ad,0x7d8178]:[0xa7a99b,0xb9b9a7,0x808778];
+    const palette=highlands&&cliffGeo?[0xbfc2ba,0xd2cdbf,0xa4ada1]:isVolcanicBiome(land.map)?[0x655d59,0x79716d,0x514e47]:isSnowBiome(land.map)?[0x929da7,0xbac4c6,0x747d87]:coastal?[0x9d9b88,0xb5af98,0x797b72]:isAridBiome(land.map)||land.map==='canyon'?[0xc9ad7e,0xdcc59b,0x9e835c]:rocky?[0x9ca097,0xb3b7ad,0x7d8178]:[0xa7a99b,0xb9b9a7,0x808778];
     const settlements=land.settlements||[],campRadius=Math.min(28,land.worldSize*.145),mapEdge=land.half-4;
     const townDistance=(x,z)=>settlements.reduce((d,site)=>Math.min(d,Math.hypot(x-site.x,z-site.z)),Infinity);
     const validSite=(x,z,clearance)=>Math.abs(x)<=mapEdge&&Math.abs(z)<=mapEdge&&
@@ -758,5 +758,37 @@ export class TerrainDetails{
       triangles:count*(this.mesh.geometry.index?.count??this.mesh.geometry.attributes.position.count)/3,
       drawCalls:(count?1:0)+cliffDraws+mountainDraws+(this.ridgeCapMesh?1:0)+(bushCount?1:0)+(waystoneCount?1:0)+(ruinCount?1:0)+(logCount?1:0)+(spireCount?1:0),
     };
+  }
+
+  dispose(){
+    const meshes=[
+      this.mesh,
+      ...(this.cliffWallMeshes||[]).map(b=>b.mesh),
+      this.cliffSpurMesh,
+      this.ridgeCapMesh,
+      this.cliffCapMesh,
+      ...(this.mountainMeshes||[]).map(b=>b.mesh),
+      this.bushMesh,
+      this.waystoneMesh,
+      this.ruinMesh,
+      this.logMesh,
+      this.spireMesh,
+    ].filter(Boolean);
+    const disposedGeos=new Set();
+    for(const mesh of meshes){
+      mesh.parent?.remove(mesh);
+      if(mesh.geometry&&!disposedGeos.has(mesh.geometry)){
+        disposedGeos.add(mesh.geometry);
+        mesh.geometry.dispose();
+      }
+    }
+    const disposedMats=new Set();
+    for(const mat of this.fogMaterials||[]){
+      if(mat&&!disposedMats.has(mat)){
+        disposedMats.add(mat);
+        mat.dispose();
+      }
+    }
+    this.fogMaterials=[];
   }
 }

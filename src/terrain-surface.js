@@ -311,32 +311,41 @@ export function applyTerrainShading(material,land,quality,surfaces,dimensions,at
       diffuseColor.rgb *= rainDarken${cloudLightGlsl};`);
     shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`
       #ifdef USE_NORMALMAP_TANGENTSPACE
-      vec3 accumNormal = vec3(0.0);
-      float normalWeightSum = 0.0;
+      vec3 gsNormal = vec3(0.0);
+      float gsWeight = 0.0;
       if (terrainBlend.x > 0.005) {
         vec3 grassNorm = mix(textureGrad(frontierTerraingrassNormal, grassUv, grassDx, grassDy).xyz, textureGrad(frontierTerraingrassNormal, grassUv * 0.17, grassDx * 0.17, grassDy * 0.17).xyz, 0.44);
-        accumNormal += grassNorm * terrainBlend.x;
-        normalWeightSum += terrainBlend.x;
+        gsNormal += grassNorm * terrainBlend.x;
+        gsWeight += terrainBlend.x;
       }
       if (terrainBlend.y > 0.005) {
         vec3 soilNorm = mix(textureGrad(frontierTerrainsoilNormal, soilUv, soilDx, soilDy).xyz, textureGrad(frontierTerrainsoilNormal, soilUv * 0.19, soilDx * 0.19, soilDy * 0.19).xyz, 0.40);
-        accumNormal += soilNorm * terrainBlend.y;
-        normalWeightSum += terrainBlend.y;
+        gsNormal += soilNorm * terrainBlend.y;
+        gsWeight += terrainBlend.y;
       }
-      if (terrainBlend.z > 0.005) {
-        vec3 rockNormTop = textureGrad(frontierTerrainrockNormal, rockUv * 6.5, rockDx * 6.5, rockDy * 6.5).xyz;
-        vec3 rockNormX = textureGrad(frontierTerrainrockNormal, vTerrainWorldPos.zy * 0.088, worldDx.zy * 0.088, worldDy.zy * 0.088).xyz;
-        vec3 rockNormZ = textureGrad(frontierTerrainrockNormal, vTerrainWorldPos.xy * 0.088 + vec2(0.37, 0.19), worldDx.xy * 0.088, worldDy.xy * 0.088).xyz;
-        vec3 rockNorm = rockNormX * triW.x + rockNormTop * triW.y + rockNormZ * triW.z;
-        accumNormal += rockNorm * terrainBlend.z;
-        normalWeightSum += terrainBlend.z;
-      }
-      vec3 terrainNormal = normalWeightSum > 0.001 ? accumNormal / normalWeightSum : vec3(0.5, 0.5, 1.0);
+      vec3 terrainNormal = gsWeight > 0.001 ? gsNormal / gsWeight : vec3(0.5, 0.5, 1.0);
       terrainNormal = terrainNormal * 2.0 - 1.0;
-      terrainNormal.xy *= mix(0.68, 1.0, terrainBlend.z) * (1.0 - terrainPaving * 0.55);
-      vec2 pavingBump = vec2(dFdx(pavingLuma), dFdy(pavingLuma)) * 10.0;
-      terrainNormal.xy += clamp(pavingBump, vec2(-0.48), vec2(0.48)) * smoothstep(0.08, 0.38, terrainPaving);
-      normal = normalize(tbn * terrainNormal);
+      terrainNormal.xy *= 0.68 * (1.0 - terrainPaving * 0.55);
+      vec3 blendedViewNormal = normalize(tbn * terrainNormal);
+      if (terrainBlend.z > 0.005) {
+        // Ben Golus Whiteout triplanar normal mapping in world space (proper axis swizzle).
+        vec3 wn = normalize(vTerrainWorldNormal);
+        vec3 tnY = textureGrad(frontierTerrainrockNormal, rockUv * 6.5, rockDx * 6.5, rockDy * 6.5).xyz * 2.0 - 1.0;
+        vec3 tnX = textureGrad(frontierTerrainrockNormal, vTerrainWorldPos.zy * 0.088, worldDx.zy * 0.088, worldDy.zy * 0.088).xyz * 2.0 - 1.0;
+        vec3 tnZ = textureGrad(frontierTerrainrockNormal, vTerrainWorldPos.xy * 0.088 + vec2(0.37, 0.19), worldDx.xy * 0.088, worldDy.xy * 0.088).xyz * 2.0 - 1.0;
+        float rockRelief = 1.0 - terrainPaving * 0.55;
+        tnY.xy *= rockRelief; tnX.xy *= rockRelief; tnZ.xy *= rockRelief;
+        // Landscape top UV has +u=+x and +v=-z, so flip tnY.y onto world Z.
+        vec3 wNormX = vec3(abs(tnX.z) * wn.x, tnX.y + wn.y, tnX.x + wn.z);
+        vec3 wNormY = vec3(tnY.x + wn.x, abs(tnY.z) * wn.y, -tnY.y + wn.z);
+        vec3 wNormZ = vec3(tnZ.x + wn.x, tnZ.y + wn.y, abs(tnZ.z) * wn.z);
+        vec3 rockWorldNormal = normalize(wNormX * triW.x + wNormY * triW.y + wNormZ * triW.z);
+        vec3 rockViewNormal = normalize(mat3(viewMatrix) * rockWorldNormal);
+        float rockShare = terrainBlend.z / max(gsWeight + terrainBlend.z, 0.001);
+        blendedViewNormal = normalize(mix(blendedViewNormal, rockViewNormal, rockShare));
+      }
+      vec2 pavingBump = clamp(vec2(dFdx(pavingLuma), dFdy(pavingLuma)) * 10.0, vec2(-0.48), vec2(0.48)) * smoothstep(0.08, 0.38, terrainPaving);
+      normal = normalize(blendedViewNormal + tbn * vec3(pavingBump, 0.0));
       #endif`);
     shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
       float terrainAo = 1.0;
@@ -352,7 +361,10 @@ export function applyTerrainShading(material,land,quality,surfaces,dimensions,at
         armWeightSum += terrainBlend.y;
       }
       if (terrainBlend.z > 0.005) {
-        accumArm += textureGrad(frontierTerrainrockArm, rockUv * 6.5, rockDx * 6.5, rockDy * 6.5).rg * terrainBlend.z;
+        vec2 rockArmTop = textureGrad(frontierTerrainrockArm, rockUv * 6.5, rockDx * 6.5, rockDy * 6.5).rg;
+        vec2 rockArmX = textureGrad(frontierTerrainrockArm, vTerrainWorldPos.zy * 0.088, worldDx.zy * 0.088, worldDy.zy * 0.088).rg;
+        vec2 rockArmZ = textureGrad(frontierTerrainrockArm, vTerrainWorldPos.xy * 0.088 + vec2(0.37, 0.19), worldDx.xy * 0.088, worldDy.xy * 0.088).rg;
+        accumArm += (rockArmX * triW.x + rockArmTop * triW.y + rockArmZ * triW.z) * terrainBlend.z;
         armWeightSum += terrainBlend.z;
       }
       vec2 terrainArm = armWeightSum > 0.001 ? accumArm / armWeightSum : vec2(1.0, 0.85);
@@ -368,7 +380,7 @@ export function applyTerrainShading(material,land,quality,surfaces,dimensions,at
       roughnessFactor = clamp(mix(roughnessFactor, 0.22, wetSurface * 0.74), 0.16, 1.0);`);
     shader.fragmentShader=shader.fragmentShader.replace('#include <aomap_fragment>','#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= terrainAo;');
   };
-  material.customProgramCacheKey=()=>`frontier-terrain-v16:${land.map}:${land.renderSize}:${quality}`;
+  material.customProgramCacheKey=()=>`frontier-terrain-v17:${land.map}:${land.renderSize}:${quality}`;
   material.userData.surface='Locally bundled biome-authentic PBR grass, snow, sand, basalt, cobblestone and rocky terrain';
   material.needsUpdate=true;
 }

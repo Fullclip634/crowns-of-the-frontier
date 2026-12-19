@@ -12,7 +12,7 @@
 // `message(raw)` handler and a closed link through `close()`.
 import {Simulation} from './simulation.js';
 import {FACTIONS,MAPS} from './data.js';
-import {AI_HEALTH_LEVELS,normalizeBattle,visibilityFor} from './custom-battle.js';
+import {AI_HEALTH_LEVELS,BATTLE_SIZES,normalizeBattle,visibilityFor} from './custom-battle.js';
 import {BattleChat} from '../server/battle-chat.js';
 import {entityPerspective} from '../server/entity-perspective.js';
 import {projectileVisualEvents} from './projectile-combat.js';
@@ -203,7 +203,7 @@ export function createRoomCore({maxRooms=8,tickInterval=100}={}){
         if(rooms.size>=maxRooms)return send(ws,{type:'error',message:'All match slots are busy. Try again after a match finishes.'});
         const input=message.options||{},base={map:MAPS[input.map]?input.map:'highlands',seed:Number.isFinite(input.seed)?input.seed:2026};let options;
         if(input.mode==='custom'){options=normalizeBattle({...input,...base,multiplayer:true});if(options.slots.filter(slot=>slot.controller==='human').length<(options.hostSpectator?1:2))return send(ws,{type:'error',message:options.hostSpectator?'Open at least one Human slot for a friend.':'Choose at least two human slots for a multiplayer room.'});}
-        else options={...base,mode:['skirmish','regicide','dominion','wonder','tides','koth','deathmatch','siege'].includes(input.mode)?input.mode:'skirmish',difficulty:'normal'};
+        else options={...base,mode:['skirmish','regicide','dominion','wonder','tides','koth','deathmatch','siege'].includes(input.mode)?input.mode:'skirmish',difficulty:'normal',...(BATTLE_SIZES[input.mapSize]?{mapSize:input.mapSize}:{})};
         room={code:code(),options,players:[],created:now,slotDefaults:options.mode==='custom'?options.slots.map(({name,faction})=>({name,faction})):null};while(rooms.has(room.code))room.code=code();rooms.set(room.code,room);
         player={side:options.hostSpectator?options.slots.length:0,host:true,ready:true,protocol:Number(message.protocol)>=2?2:1,name:String(message.name||'Commander').slice(0,24),faction:FACTIONS[message.faction]?message.faction:'alder',token:randomHex(16),ws};room.players.push(player);
         if(custom(room)&&!options.hostSpectator){options.slots[0].name=player.name;options.slots[0].faction=player.faction;}

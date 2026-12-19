@@ -158,7 +158,8 @@ test('Medium and High WebGL2 terrain shaders weight-gate rock, soil, normal, and
     const medVolcanic=compile('volcanic','medium');
     assert.match(medVolcanic,/vec3 soilSample = mix\(texture2D\(frontierTerrainsoil/,'Volcanic keeps unconditional soilSample for ash-grass mix');
     const highHighlands=compile('highlands','high');
-    assert.match(highHighlands,/accumArm \+= textureGrad\(frontierTerrainrockArm, rockUv \* 6\.5, rockDx \* 6\.5, rockDy \* 6\.5/);
+    assert.match(highHighlands,/textureGrad\(frontierTerrainrockArm, rockUv \* 6\.5, rockDx \* 6\.5, rockDy \* 6\.5/);
+    assert.match(highHighlands,/rockArmX \* triW\.x \+ rockArmTop \* triW\.y \+ rockArmZ \* triW\.z/);
     assert.match(medHighlands,/vec2 rockDx = dFdx\(rockUv\), rockDy = dFdy\(rockUv\)[\s\S]*if \(terrainBlend\.z > 0\.005\) \{[\s\S]*textureGrad\(frontierTerrainrock/);
     assert.match(medHighlands,/textureGrad\(frontierTerrainrockNormal/);
     assert.match(medHighlands,/textureGrad\(frontierTerrainpaving/);

@@ -58,10 +58,10 @@ test('landBase water cache matches uncached grids and reuses resource data acros
 
 test('plannedSimulation reuses landBase without aliasing and lazily warms parent landBase',()=>{
   const sim=new Simulation({mode:'skirmish',map:'valley',seed:2026});
-  const base=sim.owned(1,'building','towncenter')[0];
-  sim.players[1].resources={food:2000,wood:2000,gold:2000,stone:2000};
-  sim.addBuilding('tower',1,base.x-10,base.z+10,true);
-  sim.grid(1);
+  const base=sim.owned(0,'building','towncenter')[0];
+  sim.players[0].resources={food:2000,wood:2000,gold:2000,stone:2000};
+  sim.addBuilding('tower',0,base.x+10,base.z-10,true);
+  sim.grid(0);
 
   const simLandBase=sim.grids.landBase,origGrid=Object.getPrototypeOf(sim).grid;
   let previewFirstCalls=0,reused=0,rebuilt=0,aliased=0;
@@ -77,7 +77,7 @@ test('plannedSimulation reuses landBase without aliasing and lazily warms parent
     return result;
   };
   try{
-    const plan=planFortification(sim,{fortifications:[]},1,base,sim.owned(1,'building'));
+    const plan=planFortification(sim,{fortifications:[]},0,base,sim.owned(0,'building'));
     assert.ok(plan,'fortification plan is found');
     assert.ok(previewFirstCalls>=1);
     assert.equal(reused,previewFirstCalls,'every preview reuses sim landBase data');
@@ -89,7 +89,7 @@ test('plannedSimulation reuses landBase without aliasing and lazily warms parent
 
   // When sim.grids starts empty, preview lazily populates sim.grids.landBase.
   sim.grids={};
-  const planCold=planFortification(sim,{fortifications:[]},1,base,sim.owned(1,'building'));
+  const planCold=planFortification(sim,{fortifications:[]},0,base,sim.owned(0,'building'));
   assert.ok(planCold);
   assert.equal(sim.grids.landBase?.revision,sim.revision,'cold preview warms parent landBase for reuse');
 });

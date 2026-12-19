@@ -5,7 +5,7 @@ import {SurfaceResidency,surfaceKeys,surfacePins} from './surface-residency.js';
 import {loadCompressedSurface,surfaceCodecState} from './surface-codecs.js';
 import {characterSurfaceKinds} from './character-surfaces.js';
 import {ensureAtmosphereUniforms,applyAnalyticIblToMaterial} from './atmosphere-uniforms.js';
-import {isSnowBiome,isVolcanicBiome,isRockyBiome} from './terrain-biomes.js';
+import {isSnowBiome,isAridBiome,isVolcanicBiome,isRockyBiome} from './terrain-biomes.js';
 import {nodeRuntime} from './render-runtime.js';
 
 const files={
@@ -153,7 +153,8 @@ export function applySurfaceMaterials(view){
     const cliffSet=surfaces.volcanic?.color?surfaces.volcanic:(surfaces.rock?.color?surfaces.rock:surfaces.boulder);
     const cliffNormal=quality==='low'?null:(cliffSet?.normal||m.rock.normalMap||null);
     const cliffRough=quality==='high'?(cliffSet?.arm||m.rock.roughnessMap||null):null;
-    for(const mesh of [view.terrainDetails.mesh,view.terrainDetails.cliffWallMesh,view.terrainDetails.mountainMesh]){
+    const landmarkMeshes=[view.terrainDetails.waystoneMesh,view.terrainDetails.ruinMesh,view.terrainDetails.spireMesh];
+    for(const mesh of [view.terrainDetails.mesh,view.terrainDetails.cliffWallMesh,view.terrainDetails.mountainMesh,...landmarkMeshes]){
       const dm=mesh?.material;if(!dm)continue;
       const isEscarpment=mesh===view.terrainDetails.cliffWallMesh||mesh===view.terrainDetails.mountainMesh;
       const nextMap=isEscarpment?(cliffSet?.color||m.rock.map):m.rock.map;
@@ -167,14 +168,14 @@ export function applySurfaceMaterials(view){
       }
       if(changed)dm.needsUpdate=true;
     }
-    const capMat=view.terrainDetails.cliffCapMesh?.material;
+    const capMat=(view.terrainDetails.cliffCapMesh||view.terrainDetails.ridgeCapMesh)?.material;
     const mapName=view.landscape?.map||'highlands';
     const turfSet=terrainTurfMaps(mapName);
     if(capMat&&turfSet?.color){
       const nextNormal=quality==='low'?null:turfSet.normal||null;
       const changed=capMat.map!==turfSet.color||capMat.normalMap!==nextNormal;
       capMat.map=turfSet.color;capMat.normalMap=nextNormal;
-      capMat.color.setHex(isSnowBiome(mapName)?0xffffff:0xdbe6cc);
+      capMat.color.setHex(isSnowBiome(mapName)?0xffffff:isAridBiome(mapName)&&!isVolcanicBiome(mapName)?0xf0ba6e:0xdbe6cc);
       if(capMat.normalScale)capMat.normalScale.setScalar(.35);
       if(changed)capMat.needsUpdate=true;
     }

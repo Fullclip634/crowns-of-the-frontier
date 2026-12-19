@@ -135,6 +135,10 @@ export const ATLAS_LANDMARKS=Object.freeze([
   {x:726,y:140,label:'DEEPWOOD',kind:'region'},
   {x:412,y:76,label:'FROSTMARCH',kind:'region'},
   {x:208,y:82,label:'SHATTERED CROWN',kind:'region'},
+  {x:148,y:252,label:'IRONFALL PASS',kind:'region'},
+  {x:248,y:324,label:'WATERFALL GORGE',kind:'region'},
+  {x:786,y:392,label:'TEMPLE LAGOON',kind:'region'},
+  {x:826,y:132,label:'LIMESTONE VALE',kind:'region'},
 ]);
 
 export function difficultyMedalFor(record){

@@ -7,7 +7,8 @@ test('natural supplies last longer in ordinary and custom battles without changi
   const standard=new Simulation({mode:'sandbox',map:'canyon',seed:818});
   const expected={wood:new Set([440,480,600]),food:new Set([700]),gold:new Set([3600,4400]),stone:new Set([3600,4400])};
   for(const node of standard.entities.filter(e=>e.kind==='resource')){
-    assert.ok(expected[node.type].has(node.initialAmount),`${node.type} ${node.initialAmount}`);
+    const allowed=node.type==='food'&&node.wildlife?new Set([280]):expected[node.type];
+    assert.ok(allowed.has(node.initialAmount),`${node.type} ${node.initialAmount}`);
     assert.equal(node.amount,node.initialAmount);
   }
   const custom=new Simulation({mode:'custom',map:'coast',seed:818});

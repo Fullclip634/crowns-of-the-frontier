@@ -18,7 +18,7 @@ function parchmentSvgMarkup(atlas,selectedId,actFilter){
   const landmarksSvg=ATLAS_LANDMARKS.map(l=>`<text class="atlas-landmark ${l.kind}" x="${l.x}" y="${l.y}" text-anchor="middle">${esc(l.label)}</text>`).join('');
 
   // Hand-crafted ragged frontier continent + divided eastern island coastlines
-  const mainCoast='M 54,518 C 38,468 46,412 58,366 C 48,324 62,272 78,224 C 92,174 114,124 152,86 C 194,54 252,44 316,46 C 378,42 444,48 506,56 C 578,60 656,74 724,110 C 788,142 848,176 876,228 C 896,268 886,322 854,352 C 818,376 766,368 724,394 C 686,416 668,462 622,492 C 574,522 508,528 442,524 C 374,528 308,518 242,526 C 178,534 94,544 54,518 Z';
+  const mainCoast='M 54,518 C 38,468 46,412 58,366 C 48,324 62,272 78,224 C 92,174 114,124 152,86 C 194,54 252,44 316,46 C 378,42 444,48 506,56 C 578,60 656,58 738,68 C 812,56 882,78 892,130 C 902,176 878,200 876,228 C 896,268 886,322 854,352 C 818,376 766,368 724,394 C 686,416 668,462 622,492 C 574,522 508,528 442,524 C 374,528 308,518 242,526 C 178,534 94,544 54,518 Z';
   const eastIsle='M 728,456 C 744,424 786,404 834,412 C 874,418 906,442 914,478 C 918,506 894,530 854,540 C 806,552 752,542 724,514 C 708,494 714,474 728,456 Z';
 
   // Helper to paint shaded two-tone illustrated parchment mountains (sunlit east slope + ink-hatched west face)

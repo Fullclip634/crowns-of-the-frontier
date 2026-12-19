@@ -183,9 +183,9 @@ test('Low terrain reduces texture taps on both WebGL 2 and WebGPU (WGSL) and shr
     const wgslMed = buildWebGpuTerrain('medium');
     assert.ok(wgslLow.includes('@fragment'), 'WebGPU Low terrain WGSL compiles cleanly');
     assert.ok(wgslMed.includes('@fragment'), 'WebGPU Medium terrain WGSL compiles cleanly');
-    const wgslLowSamples = (wgslLow.match(/textureSample\(/g) || []).length;
-    const wgslMedSamples = (wgslMed.match(/textureSample\(/g) || []).length;
-    assert.ok(wgslLowSamples < wgslMedSamples - 6, `WebGPU Low terrain emits far fewer textureSample calls (${wgslLowSamples} vs ${wgslMedSamples})`);
+    const wgslLowSamples = (wgslLow.match(/textureSample(?:Grad)?\(/g) || []).length;
+    const wgslMedSamples = (wgslMed.match(/textureSample(?:Grad)?\(/g) || []).length;
+    assert.ok(wgslLowSamples < wgslMedSamples - 6, `WebGPU Low terrain emits far fewer textureSample/Grad calls (${wgslLowSamples} vs ${wgslMedSamples})`);
   } finally {
     installNodeRuntime(null);
     restore();

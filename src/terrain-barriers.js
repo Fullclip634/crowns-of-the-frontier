@@ -2,7 +2,7 @@ import {seededRandom} from './data.js';
 import {bridgeFootprint} from './bridge-layout.js';
 import {MinHeap} from './navigation.js';
 import {WALL_SPACING,linkPlannedWalls} from './walls.js';
-import {MEDIEVAL_EXPANSION_RULES_VERSION,FORTIFICATIONS_RULES_VERSION} from './replay.js';
+import {MEDIEVAL_EXPANSION_RULES_VERSION,FORTIFICATIONS_RULES_VERSION,WORLD_POLISH_RULES_VERSION} from './replay.js';
 
 /**
  * Authoritative Continent-Wide Natural Terrain & Tactical Fortification System.
@@ -925,7 +925,7 @@ export function applyMapGeography(sim){
         passes:3,
         keepClear:[...otherKeep,{x:-36,z:49,r:10}],
         seedOffset:base.owner*41+13,
-        includeResources:true,
+        includeResources:sim.simulationRules<WORLD_POLISH_RULES_VERSION,
       });
     }
     // Sweeping wilderness forest tracts & mossy cliff headlands across the open center & borders!
@@ -983,7 +983,7 @@ export function applyMapGeography(sim){
         towers:true,
         complete:true,
         wallGaps:true,
-        includeResources:true,
+        includeResources:sim.simulationRules<WORLD_POLISH_RULES_VERSION,
         keepClear:bases.filter(o=>o.owner!==base.owner).map(o=>({x:o.x,z:o.z,r:bastionR+6})),
         seedOffset:base.owner*19,
         backToBorder:true,

@@ -1,11 +1,13 @@
-import {LIMESTONE_VALE} from './limestone-vale.js';
+import {LIMESTONE_VALE,LEGACY_VALE} from './limestone-vale.js';
 import {Vector3} from 'three';
 import {nodeRuntime} from './render-runtime.js';
 import {WATER_WAVES_GLSL,waterMotionScale} from './water-waves.js';
 
 export const WATER_PALETTES=Object.freeze({
   [LIMESTONE_VALE]:Object.freeze({shallow:0x48ded4,deep:0x16688a,opacity:.87,foam:.62}),
+  [LEGACY_VALE]:Object.freeze({shallow:0x48ded4,deep:0x16688a,opacity:.87,foam:.62}),
   river:Object.freeze({shallow:0x838268,deep:0x344f3f,opacity:.94,foam:.22}),
+  valley:Object.freeze({shallow:0x4cdcf0,deep:0x137bc0,opacity:.88,foam:.64}),
   rivers:Object.freeze({shallow:0x52e0f4,deep:0x117ac4,opacity:.88,foam:.68}),
   coast:Object.freeze({shallow:0x58e6f6,deep:0x0f76c0,opacity:.87,foam:.76}),
   riverland:Object.freeze({shallow:0x4cdcf0,deep:0x137bc0,opacity:.88,foam:.64}),

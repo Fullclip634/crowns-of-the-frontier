@@ -587,8 +587,13 @@ export function customMapTerrain(options){
   const starts=Object.fromEntries(sim.options.slots.map((slot,index)=>[slot.slotNumber,sim.spawnPositions[index]]));
   const resources=sim.entities.filter(e=>e.kind==='resource'&&e.hp>0&&['wood','gold','stone'].includes(e.type))
     .map(({type,x,z,r})=>({type,x,z,r}));
+  const food=sim.entities.filter(e=>e.kind==='resource'&&e.hp>0&&e.type==='food')
+    .map(({type,x,z,r,water})=>({type,x,z,r,...(water?{water:true}:{})}));
   const barriers=sim.barriers.map(({x,z,r})=>({x,z,r}));
-  return {starts,resources,barriers};
+  const shrines=sim.entities.filter(e=>e.kind==='shrine'&&e.hp>0).map(({x,z,r})=>({x,z,r}));
+  const relics=sim.entities.filter(e=>e.kind==='relic'&&e.hp>0).map(({x,z,r})=>({x,z,r}));
+  const walls=sim.entities.filter(e=>e.kind==='building'&&e.hp>0&&(e.type==='wall'||e.type==='gate')).map(({type,x,z,r,wallAngle})=>({type,x,z,r,wallAngle}));
+  return {starts,resources,food,barriers,shrines,relics,walls};
 }
 
 export function handleWorkerMessage(session,message,post){
