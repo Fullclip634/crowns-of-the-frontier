@@ -6,7 +6,7 @@ import {triggerHeroSkill} from './heroes.js';
 import {bridgeSpans,spanZ} from './bridge-layout.js';
 
 export const WORKER_COMMANDS=Object.freeze([
-  'build','buildWallLine','buildWallDraft','convertWallToGate','train','research',
+  'build','buildWallLine','buildWallDraft','convertWallToGate','toggleGateLock','setGateLock','train','research',
   'cancelQueue','trade','donateResources','smartCommand','stop','unload','demolish',
   'assignWorker','patrol','guard','setStance','resign','townBell','returnToWork',
   'seekShelter','garrisonUnits','toggleHeroAutoCast','castHeroSkill',
@@ -17,7 +17,7 @@ const FORWARDED_EVENTS=new Set([
   'complete','trained','research','sound','alarm','raid','wave','capture',
   'attack','projectile-impact','death','heal','wildlife-killed','endless-bounty','hero-skill','hero-levelup',
   'veteran','spoils','boiling-oil','wonder-started','wonder-completed',
-  'convert-chant','converted','relic-pickup','relic-deposit','relic-drop','trade-gold',
+  'convert-chant','converted','relic-pickup','relic-deposit','relic-drop','trade-gold','gate-lock',
   'campaign-stage','campaign-event','campaign-sidequest','campaign-checkpoint','end',
 ]);
 
@@ -36,7 +36,7 @@ function buildingSignature(e){
   const rSig=r?`${r.x},${r.z},${r.target??''}`:'';
   const g=e.garrison?.length||0;
   const wl=e.wallLinks?.join(',')||'';
-  return `${e.hp}|${e.maxHp}|${e.progress??1}|${e.owner}|${qSig}|${rSig}|${g}|${e.wallTier??''}|${e.wallAngle??0}|${wl}|${e.capturer??-1}|${e.relics??0}`;
+  return `${e.hp}|${e.maxHp}|${e.progress??1}|${e.owner}|${qSig}|${rSig}|${g}|${e.wallTier??''}|${e.wallAngle??0}|${e.locked?1:0}|${wl}|${e.capturer??-1}|${e.relics??0}`;
 }
 
 function clonePlain(value){
@@ -65,6 +65,7 @@ function compactActor(entity){
   if(entity.progress!==undefined)out.progress=entity.progress;
   if(entity.wallAngle!==undefined)out.wallAngle=entity.wallAngle;
   if(entity.wallTier!==undefined)out.wallTier=entity.wallTier;
+  if(entity.locked)out.locked=true;
   if(entity.demolished)out.demolished=true;
   if(entity.lastAttacker!==undefined)out.lastAttacker=entity.lastAttacker;
   if(entity.displayName!==undefined)out.displayName=entity.displayName;

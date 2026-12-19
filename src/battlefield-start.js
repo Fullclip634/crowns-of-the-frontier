@@ -240,7 +240,7 @@ export function clearStartingUnitPositions(sim){
     const grid=sim.grid(unit.owner),radius=bridgeUnitClearance(unit);
     const clear=point=>Math.abs(point.x)<=half-3&&Math.abs(point.z)<=half-3&&
       !sim.isWater(point.x,point.z)&&!grid[cellIndex(sim,point)]&&bridgePointClear(sim.options.map,point.x,point.z,radius)&&
-      !obstacles.some(e=>!(e.type==='gate'&&sim.allied(e.owner,unit.owner))&&near(e,point,e.r+unit.r*.6));
+      !obstacles.some(e=>!(e.type==='gate'&&!e.locked&&sim.allied(e.owner,unit.owner))&&near(e,point,e.r+unit.r*.6));
     // Prefer the opening army's side when the unit was authored on an
     // obstacle near its capital. Remote escorts and garrisons stay local.
     const start=sim.players[unit.owner]?.start;

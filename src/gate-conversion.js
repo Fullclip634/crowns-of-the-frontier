@@ -1,6 +1,7 @@
 import {BUILDINGS} from './data.js';
 import {wallBuildCost} from './fortified-walls.js';
 import {wallEndpointTree} from './walls.js';
+import {FORTIFICATIONS_RULES_VERSION} from './replay.js';
 
 const GATE_WALL_CLEARANCE=BUILDINGS.wall.r+BUILDINGS.gate.r+.8;
 
@@ -33,7 +34,8 @@ export function gatePlacementPlan(sim,x,z,owner=0){
   const evaluate=(cx,cz,preferredAngle)=>{
     const sections=ownWalls.filter(wall=>Math.hypot(wall.x-cx,wall.z-cz)<wall.r+BUILDINGS.gate.r+.8);
     const ids=new Set(sections.map(wall=>wall.id));
-    const valid=sim.buildValid('gate',cx,cz,owner,ids);
+    const supportsBlocked=!(sim.simulationRules<FORTIFICATIONS_RULES_VERSION)&&sections.some(wall=>wall.wallSupports?.length);
+    const valid=!supportsBlocked&&sim.buildValid('gate',cx,cz,owner,ids);
     const outerMap=new Map();
     for(const wall of sections){
       for(const linkId of wall.wallLinks||[]){
@@ -110,6 +112,12 @@ export function gateConversionPlan(sim,id,owner=0){
     outer.push(...beyond);
   }
   if(!sim.buildValid('gate',center.x,center.z,owner,ids))return null;
+  if(!(sim.simulationRules<FORTIFICATIONS_RULES_VERSION)){
+    // Prevent instant siege-cheesing: block 0s conversion while hostile land units are right at the walls.
+    const units=typeof sim.candidatesFor==='function'?sim.candidatesFor('unit'):sim.entities;
+    const contested=units.some(u=>u&&u.hp>0&&u.kind==='unit'&&!u.embarked&&!u.wildlife&&u.owner>=0&&sim.hostile?.(owner,u.owner)&&Math.hypot(u.x-center.x,u.z-center.z)<4.8);
+    if(contested)return null;
+  }
   const cost=sim.cost(wallBuildCost(sim,owner,'gate'),owner,'building');
   const wallCost=sim.cost(wallBuildCost(sim,owner,'wall'),owner,'building');
   for(const [resource,amount]of Object.entries(wallCost)){

@@ -14,7 +14,7 @@ import {attackFlight,updateFlight,FlightEffects,witnessedEffect,fireLanceFlashPo
 import {fitFarmTerrain,farmSelectionGeometry} from './farm-grounding.js';
 import {groundBuildingFoundation,groundGatePortcullis,updateGatePortcullis,syncFoundationMaterials,fitBuildingSelectionRing} from './building-grounding.js';
 import {wallTier,FORTIFIED_WALL_TECH} from './fortified-walls.js';
-import {isWallCorner} from './walls.js';
+import {wallBendKind} from './walls.js';
 import {treePalette,isSnowBiome,isAridBiome,isVolcanicBiome} from './terrain-biomes.js';
 import {architectureAge,architectureOutdated} from './architecture-age.js';
 import {shadeBattlefieldFog} from './fog-surface.js';
@@ -496,7 +496,9 @@ export function installRealm3D(WorldView){
       if(e.kind!=='building')continue;
       let node=this.nodes.get(e.id);if(!node)continue;
       if(e.hp>0&&(archDirty||!node.userData.archChecked)){
-        if(architectureOutdated(this.sim,e,node)||((e.type==='wall'||e.type==='gate')&&(node.userData.model3d?.wallTier??'stone')!==wallTier(this.sim,e))||(e.type==='wall'&&(node.userData.model3d?.wallCorner??false)!==isWallCorner(this.sim,e))){
+        const desiredBend=e.type==='wall'?wallBendKind(this.sim,e):'none';
+        const currentBend=node.userData.model3d?.wallBend??(node.userData.model3d?.wallCorner?'corner':'none');
+        if(architectureOutdated(this.sim,e,node)||((e.type==='wall'||e.type==='gate')&&(node.userData.model3d?.wallTier??'stone')!==wallTier(this.sim,e))||(e.type==='wall'&&currentBend!==desiredBend)){
           const previousGate=node.userData.portcullis;
           const prevOpenLift=previousGate?.userData.terrainGate?.openLift;
           this.releaseNode(node);node.removeFromParent();this.nodes.delete(e.id);node=this.createNode(e);
@@ -514,10 +516,35 @@ export function installRealm3D(WorldView){
           landUnits=(typeof this.sim.candidatesFor==='function'?this.sim.candidatesFor('unit'):this.sim.entities).filter(u=>u.hp>0&&u.kind==='unit'&&!u.embarked&&!UNITS[u.type]?.naval);
         }
         const open=shouldGateOpen(this.sim,e,landUnits);
+        if(node.userData.gateOpenState!==undefined&&node.userData.gateOpenState!==open&&!menu){
+          this.audio?.playGateSfx?.(open?'open':'close',e);
+        }
+        node.userData.gateOpenState=open;
         const desired=open?(gate.userData.terrainGate?.openLift||2.5):0;
         const rate=open?11:14;
         gate.position.y=Math.abs(desired-gate.position.y)<.002?desired:gate.position.y+(desired-gate.position.y)*Math.min(1,dt*rate);
         updateGatePortcullis(gate);
+        // Visual locked-gate iron crossbar + crimson seal crest visible on both sides of the archway.
+        if(e.locked){
+          if(!node.userData.lockBar){
+            const barMat=this.lockBarMat??=standardMaterial({color:0xc93b34,emissive:0x5a100d,emissiveIntensity:.55,roughness:.45,metalness:.55});
+            const frameMat=this.lockIronMat??=standardMaterial({color:0x2b2d31,roughness:.55,metalness:.75});
+            const lockGroup=new THREE.Group();
+            lockGroup.name='Gate lock seal';
+            const bar=new THREE.Mesh(new THREE.BoxGeometry(2.58,.18,.34),frameMat);
+            bar.position.set(0,1.62,0);
+            const crest=new THREE.Mesh(new THREE.OctahedronGeometry(.26,0),barMat);
+            crest.position.set(0,1.62,.20);
+            const crestBack=crest.clone();
+            crestBack.position.z=-.20;
+            lockGroup.add(bar,crest,crestBack);
+            node.add(lockGroup);
+            node.userData.lockBar=lockGroup;
+          }
+          node.userData.lockBar.visible=true;
+        }else if(node.userData.lockBar){
+          node.userData.lockBar.visible=false;
+        }
       }
       updateBuildingDamageVisuals(this,e,node);
     }

@@ -171,7 +171,8 @@ export function planFortification(sim,state,owner,base,buildings){
         // A natural woodline can terminate an established flank. Do not place
         // foundations on its resources or treat another building as a forest.
         const natural=index>=2&&sim.entities.some(entity=>entity.hp>0&&entity.kind==='resource'&&!entity.water&&['wood','gold','stone'].includes(entity.type)&&distance(entity,point)<entity.r+BUILDINGS.wall.r+.8);
-        if(!natural)valid=false;break;
+        if(!natural){valid=false;}
+        break;
       }
       pieces.push(point);
     }

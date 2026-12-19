@@ -92,7 +92,9 @@ export function groundGatePortcullis(node,landscape){
     geometry.computeVertexNormals();geometry.computeBoundingBox();geometry.computeBoundingSphere();mesh.geometry=geometry;parts.push({mesh,closed:positions.array.slice()});
   });
   const roof=new THREE.Vector3().setFromMatrixPosition(node.matrixWorld).y+(node.userData.model3d?.gateHousingHeight||3.5)-origin.y,lowest=bounds.min.y-origin.y-extension;
-  gate.userData.terrainGate={parts,roof,openLift:Math.max(2.5,roof-lowest+.02),lastLift:null};updateGatePortcullis(gate);
+  let maxClosedY=-Infinity;
+  for(const {closed}of parts)for(let i=1;i<closed.length;i+=3)if(closed[i]>maxClosedY)maxClosedY=closed[i];
+  gate.userData.terrainGate={parts,roof,maxClosedY,wasClipped:false,openLift:Math.max(2.5,roof-lowest+.02),lastLift:null};updateGatePortcullis(gate);
 }
 
 // The bars slide into their existing masonry housing. CPU clipping keeps
@@ -100,8 +102,11 @@ export function groundGatePortcullis(node,landscape){
 export function updateGatePortcullis(gate){
   const state=gate.userData.terrainGate;if(!state||state.lastLift===gate.position.y)return;
   state.lastLift=gate.position.y;gate.visible=gate.position.y<state.openLift-.005;const ceiling=state.roof-gate.position.y;
+  if(!state.wasClipped&&ceiling>=state.maxClosedY)return;
+  let anyClipped=false;
   for(const {mesh,closed}of state.parts){const positions=mesh.geometry.attributes.position;let changed=false;
-    for(let i=0;i<positions.count;i++){const height=Math.min(closed[i*3+1],ceiling);if(positions.getY(i)!==height){positions.setY(i,height);changed=true;}}
+    for(let i=0;i<positions.count;i++){const origY=closed[i*3+1];const height=Math.min(origY,ceiling);if(height<origY)anyClipped=true;if(positions.getY(i)!==height){positions.setY(i,height);changed=true;}}
     if(changed){positions.needsUpdate=true;mesh.geometry.computeBoundingBox();mesh.geometry.computeBoundingSphere();}
   }
+  state.wasClipped=anyClipped;
 }

@@ -45,7 +45,7 @@ export function disembarkSlots(sim,ship,point,passengers){
       const cell=sim.cell(p.x,p.z);
       if(grid[cell.z*size+cell.x]||!clearSegment(sim,approach,ship,p)||!clearSegment(sim,grid,point,p))return false;
       if(reserved.some(other=>distance(p,other)<radius+other.r+.15))return false;
-      if(obstacles.some(other=>!(other.type==='gate'&&sim.allied(unit.owner,other.owner))&&distance(p,other)<radius+other.r+.1))return false;
+      if(obstacles.some(other=>!(other.type==='gate'&&!other.locked&&sim.allied(unit.owner,other.owner))&&distance(p,other)<radius+other.r+.1))return false;
       if(joins.some(({collisionStart:a,collisionEnd:b})=>segmentDistance(p,a,b)<radius+.85))return false;
       for(let i=0;i<16;i++)if(sim.isWater(p.x+Math.cos(i*Math.PI/8)*(groundRadius+.05),p.z+Math.sin(i*Math.PI/8)*(groundRadius+.05)))return false;
       return true;

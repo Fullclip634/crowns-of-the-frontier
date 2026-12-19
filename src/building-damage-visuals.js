@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {wallTier} from './fortified-walls.js';
-import {isWallCorner} from './walls.js';
+import {wallBendKind} from './walls.js';
 
 // Progressive HP-based structural breakage stages (0 = intact, 1 = damaged, 2 = critically breached).
 export const DAMAGE_STAGE_LIGHT = 0.70;
@@ -57,7 +57,8 @@ function makeDebrisPiece(cx,cy,cz,sx,sy,sz,rotY,rotZ,rgb,surfaceMode,nightGlow){
  * full WebGL 2 + WebGPU parity).
  */
 export function buildDamagedStructureGeometry(baseGeometry,type,stage,options={}){
-  const {corner=false,tier='stone',age=0}=options;
+  const {corner=false,hub=false,tier='stone',age=0,seed=0}=options;
+  const variant=((Math.abs(seed|0))%3)-1;
   const geo=baseGeometry.clone();
   if(!geo.boundingBox)geo.computeBoundingBox();
   const bb=geo.boundingBox;
@@ -76,9 +77,9 @@ export function buildDamagedStructureGeometry(baseGeometry,type,stage,options={}
     const hFrac=Math.max(0,Math.min(1,y/height));
     const jag=Math.sin(x*9.4+z*7.1)*.16+Math.cos(x*17.2-z*13.6)*.09;
 
-    if(type==='wall'&&!corner){
-      // Straight Wall: Stage 1 chips jagged V-notch in upper third; Stage 2 carves dramatic deep central breach!
-      const breachCenter=critical?0:.14;
+    if(type==='wall'&&!corner&&!hub){
+      // Straight Wall: Stage 1 chips jagged V-notch in upper third; Stage 2 carves dramatic deep central breach with per-entity seed asymmetry!
+      const breachCenter=(critical?.08:.16)*variant;
       const halfWidth=critical?Math.max(1.05,spanX*.39):Math.max(.78,spanX*.29);
       const u=Math.abs(x-breachCenter)/halfWidth;
       if(u<1.25){
@@ -102,9 +103,10 @@ export function buildDamagedStructureGeometry(baseGeometry,type,stage,options={}
         leanZ=Math.sin(x*5.2)*shoulder*.08;
         scorch=.78;
       }
-    }else if(type==='wall'&&corner){
-      // Corner Bastion: Stage 1 knocks out one parapet corner; Stage 2 shatters half the upper tower rim!
-      const diag=(x+z)/Math.max(1,spanX*.55);
+    }else if(type==='wall'&&(corner||hub)){
+      // Corner Bastion / Angled Hub: Stage 1 knocks out one parapet corner; Stage 2 shatters half the upper tower rim!
+      const flip=variant<0?-1:1;
+      const diag=(x*flip+z)/Math.max(1,spanX*.55);
       const thresh=critical?-.32:.18;
       if(diag>thresh){
         const depth=Math.min(1,(diag-thresh)/(critical?1.1:.9));
@@ -182,31 +184,32 @@ export function buildDamagedStructureGeometry(baseGeometry,type,stage,options={}
   const pieces=[geo];
 
   for(let k=0;k<debrisCount;k++){
-    const seed=k*3.7+stage*19.1+(corner?7:0);
+    const dSeed=k*3.7+stage*19.1+(corner||hub?7:0)+variant*5.3;
     let dx,dz;
-    if(type==='wall'&&!corner){
-      dx=(hash2(seed,1.3)-.5)*Math.min(2.6,spanX*.88);
+    if(type==='wall'&&!corner&&!hub){
+      dx=(hash2(dSeed,1.3)-.5)*Math.min(2.6,spanX*.88);
       const side=k%2===0?1:-1;
-      dz=side*(.38+hash2(seed,2.7)*(critical?.95:.58));
+      const spread=tier==='palisade'?(critical?.46:.34):(critical?.95:.58);
+      dz=side*((tier==='palisade'?.24:.38)+hash2(dSeed,2.7)*spread);
     }else if(type==='gate'){
       // Pile debris beside both gate towers while keeping the central unit passageway clean!
       const sideX=k%2===0?-1:1;
-      dx=sideX*(1.45+hash2(seed,1.9)*1.35);
-      dz=(hash2(seed,3.1)-.5)*2.15;
+      dx=sideX*(1.45+hash2(dSeed,1.9)*1.35);
+      dz=(hash2(dSeed,3.1)-.5)*2.15;
     }else{
-      const ang=(k/debrisCount)*Math.PI*2+hash2(seed,4.3)*.55;
-      const radX=Math.max(1.0,spanX*.48)*(0.78+hash2(seed,5.7)*.34);
-      const radZ=Math.max(1.0,spanZ*.48)*(0.78+hash2(seed,6.1)*.34);
+      const ang=(k/debrisCount)*Math.PI*2+hash2(dSeed,4.3)*.55;
+      const radX=Math.max(1.0,spanX*.48)*(0.78+hash2(dSeed,5.7)*.34);
+      const radZ=Math.max(1.0,spanZ*.48)*(0.78+hash2(dSeed,6.1)*.34);
       dx=Math.cos(ang)*radX;
       dz=Math.sin(ang)*radZ;
     }
     const isTimber=isWood||(k%3===2&&type!=='wall');
-    const sx=isTimber?(.65+hash2(seed,7.3)*.75):(.26+hash2(seed,7.3)*(critical?.44:.30));
-    const sy=isTimber?(.12+hash2(seed,8.1)*.08):(.18+hash2(seed,8.1)*(critical?.32:.22));
-    const sz=isTimber?(.14+hash2(seed,9.2)*.09):(.24+hash2(seed,9.2)*(critical?.40:.26));
+    const sx=isTimber?(.65+hash2(dSeed,7.3)*.75):(.26+hash2(dSeed,7.3)*(critical?.44:.30));
+    const sy=isTimber?(.12+hash2(dSeed,8.1)*.08):(.18+hash2(dSeed,8.1)*(critical?.32:.22));
+    const sz=isTimber?(.14+hash2(dSeed,9.2)*.09):(.24+hash2(dSeed,9.2)*(critical?.40:.26));
     const cy=sy*.45+(critical&&k%4===0?.12:0);
-    const rotY=hash2(seed,10.5)*Math.PI*2;
-    const rotZ=(hash2(seed,11.7)-.5)*(isTimber?.38:.28);
+    const rotY=hash2(dSeed,10.5)*Math.PI*2;
+    const rotZ=(hash2(dSeed,11.7)-.5)*(isTimber?.38:.28);
     pieces.push(makeDebrisPiece(dx,cy,dz,sx,sy,sz,rotY,rotZ,debrisColor,isTimber?1:debrisMode,isTimber?-1:debrisGlow));
   }
 
@@ -233,7 +236,10 @@ export function updateBuildingDamageVisuals(view,entity,node){
 
   const meta=node.userData.model3d||{};
   const tier=(entity.type==='wall'||entity.type==='gate')?(meta.wallTier||wallTier(view.sim,entity)):'stone';
-  const corner=entity.type==='wall'&&(meta.wallCorner??isWallCorner(view.sim,entity));
+  const bend=entity.type==='wall'?(meta.wallBend||(meta.wallCorner?'corner':wallBendKind(view.sim,entity))):'none';
+  const corner=bend==='corner';
+  const hub=bend==='hub';
+  const seed=(entity.type==='wall'||entity.type==='gate')?((entity.id||0)%3):0;
   const age=meta.architectureAge??view.sim?.players?.[entity.owner]?.age??0;
   const cache=view.damagedGeometryCache??=new Map();
   view.sharedModelGeometry??=new Set();
@@ -249,10 +255,10 @@ export function updateBuildingDamageVisuals(view,entity,node){
     if(stage===0){
       primary.geometry=base;
     }else{
-      const key=`${base.uuid}:${entity.type}:${corner?'c':'r'}:${tier}:${age}:${stage}`;
+      const key=`${base.uuid}:${entity.type}:${hub?'h':corner?'c':'r'}:${tier}:${age}:${seed}:${stage}`;
       let damaged=cache.get(key);
       if(!damaged){
-        damaged=buildDamagedStructureGeometry(base,entity.type,stage,{corner,tier,age});
+        damaged=buildDamagedStructureGeometry(base,entity.type,stage,{corner,hub,tier,age,seed});
         cache.set(key,damaged);
         view.sharedModelGeometry.add(damaged);
       }
@@ -260,11 +266,29 @@ export function updateBuildingDamageVisuals(view,entity,node){
     }
   }
 
-  // Visibly skew / crack damaged gate portcullis leaf & lean war-battered flagpoles!
+  // Keep gate portcullis plumb against its vertical CPU clipping housing instead of tilting
+  // diagonally through stone jambs; darken scorched iron/timber via a shared cached material swap.
   const gate=node.userData.portcullis;
   if(gate){
-    gate.rotation.z=stage===2?.14:stage===1?.05:0;
-    gate.rotation.x=stage===2?.07:stage===1?.025:0;
+    gate.rotation.set(0,0,0);
+    gate.traverse(child=>{
+      if(!child.isMesh||!child.material)return;
+      if(!child.userData.intactGateMaterial)child.userData.intactGateMaterial=child.material;
+      if(stage===0){
+        child.material=child.userData.intactGateMaterial;
+      }else{
+        const matKey=`${child.userData.intactGateMaterial.uuid}:${stage}`;
+        const matCache=view.damagedGateMaterials??=new Map();
+        let scorched=matCache.get(matKey);
+        if(!scorched){
+          scorched=child.userData.intactGateMaterial.clone();
+          scorched.color.multiplyScalar(stage===2?.58:.78);
+          scorched.roughness=Math.min(1,(scorched.roughness??.6)+(stage===2?.22:.10));
+          matCache.set(matKey,scorched);
+        }
+        child.material=scorched;
+      }
+    });
   }
   node.traverse(child=>{
     if(child.userData?.flag){

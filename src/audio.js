@@ -9,6 +9,7 @@ const UI_CUE_NAMES=new Set([
   'select','order','coin','complete','alarm','victory',
   'defeat','age-up','chat-all','chat-team','flare','tribute','notice-warn',
   'place','bld-town','bld-castle','bld-dock','convert','relic',
+  'gate-lock','gate-unlock','gate-open','gate-close','palisade-select',
 ]);
 
 export class AudioEngine {
@@ -69,6 +70,11 @@ export class AudioEngine {
     if(name==='bld-town'){this.tone(293.66,.18,'triangle',g(.085),0);this.tone(440,.22,'sine',g(.07),.06);}
     if(name==='bld-castle'){this.tone(146.83,.22,'triangle',g(.10),0);this.tone(220,.24,'sine',g(.07),.05);}
     if(name==='bld-dock'){this.tone(739.99,.24,'sine',g(.08),0);this.tone(220,.16,'triangle',g(.05),.04);}
+    if(name==='palisade-select'){this.tone(112,.09,'triangle',g(.10),0);this.tone(168,.06,'sine',g(.055),.02);}
+    if(name==='gate-lock'){this.tone(210,.09,'triangle',g(.11),0);this.tone(142,.15,'square',g(.055),.055);this.tone(92,.18,'triangle',g(.08),.09);}
+    if(name==='gate-unlock'){this.tone(142,.08,'triangle',g(.09),0);this.tone(246.94,.12,'triangle',g(.085),.055);this.tone(329.63,.16,'sine',g(.06),.10);}
+    if(name==='gate-open'){this.tone(92,.22,'sawtooth',.045,0);this.tone(138,.26,'triangle',.06,.05);this.tone(196,.18,'sine',.035,.14);}
+    if(name==='gate-close'){this.tone(148,.20,'triangle',.06,0);this.tone(98,.24,'sawtooth',.045,.06);this.tone(68,.20,'sine',.09,.15);}
     if(name==='cannon'){this.tone(68,.38,'sine',.18,0);this.tone(110,.16,'triangle',.12,.01);}
     if(name==='trebuchet'){this.tone(155,.18,'triangle',.10,0);this.tone(240,.24,'sine',.08,.12);}
     if(name==='collapse'){this.tone(58,.46,'sine',.17,0);this.tone(92,.32,'triangle',.11,.08);}

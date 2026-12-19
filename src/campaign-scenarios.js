@@ -634,7 +634,7 @@ function buildCircularWarCamp(sim,owner,center,{radius=22,gateAngle=Math.PI,army
     placeBuilding(sim,'house',owner,center.x+10,center.z-9,true);
     placeBuilding(sim,'house',owner,center.x-10,center.z+9,true);
     placeBuilding(sim,'mill',owner,center.x,center.z-12,true);
-    const segs=24;
+    const segs=24,legacyPerimeter=[];
     const angDiff=(a,b)=>Math.abs(((a-b+Math.PI*3)%(Math.PI*2))-Math.PI);
     for(let i=0;i<segs;i++){
       const a=(i/segs)*Math.PI*2-Math.PI;
@@ -642,16 +642,19 @@ function buildCircularWarCamp(sim,owner,center,{radius=22,gateAngle=Math.PI,army
       const tangent=a+Math.PI*.5;
       if(angDiff(a,gateAngle)<.24){
         if(i===Math.round(((gateAngle+Math.PI)/(Math.PI*2))*segs)%segs){
-          placeBuilding(sim,'gate',owner,wx,wz,true,{angle:tangent});
+          const g=placeBuilding(sim,'gate',owner,wx,wz,true,{angle:tangent});
+          if(g)legacyPerimeter.push(g);
         }
         continue;
       }
       if(i%6===0){
         placeBuilding(sim,'tower',owner,wx,wz,true);
       }else{
-        placeBuilding(sim,'wall',owner,wx,wz,true,{angle:tangent});
+        const w=placeBuilding(sim,'wall',owner,wx,wz,true,{angle:tangent});
+        if(w)legacyPerimeter.push(w);
       }
     }
+    linkPlannedWalls(sim.entities,legacyPerimeter);
   }
   sim.battlefieldProps.push(
     {kind:'campfire',x:center.x+4,z:center.z+4},

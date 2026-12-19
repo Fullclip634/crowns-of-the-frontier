@@ -2,6 +2,7 @@
 // and unit orders still have their UI response while speech is loading.
 import {createSampleBank,UI_SAMPLE_CUES,FOLEY_SAMPLE_CUES,AMBIENCE_SAMPLE_CUES,GRUNT_SAMPLE_CUES,MUSIC_STEM_CUES,COMMS_SAMPLE_CUES} from './sample-bank.js';
 import {HORN_COOLDOWN,VOICE_COOLDOWN,FACTION_VOICE_SIGNATURE,isHumanVoiceUnit,unitVoiceArchetype} from './voice-system.js';
+import {wallTier} from './fortified-walls.js';
 
 const HORN_FUNDAMENTAL=174.61;
 const BIOME_AMBIENCE={
@@ -61,7 +62,11 @@ const BUILDING_SELECT_CUE=Object.freeze({
   mine:{cue:'mine',gain:.44,reverb:true},
 });
 
-export function buildingSelectCue(entity){
+export function buildingSelectCue(entity,sim=null){
+  if(entity?.type==='wall'||entity?.type==='gate'){
+    const tier=sim?wallTier(sim,entity):(entity.builtTier||'stone');
+    if(tier==='palisade')return {cue:'chop',gain:.32,rate:.82,reverb:false,fallback:'palisade-select'};
+  }
   return BUILDING_SELECT_CUE[entity?.type]||null;
 }
 
@@ -88,9 +93,14 @@ export const COLLAPSE_COOLDOWN=.18;
 const HEAVY_COLLAPSE_BUILDINGS=new Set(['towncenter','keep','wonder']);
 const LIGHT_COLLAPSE_BUILDINGS=new Set(['house','mill','camp','mine','wall','farm']);
 
-export function collapseAudioProfile(entity){
+export function collapseAudioProfile(entity,sim=null){
   if(!entity)return {gain:.48,rate:.98};
   if(entity.demolished||(Number.isFinite(entity.progress)&&entity.progress<1))return {gain:.34,rate:1.12};
+  if(entity.type==='wall'||entity.type==='gate'){
+    const tier=sim?wallTier(sim,entity):(entity.builtTier||'stone');
+    if(tier==='palisade')return {gain:.32,rate:1.22};
+    if(tier==='fortified')return {gain:.52,rate:.86};
+  }
   if(HEAVY_COLLAPSE_BUILDINGS.has(entity.type))return {gain:.56,rate:.88};
   if(LIGHT_COLLAPSE_BUILDINGS.has(entity.type))return {gain:.38,rate:1.10};
   return {gain:.48,rate:.98};
@@ -274,20 +284,46 @@ export function installSampledAudio(AudioEngine,options={}){
     return {played:true,cue:cueName,durationMs:Math.round(durSec*1000)};
   };
 
-  p.buildingSelect=function(entity){
+  p.buildingSelect=function(entity,sim=null){
     const uiGain=this.settings.uiVolume??1;
     if(uiGain<=0||this.settings.volume<=0||this.context?.state!=='running')return false;
     const now=this.context.currentTime;
     if(now-(this.lastBldSelectAt??-Infinity)<.18)return false;
-    const spec=buildingSelectCue(entity);
+    const spec=buildingSelectCue(entity,sim);
     if(spec&&this.sampleBank?.has(spec.cue)){
       this.lastBldSelectAt=now;
-      const rate=.97+Math.random()*.06;
+      const rate=(spec.rate??1)*(.97+Math.random()*.06);
       if(playCue(this,spec.cue,{gain:spec.gain*uiGain,rate,bus:this.sfxBus||this.master,reverb:spec.reverb}))return true;
     }
     this.lastBldSelectAt=now;
-    this.play('select');
+    this.play(spec?.fallback||'select');
     return false;
+  };
+
+  p.playGateSfx=function(kind='open',entity=null){
+    const ctx=this.context;
+    if(!ctx||ctx.state!=='running'||this.settings.volume<=0||(this.settings.uiVolume??1)<=0)return false;
+    const now=ctx.currentTime;
+    this.gateSfxAt??=new Map();
+    const id=entity?.id??0;
+    const lastGlobal=this.lastGateSfxAt??-Infinity;
+    const lastEntity=this.gateSfxAt.get(id)??-Infinity;
+    // Throttle gate rattle so large armies streaming through never spam audio.
+    if(now-lastGlobal<.32||now-lastEntity<1.1)return false;
+    if(entity&&typeof this.combatListener==='function'){
+      const spatial=this.combatListener(entity);
+      if(!spatial||spatial.gain<=.08)return false;
+    }
+    this.lastGateSfxAt=now;
+    this.gateSfxAt.set(id,now);
+    if(this.gateSfxAt.size>64)this.gateSfxAt.delete(this.gateSfxAt.keys().next().value);
+    const isWood=entity?.builtTier==='palisade';
+    const cue=kind==='close'?'gate-close':'gate-open';
+    if(this.sampleBank?.has('bld-castle')&&!isWood){
+      return Boolean(this.playWorldSfx('bld-castle',entity,{gain:.24,rate:kind==='open'?1.18:.86,bus:'sfx',reverb:true,minSpatialFloor:.12,distanceLowpass:true,jitterSpan:.06}));
+    }
+    this.play(cue);
+    return true;
   };
 
   p.playWorldSfx=function(cue,entity=null,{gain=.72,rate=1,bus='sfx',reverb=true,duck=null,minSpatialFloor=.35,distanceLowpass=false,jitterSpan=.08,onEnded=null}={}){

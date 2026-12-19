@@ -155,6 +155,24 @@ export function drawMinimap(canvas,sim,view,settings,options={}){
       ctx.strokeStyle='#f5dd95';ctx.lineWidth=1;ctx.strokeRect(ex-r+.5,ez-r+.5,Math.max(1,r*2-1),Math.max(1,r*2-1));
     }else if(e.kind==='building'&&(e.type==='keep'||e.type==='wonder')){
       drawDiamond(ctx,ex,ez,Math.max(3.5,e.r*scale*1.05),fill,'#f5dd95');
+    }else if(e.kind==='building'&&e.type==='gate'){
+      const a=e.wallAngle||0,c=Math.cos(a),s=Math.sin(a),hw=Math.max(2.6,2.8*scale);
+      ctx.save();
+      ctx.strokeStyle=e.locked?'#ff5b57':'#f5f1e2';
+      ctx.lineWidth=Math.max(1.8,1.5*scale);
+      ctx.beginPath();
+      ctx.moveTo(ex-c*hw,ez+s*hw);ctx.lineTo(ex+c*hw,ez-s*hw);
+      ctx.stroke();
+      ctx.fillStyle=e.locked?'#ff5b57':fill;
+      ctx.fillRect(ex-1.8,ez-1.8,3.6,3.6);
+      ctx.restore();
+    }else if(e.kind==='building'&&e.type==='wall'){
+      const a=e.wallAngle||0,c=Math.cos(a),s=Math.sin(a),hw=Math.max(1.8,1.65*scale);
+      ctx.strokeStyle=fill;
+      ctx.lineWidth=Math.max(1.6,1.25*scale);
+      ctx.beginPath();
+      ctx.moveTo(ex-c*hw,ez+s*hw);ctx.lineTo(ex+c*hw,ez-s*hw);
+      ctx.stroke();
     }else{
       const r=e.kind==='building'?Math.max(2.2,e.r*scale):e.kind==='unit'?(styleMode==='highlight'?2.15:1.7):1.5;
       ctx.fillStyle=fill;ctx.fillRect(ex-r,ez-r,r*2,r*2);
@@ -200,9 +218,37 @@ export function drawMinimap(canvas,sim,view,settings,options={}){
         drawEntityMarker(e,fill,minimapFilterStyle(filter,e));
       }
     };
+    const drawWallLines=list=>{
+      const byId=new Map();
+      for(const b of list){
+        if(b.hp<=0||(b.type!=='wall'&&b.type!=='gate'))continue;
+        if(!(b.owner===0||sim.isVisible(b.x,b.z)))continue;
+        byId.set(b.id,b);
+      }
+      if(!byId.size)return;
+      ctx.save();
+      ctx.lineCap='round';
+      ctx.lineWidth=Math.max(1.6,1.35*scale);
+      for(const a of byId.values()){
+        if(!a.wallLinks?.length)continue;
+        const fill=a.owner>=0?(playerColors[a.owner]||'#e3d3a2'):'#e3d3a2';
+        ctx.strokeStyle=fill;
+        for(const id of a.wallLinks){
+          const b=byId.get(id);
+          if(!b||a.id>=b.id||a.owner!==b.owner)continue;
+          ctx.beginPath();
+          ctx.moveTo(coord(a.x),coord(a.z));
+          ctx.lineTo(coord(b.x),coord(b.z));
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    };
+    const blds=sim.candidatesFor('building');
+    drawWallLines(blds);
     drawDynamic(sim.candidatesFor('shrine'));
     drawDynamic(sim.candidatesFor('relic'));
-    drawDynamic(sim.candidatesFor('building'));
+    drawDynamic(blds);
     drawDynamic(sim.candidatesFor('unit'));
   }else{
     if(base)ctx.drawImage(base,0,0);

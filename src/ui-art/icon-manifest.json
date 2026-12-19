@@ -60,7 +60,9 @@
     "crest-iron",
     "crest-jade",
     "masonry",
-    "shelter-entry"
+    "shelter-entry",
+    "palisade-gate",
+    "fortified-gate"
   ],
   "paintedAtlas": {
     "file": "medieval-icons-atlas.webp",
@@ -202,7 +204,9 @@
     "crest-iron",
     "crest-jade",
     "masonry",
-    "shelter-entry"
+    "shelter-entry",
+    "palisade-gate",
+    "fortified-gate"
   ],
-  "spriteSHA256": "04fc34b02ab6d379b77d625a13574e81ab2cc2a8071bed92be27af959ed231fa"
+  "spriteSHA256": "6183a9977b126a1ccf0790017cbfc1471313532887db3f4cd83cd0f4aa850e32"
 }

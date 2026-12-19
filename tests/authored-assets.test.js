@@ -309,7 +309,7 @@ test('wall segments carry real battlements instead of a bare authored box',async
     assert.ok(heavy[0].scale.y>stone[0].scale.y,'the fortified tier raises taller battlements');
     const side=part=>part.position.z;
     assert.ok(heavy.some(part=>side(part)<-.15)&&heavy.some(part=>side(part)>.15),'fortified parapets leave a passage between two ranks');
-    assert.ok(stone.every(part=>side(part)>.15),'the standard wall has one rank of parapet stones');
+    assert.ok(stone.some(part=>side(part)<-.15)&&stone.some(part=>side(part)>.15),'standard stone walls carry symmetrical front and back crenellations');
   }finally{clearAuthoredAssets();}
 });
 
@@ -325,8 +325,7 @@ test('fortified gates add a parapet around a taller portcullis and keep one stat
       assert.equal(fortified.userData.model3d.wallTier,'fortified');
       const housing=fortified.userData.model3d.gateHousingHeight;
       assert.ok(housing>stone.userData.model3d.gateHousingHeight);
-      assert.equal(leaf.min.x,stoneLeaf.min.x);
-      assert.equal(leaf.max.x,stoneLeaf.max.x);
+      assert.ok(leaf.min.x<=stoneLeaf.min.x&&leaf.max.x>=stoneLeaf.max.x,'fortified portcullis widens proportionally with its jambs to prevent side gaps');
       assert.ok(leaf.max.y>stoneLeaf.max.y&&leaf.max.y<housing);
       const additions=fortified.children.filter(part=>part.geometry===view.geo.box);
       assert.equal(additions.filter(part=>part.position.y>housing+.7).length,6,'both faces have a fortified parapet');

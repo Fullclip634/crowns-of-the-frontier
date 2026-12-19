@@ -774,14 +774,19 @@ test('docks stay clear of ships, walls/gates/buildings break progressively by HP
       assert.notEqual(stage2Geo,stage1Geo,`${ent.type} switches to Stage 2 critically breached geometry at 20% HP`);
       assert.ok(stage2Geo.attributes.position.count>stage1Geo.attributes.position.count,`${ent.type} Stage 2 adds heavier rubble mound`);
       if(ent.type==='gate'){
-        assert.ok(packed.userData.portcullis&&Math.abs(packed.userData.portcullis.rotation.z)>.1,'critically damaged gate portcullis tilts visibly');
+        let scorched=false;
+        packed.userData.portcullis?.traverse(c=>{if(c.isMesh&&c.userData.intactGateMaterial&&c.material!==c.userData.intactGateMaterial)scorched=true;});
+        assert.ok(packed.userData.portcullis&&packed.userData.portcullis.rotation.z===0&&scorched,'critically damaged gate portcullis stays plumb and scorches cleanly');
       }
 
-      // Repair back to 100% HP: restores exact intact geometry and upright gate leaf!
+      // Repair back to 100% HP: restores exact intact geometry and intact gate leaf material!
       ent.hp=ent.maxHp;
       updateBuildingDamageVisuals(view,ent,packed);
       assert.equal(mesh.geometry,intactGeo,`${ent.type} restores intact geometry on repair`);
-      if(ent.type==='gate')assert.equal(packed.userData.portcullis.rotation.z,0);
+      if(ent.type==='gate'){
+        assert.equal(packed.userData.portcullis.rotation.z,0);
+        packed.userData.portcullis.traverse(c=>{if(c.isMesh&&c.userData.intactGateMaterial)assert.equal(c.material,c.userData.intactGateMaterial);});
+      }
     }
 
     // 3. Feudal Windmill spinning rotors clear building & ground (>2.4m), flags animate, Blacksmith emits ambient chimney smoke!

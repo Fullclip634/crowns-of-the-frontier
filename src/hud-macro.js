@@ -212,7 +212,7 @@ export function categorizedBuildMarkup(sim,activeCategory='economy',{touch=false
     return `<button class="build-option ${locked?'locked':''}" data-build="${id}" ${locked?'disabled':''} title="${esc(d.desc)} · ${costText(cost)}"><span class="build-icon">${buildingIcon(sim,id,0)}</span><strong>${esc(label)}</strong><small>${locked?AGES[d.age]:costText(cost)}</small></button>`;
   }).join('');
   const placeHint=touch?'Tap open land to place. Tap Done building when finished.':'Click open land to place. Hold Shift to place multiple buildings.';
-  const wallHint=touch?'Walls: tap or drag a line, then tap Build wall. Gates snap onto existing walls.':'Walls: click or drag a line, then choose Build wall. Gates snap onto existing walls.';
+  const wallHint=touch?'Walls: tap/drag a line or toggle L-turn. Gates snap onto walls or rotate.':'Walls: click/drag or Shift-drag for L-turns. Gates snap onto walls or press R to rotate.';
   return `<div class="floating-heading"><span>CONSTRUCTION</span><button data-action="cancel-build" aria-label="Close construction">${uiIcon('x')}</button></div><div class="build-tabs" role="group" aria-label="Building categories">${tabsHtml}</div><div class="build-grid">${cards}</div><p class="build-footnote">${tab.id==='defense'?wallHint:placeHint}</p>`;
 }
 

@@ -24,10 +24,10 @@ export function wallEndpointTree(sim,point){
   return sim.entities.filter(e=>e.hp>0&&e.kind==='resource'&&e.type==='wood'&&!e.water&&length(e,point)<=e.r+1.58&&length(e,point)>=e.r+.7).sort((a,b)=>length(a,point)-length(b,point)||a.id-b.id)[0];
 }
 
-function available(e,other,entities){
+function available(e,other,entities,byId=null){
   const d=length(e,other);if(!d)return false;const dx=(other.x-e.x)/d,dz=(other.z-e.z)/d;
   if(e.type==='gate'&&Number.isFinite(e.wallAngle)){const a=axis(e);if(Math.abs(dx*a.x+dz*a.z)<.82)return false;}
-  return !(e.wallLinks||[]).some(id=>{const linked=entities.find(p=>p.id===id);if(!linked||linked.hp<=0)return false;const n=length(e,linked);return n>0&&(dx*(linked.x-e.x)+dz*(linked.z-e.z))/n>.5;});
+  return !(e.wallLinks||[]).some(id=>{const linked=byId?byId.get(id):entities.find(p=>p.id===id);if(!linked||linked.hp<=0)return false;const n=length(e,linked);return n>0&&(dx*(linked.x-e.x)+dz*(linked.z-e.z))/n>.5;});
 }
 
 // Store actual neighbors. A destroyed corner must not connect its surviving
@@ -35,8 +35,9 @@ function available(e,other,entities){
 export function connectWall(e,entities){
   if(!fortification(e))return;e.wallLinks??=[];
   if(e.hp<=0)return;
+  const byId=entities.length>40?new Map(entities.filter(p=>p?.hp>0&&fortification(p)).map(p=>[p.id,p])):null;
   const candidates=entities.filter(other=>other!==e&&other.hp>0&&fortification(other)&&other.owner===e.owner&&(e.type==='wall'||other.type==='wall')&&length(e,other)<=(e.type==='gate'||other.type==='gate'?6.5:3.35)).sort((a,b)=>length(e,a)-length(e,b)||a.id-b.id);
-  for(const other of candidates){other.wallLinks??=[];if(e.wallLinks.includes(other.id)||!available(e,other,entities)||!available(other,e,entities))continue;
+  for(const other of candidates){other.wallLinks??=[];if(e.wallLinks.includes(other.id)||!available(e,other,entities,byId)||!available(other,e,entities,byId))continue;
     e.wallAngle??=-Math.atan2(other.z-e.z,other.x-e.x);other.wallAngle??=e.wallAngle;
     e.wallLinks.push(other.id);other.wallLinks.push(e.id);
   }
@@ -102,6 +103,30 @@ export function isWallCorner(sim,entity){
   }
   if(count<2)return false;
   return d0x*d1x+d0z*d1z>-.82;
+}
+
+// Measure the sharpest connected bend angle (in radians, 0..PI; PI = straight,
+// PI/2 = 90° L-corner, 3*PI/4 = 135° obtuse bend) so renderers can distinguish
+// crisp orthogonal corners from angled/hexagonal bastion hubs.
+export function wallBendKind(sim,entity){
+  if(!entity||entity.kind!=='building'||entity.type!=='wall'||entity.hp<=0)return 'none';
+  const links=entity.wallLinks;
+  if(!links||links.length<2)return 'none';
+  const index=fortificationIndex(sim);
+  const dirs=[];
+  for(let i=0;i<links.length;i++){
+    const other=index?index.get(links[i]):(typeof sim?.get==='function'?sim.get(links[i]):null);
+    if(!other||other.hp<=0||!fortification(other))continue;
+    const dx=other.x-entity.x,dz=other.z-entity.z,d=Math.hypot(dx,dz);
+    if(d>=1e-6)dirs.push({x:dx/d,z:dz/d});
+  }
+  if(dirs.length<2)return 'none';
+  if(dirs.length>=3)return 'hub';
+  const dot=dirs[0].x*dirs[1].x+dirs[0].z*dirs[1].z;
+  if(dot<=-.82)return 'none';
+  // True orthogonal L-corner (~75°–105°): |dot| <= 0.26 -> crisp square bastion.
+  // Obtuse / acute / 45° / 135° bend -> cylindrical/octagonal bastion hub so no square shoulder juts out.
+  return Math.abs(dot)<=.26?'corner':'hub';
 }
 
 function gatePoint(gate,other){const a=axis(gate),sign=Math.sign((other.x-gate.x)*a.x+(other.z-gate.z)*a.z)||1;return {x:gate.x+a.x*sign*2.76,z:gate.z+a.z*sign*2.76};}

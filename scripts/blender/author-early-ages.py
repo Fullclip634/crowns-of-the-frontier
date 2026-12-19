@@ -1034,7 +1034,9 @@ def build_stone_corner(mats, col):
         b.box_z("stoneDark", 0.0, side * 1.18, 5.52, 5.64, 0.74, 0.48)
         b.box_z("stone", side * 1.18, 0.0, 5.02, 5.52, 0.40, 0.66)
         b.box_z("stoneDark", side * 1.18, 0.0, 5.52, 5.64, 0.48, 0.74)
-    return b.finalize(col)
+    ftris = b.banner_pole(0.0, 0.0, 4.82, 6.28, flag_w=0.78, flag_h=0.46, dir_x=1.0, pole_role="darkwood", col=col)
+    root, tris = b.finalize(col)
+    return root, tris + ftris
 
 
 def build_fortified_corner(mats, col):
@@ -1088,8 +1090,9 @@ def build_fortified_corner(mats, col):
         b.box_z("stoneDark", side * 1.30, 0.0, 6.10, 6.66, 0.44, 0.74)
         b.box_z("stone", side * 1.30, 0.0, 6.66, 6.80, 0.52, 0.82)
 
-    b.banner_pole(0.0, 0.0, 5.80, 7.82, flag_w=0.96, flag_h=0.58, dir_x=1.0)
-    return b.finalize(col)
+    ftris = b.banner_pole(0.0, 0.0, 5.80, 7.82, flag_w=0.96, flag_h=0.58, dir_x=1.0, col=col)
+    root, tris = b.finalize(col)
+    return root, tris + ftris
 
 
 # ---------------------------------------------------------------------------

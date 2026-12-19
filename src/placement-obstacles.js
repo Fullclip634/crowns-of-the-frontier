@@ -39,3 +39,31 @@ export function placementCollision(sim,type,x,z,radius,ignored){
   }
   return false;
 }
+
+// Reject placing wall or gate foundations directly onto living hostile land
+// units (including siege engines) so players cannot trap armies inside masonry.
+export function wallBlockedByHostileUnits(sim,type,x,z,radius,owner=0){
+  if(type!=='wall'&&type!=='gate')return false;
+  const check=unit=>{
+    if(!unit||unit.hp<=0||unit.kind!=='unit'||unit.embarked||unit.wildlife||unit.owner<0)return false;
+    if(typeof sim.hostile==='function'?!sim.hostile(owner,unit.owner):unit.owner===owner)return false;
+    if(sim.unitDefinition?.(unit)?.naval)return false;
+    const min=radius+(unit.r||.65)+.15;
+    const dx=unit.x-x,dz=unit.z-z;
+    return dx*dx+dz*dz<min*min;
+  };
+  if(sim.unitBuckets?.size){
+    const reach=radius+2.5,bx0=Math.floor((x-reach)/4),bx1=Math.floor((x+reach)/4),bz0=Math.floor((z-reach)/4),bz1=Math.floor((z+reach)/4);
+    for(let bx=bx0;bx<=bx1;bx++){
+      const col=sim.unitBuckets.get(bx);if(!col)continue;
+      for(let bz=bz0;bz<=bz1;bz++){
+        const bucket=col.get(bz);if(!bucket)continue;
+        for(let i=0;i<bucket.length;i++)if(check(bucket[i]))return true;
+      }
+    }
+    return false;
+  }
+  const units=typeof sim.candidatesFor==='function'?sim.candidatesFor('unit'):sim.entities;
+  for(let i=0;i<units.length;i++)if(check(units[i]))return true;
+  return false;
+}

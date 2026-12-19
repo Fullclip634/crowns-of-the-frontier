@@ -6,11 +6,12 @@ import {bindWorkerToolJoints} from './worker-tool-rig.js';
 import {bindFootJoints} from './foot-placement.js';
 import {bindMountedFootRig} from './mounted-footing.js';
 import {wallTier} from './fortified-walls.js';
-import {isWallCorner} from './walls.js';
+import {wallBendKind} from './walls.js';
 import {dockWaterAngle} from './naval-spacing.js';
 import {treeBiome} from './terrain-biomes.js';
 import {isAgeStyled,architectureAge,architectureStyle,applyArchitectureAge,strengthenArchitecture} from './architecture-age.js';
 import {earlyAgeBuildingTemplate,earlyAgeGeometries} from './early-ages-art.js';
+import {fortificationsBuildingTemplate,fortificationsGeometries} from './fortifications-art.js';
 import {ironholdUnitTemplate,ironholdBuildingTemplate,ironholdGeometries} from './ironhold-art.js';
 import {jadeHeroesUnitTemplate,jadeBuildingTemplate,jadeHeroesGeometries,rubblePropTemplate} from './jade-heroes-art.js';
 import {tacticalDepthUnitTemplate,tacticalDepthBuildingTemplate,tacticalDepthGeometries} from './tactical-depth-art.js';
@@ -177,7 +178,7 @@ export function trimAuthoredAssets(view){
     const materials=new Set();for(const [key,root]of catalogue.templates){if(catalogue.trees?.templates.has(key))continue;root.traverse(node=>{if(node.isMesh)for(const material of Array.isArray(node.material)?node.material:[node.material])materials.add(material);});}for(const material of materials)material.dispose();
     loaded.delete(detail);pending.delete(detail);evicted++;
   }
-  view.authoredGeometry=new Set([...(sharedTrees?.geometries||[]),...(earlyAgeGeometries()||[]),...(ironholdGeometries()||[]),...(jadeHeroesGeometries()||[]),...(tacticalDepthGeometries()||[]),...(imperialWildlifeGeometries()||[]),...(active?.geometries||[]),...[...loaded.values(),...retained.keys()].flatMap(catalogue=>[...catalogue.geometries])]);
+  view.authoredGeometry=new Set([...(sharedTrees?.geometries||[]),...(earlyAgeGeometries()||[]),...(fortificationsGeometries()||[]),...(ironholdGeometries()||[]),...(jadeHeroesGeometries()||[]),...(tacticalDepthGeometries()||[]),...(imperialWildlifeGeometries()||[]),...(active?.geometries||[]),...[...loaded.values(),...retained.keys()].flatMap(catalogue=>[...catalogue.geometries])]);
   view.artCacheDiagnostics={catalogues:[...loaded.keys()],bytes:[...loaded.values()].reduce((sum,c)=>sum+c.bytes,sharedTrees?.bytes||0),sharedTreeBytes:sharedTrees?.bytes||0,evicted,retained:retained.size,reservations:reservations.size};return view.artCacheDiagnostics;
 }
 export function clearAuthoredAssets(){active=null;}
@@ -355,7 +356,23 @@ export function authoredBuilding(view,e){
   }
   const polish=!view.exportingOriginalCatalogue;
   const tier=(e.type==='wall'||e.type==='gate')?wallTier(view.sim,e):'stone';
-  const corner=e.type==='wall'&&isWallCorner(view.sim,e);
+  const bend=e.type==='wall'?wallBendKind(view.sim,e):'none';
+  const corner=e.type==='wall'&&bend==='corner';
+  if(!view.exportingOriginalCatalogue&&(e.type==='wall'||e.type==='gate')&&tier!=='palisade'){
+    const fort=fortificationsBuildingTemplate(e.type,rawFaction,tier,bend);
+    if(fort){
+      const root=bindAuthoredTemplate(view,fort.template,fort.key,e.owner,'fortifications');
+      root.userData.model3d={
+        ...root.userData.model3d,
+        authoredFortification:true,
+        wallTier:tier,
+        ...(e.type==='wall'?{wallCorner:corner||bend==='hub',wallBend:bend}:{}),
+        ...(fort.template.userData.gateHousingHeight?{gateHousingHeight:fort.template.userData.gateHousingHeight}:{}),
+        ...(fort.template.userData.artRevision?{artRevision:fort.template.userData.artRevision}:{}),
+      };
+      return root;
+    }
+  }
   const jadeModel=rawFaction==='jade'?jadeBuildingTemplate(modelType,playerAge):null;
   if(jadeModel){
     const root=bindAuthoredTemplate(view,jadeModel.template,jadeModel.key,e.owner,'jade-heroes');
@@ -479,10 +496,10 @@ export function authoredBuilding(view,e){
   }
   if(root&&e.type==='dock')orientDockPier(view,root,e);
   if(root&&(e.type==='wall'||e.type==='gate')){
-    root.userData.model3d={...root.userData.model3d,wallTier:tier,...(e.type==='wall'?{wallCorner:corner}:{})};
+    root.userData.model3d={...root.userData.model3d,wallTier:tier,...(e.type==='wall'?{wallCorner:corner||bend==='hub',wallBend:bend}:{})};
     if(e.type==='wall'){
       if(tier==='fortified')root.traverse(part=>{
-        if(part.isMesh)part.scale.set(part.scale.x*1.06,part.scale.y*1.19,part.scale.z*1.14);
+        if(part.isMesh){part.position.y*=1.19;part.scale.set(part.scale.x*1.06,part.scale.y*1.19,part.scale.z*1.14);}
       });
       if(tier!=='palisade')crenellate(view,root,tier);
     }else if(tier!=='palisade')sizeMasonryGate(view,root,tier);
@@ -497,25 +514,32 @@ export function sizeMasonryGate(view,root,tier){
   const gate=root.userData.portcullis;
   const housing=(metadata.gateHousingHeight??3.5)*rise;
   metadata.gateHousingHeight=housing;
+  // Detect any flag & pole mesh so banners never distort vertically into tall ribbons.
+  const isFlagPart=part=>Boolean(part.userData?.flag||part.parent?.userData?.flag||part.userData?.assetMaterial==='team'||part.userData?.assetMaterial==='darkwood');
   for(const part of root.children){
     if(!part.isMesh)continue;
+    if(isFlagPart(part)){
+      part.position.y*=rise;
+      continue;
+    }
     part.scale.set(part.scale.x*width,part.scale.y*rise,part.scale.z*depth);
     part.position.y*=rise;
   }
-  // Raise the leaf and its housing together while retaining the passage width.
+  // Raise the leaf AND widen X proportionally with the stone arch jambs so zero gap opens on the sides.
   gate?.traverse(part=>{
     if(!part.isMesh)return;
+    part.position.x*=width;part.scale.x*=width;
     part.position.y*=rise;part.scale.y*=rise;
   });
   if(!fortified)return;
 
-  // The parapet and piers merge into the existing static masonry batch.
+  // The parapet and piers merge into the existing static masonry batch, positioned clear of glass slits.
   const {box}=view.geo,{stone,stoneDark}=view.materials;
   if(!box||!stone||!stoneDark)return;
-  const masonry=(material,x,y,z,width,height,depth)=>{
+  const masonry=(material,x,y,z,w,h,d)=>{
     const piece=new THREE.Mesh(box,material);
     piece.position.set(x,y,z);
-    piece.scale.set(width,height,depth);
+    piece.scale.set(w,h,d);
     root.add(piece);
   };
   masonry(stoneDark,0,housing+.28,0,4.20,.50,2.08);
@@ -524,12 +548,12 @@ export function sizeMasonryGate(view,root,tier){
   for(const side of [-1,1]){
     for(const x of [-1.36,0,1.36])masonry(stoneDark,x,housing+.96,side*.88,.76,.74,.46);
     for(const x of [-1.92,1.92]){
-      masonry(stoneDark,x,2.02*pierRise,side*1.14,.58,3.72*pierRise,.58);
-      masonry(stone,x,3.92*pierRise,side*1.14,.70,.26*pierRise,.68);
+      masonry(stoneDark,x,2.02*pierRise,side*1.32,.52,3.72*pierRise,.42);
+      masonry(stone,x,3.92*pierRise,side*1.32,.64,.26*pierRise,.52);
     }
     for(const x of [-2.70,2.70]){
-      masonry(stoneDark,x,2.38*pierRise,side*1.22,.84,4.38*pierRise,.54);
-      masonry(stone,x,4.64*pierRise,side*1.24,.98,.26*pierRise,.64);
+      masonry(stoneDark,x,2.38*pierRise,side*1.28,.82,4.38*pierRise,.48);
+      masonry(stone,x,4.64*pierRise,side*1.30,.96,.26*pierRise,.58);
     }
   }
 }
@@ -599,7 +623,7 @@ function crenellate(view,root,tier){
   };
   // Set the battlements on the outer edges so the fortified wall has a
   // recessed walkway. The dressed caps remain part of the packed masonry.
-  for(const edge of heavy?[-1,1]:[1]){
+  for(const edge of [-1,1]){
     const across=edge*profile.offset,base=bounds.max.y;
     const sillHeight=heavy?.20:.15;
     add(0,base+sillHeight*.53,across,span*.98,sillHeight,profile.width+.07,body);

@@ -43,7 +43,7 @@ export function unitNavigationGrid(sim,unit,normalOverride=null){
   const key=`escape:${sim.players[unit.owner].team??unit.owner}:${containing.map(e=>e.id).join(',')}`,cache=normalOverride?null:(sim.unitEscapeGrids??=new Map());
   const stored=cache?.get(key);if(stored?.source===normal)return stored.data;
   const ignored=new Set(containing),buildings=sim.candidatesFor?.('building')??sim.entities;
-  const others=buildings.filter(e=>!ignored.has(e)&&e.hp>0&&e.kind==='building'&&e.type!=='farm'&&!(e.type==='gate'&&sim.allied(e.owner,unit.owner)));
+  const others=buildings.filter(e=>!ignored.has(e)&&e.hp>0&&e.kind==='building'&&e.type!=='farm'&&!(e.type==='gate'&&!e.locked&&sim.allied(e.owner,unit.owner)));
   const data=normal.slice(),base=sim.grids.landBase.data;
   for(const building of containing){
     const a=sim.cell(building.x-building.r-.3,building.z-building.r-.3),b=sim.cell(building.x+building.r+.3,building.z+building.r+.3);
@@ -74,7 +74,7 @@ export function constructionNavigationGrid(sim,target,owner){
   const data=normal.slice(),base=sim.grids.landBase.data,size=sim.gridSize;
   const buildings=sim.candidatesFor?.('building')??sim.entities;
   const others=buildings.filter(e=>{
-    if(e===target||e.hp<=0||e.kind!=='building'||e.type==='farm'||(e.type==='gate'&&sim.allied(e.owner,owner)))return false;
+    if(e===target||e.hp<=0||e.kind!=='building'||e.type==='farm'||(e.type==='gate'&&!e.locked&&sim.allied(e.owner,owner)))return false;
     // Only overlapping clearance areas can block a cell inside the target.
     const reach=(target.r+.9)+(e.r+.9);
     return Math.abs(e.x-target.x)<=reach&&Math.abs(e.z-target.z)<=reach;

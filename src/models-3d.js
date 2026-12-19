@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {UNITS,seededRandom} from './data.js';
 import {authoredUnit,authoredBuilding,authoredResource,authoredTree,sizeMasonryGate} from './authored-assets.js';
 import {wallTier} from './fortified-walls.js';
-import {isWallCorner} from './walls.js';
+import {isWallCorner,wallBendKind} from './walls.js';
 import {dockWaterAngle} from './naval-spacing.js';
 import {isSnowBiome,isJungleBiome,isVolcanicBiome} from './terrain-biomes.js';
 import {biomeVolcanicTreeModel} from './biome-art.js';
@@ -341,23 +341,32 @@ export function buildingModel(view,e){
     for(const side of [-1,1])b.rod(m.iron,[-.35+side*.94,2.24,2.68],[-.35+side*.80,.36,3.80],.036);
     flag(view,g,team,-2.28,9.05,-1.92,1.35,6.95);
   }else if(type==='wall'){
-    const tier=wallTier(view.sim,e),corner=isWallCorner(view.sim,e);
-    if(corner&&tier==='palisade'){
-      b.box(m.wood,0,1.35,0,1.6,2.7,1.6);b.box(m.wood,0,2.85,0,2.05,.22,2.05);
+    const tier=wallTier(view.sim,e),bend=wallBendKind(view.sim,e),corner=bend==='corner',hub=bend==='hub';
+    if((corner||hub)&&tier==='palisade'){
+      b.box(m.wood,0,1.35,0,hub?1.95:1.6,2.7,hub?1.95:1.6);b.box(m.wood,0,2.85,0,hub?2.35:2.05,.22,hub?2.35:2.05);
       for(const sx of [-.82,.82])for(const sz of [-.82,.82])b.piece(view.geo.cylinder,m.darkwood,sx,1.9,sz,.22,3.8,.22);
       flag(view,g,team,.82,4.7,-.82,.65,3.5);
+    }else if(hub){
+      const heavy=tier==='fortified',s=heavy?1.24:1,body=heavy?m.stoneDark:m.stone,cap=heavy?m.stone:m.stoneDark;
+      b.piece(view.geo.cylinder,m.stoneDark,0,.35,0,heavy?1.68:1.52,.8,heavy?1.68:1.52);
+      b.piece(view.geo.cylinder,body,0,2.08*s,0,heavy?1.42:1.28,4.15*s,heavy?1.42:1.28);
+      b.piece(view.geo.cylinder,cap,0,4.2*s,0,heavy?1.58:1.42,.28,heavy?1.58:1.42);
+      for(let i=0;i<6;i++){const a=i*Math.PI/3;b.box(body,Math.cos(a)*(heavy?1.36:1.22),4.66*s,Math.sin(a)*(heavy?1.36:1.22),.48,.66*s,.48,a);}
+      flag(view,g,team,0,heavy?7.3:5.85,0,.78,heavy?5.6:4.35);
     }else if(corner){
-      const heavy=tier==='fortified',s=heavy?1.19:1,body=heavy?m.stoneDark:m.stone,cap=heavy?m.stone:m.stoneDark;
+      const heavy=tier==='fortified',s=heavy?1.24:1,body=heavy?m.stoneDark:m.stone,cap=heavy?m.stone:m.stoneDark;
       b.box(m.stoneDark,0,.35,0,heavy?3.04:2.86,.8,heavy?3.04:2.86);
       b.box(body,0,2.1*s,0,heavy?2.62:2.36,4.2*s,heavy?2.62:2.36);
       b.box(cap,0,4.25*s,0,heavy?2.98:2.72,.28,heavy?2.98:2.72);
       for(const sx of [-1.14,1.14])for(const sz of [-1.14,1.14])b.box(body,sx*(heavy?1.08:1),4.72*s,sz*(heavy?1.08:1),.56,.68*s,.56);
+      flag(view,g,team,.82,heavy?7.3:5.85,-.82,.75,heavy?5.6:4.35);
     }else if(tier==='palisade'){
       for(let i=-3;i<=3;i++)b.piece(view.geo.cylinder,m.wood,i*.42,1.15,0,.19,2.55+((i*3)&1)*.18,.19);
       for(const yy of [.75,1.75])b.box(m.darkwood,0,yy,0,2.95,.18,.56);
     }else{
-      const heavy=tier==='fortified',s=heavy?1.19:1,w=heavy?1.06:1,d=heavy?1.14:1,body=heavy?m.stoneDark:m.stone;
-      b.box(body,0,1.67*s,0,2.85*w,3.55*s,1.45*d);for(const x of [-1,0,1])b.box(body,x,3.65*s,0,.55*w,.85*s,1.5*d);
+      const heavy=tier==='fortified',s=heavy?1.24:1,w=heavy?1.06:1,d=heavy?1.14:1,body=heavy?m.stoneDark:m.stone;
+      b.box(body,0,1.76*s,0,2.85*w,3.55*s,1.45*d);
+      for(const edge of [-1,1])for(const x of [-1,0,1])b.box(body,x*w,3.88*s,edge*.56*d,.55*w,.78*s,.32*d);
       for(const x of [-1.1,1.1])b.box(m.stoneDark,x,1.4*s,0,.3*w,3*s,1.75*d);b.box(m.stoneDark,0,.3,0,3*w,.8,2.1*d);
     }
   }else if(type==='gate'){
@@ -394,7 +403,7 @@ export function buildingModel(view,e){
     for(let x=-2.3;x<=2.3;x+=.85){b.box(m.furrow,x,.22,0,.15,.1,5.2);for(let z=-2.2;z<=2.2;z+=.65){b.rod(m.grain,[x,.22,z],[x,.88,z],.018);for(const side of [-1,1])for(let k=0;k<3;k++)b.piece(view.geo.grain3d,m.grain,x+side*.045,.74+k*.065,z,.05,.075,.035);}}
     for(const side of [-1,1]){for(let x=-2.9;x<=2.9;x+=1.45)b.rod(m.wood,[x,0,side*2.9],[x,.85,side*2.9],.045);b.rod(m.wood,[-2.9,.55,side*2.9],[2.9,.55,side*2.9],.04);}
   }else throw new Error('Missing 3D building model: '+type);
-  g.userData.model3d={kind:'building',type,volumetric:true,architectureAge:age,artRevision:'civic-arcades',wallTier:(type==='wall'||type==='gate')?wallTier(view.sim,e):'stone',...(type==='wall'?{wallCorner:isWallCorner(view.sim,e)}:{})};
+  g.userData.model3d={kind:'building',type,volumetric:true,architectureAge:age,artRevision:'civic-arcades',wallTier:(type==='wall'||type==='gate')?wallTier(view.sim,e):'stone',...(type==='wall'?{wallCorner:isWallCorner(view.sim,e),wallBend:wallBendKind(view.sim,e)}:{})};
   if(type==='gate'&&!view.exportingOriginalCatalogue&&g.userData.model3d.wallTier!=='palisade')sizeMasonryGate(view,g,g.userData.model3d.wallTier);
   return g;
 }

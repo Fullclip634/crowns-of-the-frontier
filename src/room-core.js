@@ -150,7 +150,7 @@ export function createRoomCore({maxRooms=8,tickInterval=100}={}){
       if(event.type==='notice')send(room.players.find(p=>p.side===event.owner)?.ws,{type:'error',message:event.message});
       if(event.type==='donation')for(const side of [event.from,event.to])send(room.players.find(p=>p.side===side)?.ws,{type:'donation',from:room.sim.players[event.from].name,to:room.sim.players[event.to].name,resource:event.resource,amount:event.amount});
       if(event.type==='death'&&event.entity.owner>=0&&!event.entity.demolished){room.stats[event.entity.owner].lost++;if(event.entity.lastAttacker>=0&&event.entity.lastAttacker!==event.entity.owner)room.stats[event.entity.lastAttacker].kills++;}
-      if(['attack','projectile-impact','death','heal','research','complete','trained','capture','unload','kingdom-defeated','remnants-revealed','ally-support','hero-skill','hero-levelup','wonder-started','wonder-completed','boiling-oil','veteran','spoils'].includes(event.type))room.effects.push(event);
+      if(['attack','projectile-impact','death','heal','research','complete','trained','capture','unload','kingdom-defeated','remnants-revealed','ally-support','hero-skill','hero-levelup','wonder-started','wonder-completed','boiling-oil','veteran','spoils','gate-lock'].includes(event.type))room.effects.push(event);
     });
     for(const player of room.players){const state=perspective(room,player.side,false,custom(room)&&player.protocol>=2);if(send(player.ws,{type:'begin',state,code:room.code,waiting:waiting(room),chat:watching(room,player.side)?null:room.chat.session(room,player)}))commitSnapshot(room,player.side,state);}
   }
@@ -159,10 +159,12 @@ export function createRoomCore({maxRooms=8,tickInterval=100}={}){
     const owner=player.side,args=message.args||[],owns=id=>s.get(id)?.owner===owner,ids=list=>Array.isArray(list)?list.filter(owns).slice(0,160):[];
     switch(message.method){
       case 'smartCommand':{const target=s.get(args[1]);if(target&&target.owner!==owner&&!s.canSee(owner,target)){const cell=(target.kind==='resource'||target.kind==='relic')?s.cell(target.x,target.z):null;if(!cell||!room.explored[owner]?.[cell.z*s.gridSize+cell.x])return;}s.smartCommand(ids(args[0]),target,args[2],args[3],!!args[4],!!args[5],owner);break;}
-      case 'build':if(!s.canSee(owner,{x:args[1],z:args[2],r:0})){send(player.ws,{type:'error',message:'Construct buildings within your visible territory.'});break;}s.build(args[0],args[1],args[2],ids(args[3]),owner,!!args[5]);break;
+      case 'build':{if(!s.canSee(owner,{x:args[1],z:args[2],r:0})){send(player.ws,{type:'error',message:'Construct buildings within your visible territory.'});break;}const layout=args[0]==='gate'&&args[6]&&Number.isFinite(args[6].angle)?{angle:args[6].angle}:undefined;s.build(args[0],args[1],args[2],ids(args[3]),owner,!!args[5],layout);break;}
       case 'buildWallLine':s.buildWallLine({x:args[0],z:args[1]},{x:args[2],z:args[3]},ids(args[4]),owner,true);break;
-      case 'buildWallDraft':if(!s.buildWallDraft({x:args[0],z:args[1]},{x:args[2],z:args[3]},ids(args[4]),owner,true).length)send(player.ws,{type:'error',message:'No sections can be built there now. Check the wall preview.'});break;
+      case 'buildWallDraft':{const opts=args[5]&&typeof args[5]==='object'?{corner:!!args[5].corner,axisFirst:args[5].axisFirst==='z'?'z':'x'}:null;if(!s.buildWallDraft({x:args[0],z:args[1]},{x:args[2],z:args[3]},ids(args[4]),owner,true,opts).length)send(player.ws,{type:'error',message:'No sections can be built there now. Check the wall preview.'});break;}
       case 'convertWallToGate':if(owns(args[0])&&!s.convertWallToGate(args[0],owner))send(player.ws,{type:'error',message:'This wall cannot be converted. Check the site and your resources.'});break;
+      case 'toggleGateLock':if(owns(args[0]))s.toggleGateLock(args[0],owner);break;
+      case 'setGateLock':if(owns(args[0]))s.setGateLock(args[0],!!args[1],owner);break;
       case 'train':if(owns(args[0]))s.train(args[0],args[1]);break;
       case 'research':if(owns(args[0]))s.research(args[0],args[1]);break;
       case 'stop':s.stop(ids(args[0]));break;

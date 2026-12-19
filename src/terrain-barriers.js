@@ -260,10 +260,11 @@ export function connectCliffPassWall(sim,owner,jawA,jawB,center,{complete=true,w
     if(g)placed.gates.push(g);
   }
   const steps=Math.max(2,Math.round(len/2.85));
+  const gateClear=sim.simulationRules<11?3.15:4.35;
   for(let i=0;i<=steps;i++){
     const t=i/steps;
     const wx=jawA.x+dx*t,wz=jawA.z+dz*t;
-    if(withGate&&Math.hypot(wx-midX,wz-midZ)<3.15)continue;
+    if(withGate&&Math.hypot(wx-midX,wz-midZ)<gateClear)continue;
     const w=tryPlace('wall',wx,wz,angle);
     if(w)placed.walls.push(w);
   }

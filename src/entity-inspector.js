@@ -274,6 +274,7 @@ export function inspectorStatsMarkup(sim,e){
       const tier=wallTier(sim,e);
       const label=tier==='palisade'?'Wooden Palisade':tier==='fortified'?'Fortified Stone':'Stone Masonry';
       chips.push(`<span class="stat-tag">${label}</span>`);
+      if(e.type==='gate'&&e.locked)chips.push('<span class="stat-tag is-locked">Locked</span>');
     }else if(Number.isFinite(p.age)){
       chips.push(`<span class="stat-tag">${esc(AGES[p.age]||AGES[0])}</span>`);
     }

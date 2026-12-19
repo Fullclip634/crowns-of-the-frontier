@@ -58,7 +58,7 @@ function isApproachingGate(u, depth, c, s) {
  *   and drops shut right behind them once they exit.
  */
 export function shouldGateOpen(sim, gate, landUnits = null) {
-  if (!sim || !gate || gate.hp <= 0 || gate.progress < 1) return false;
+  if (!sim || !gate || gate.hp <= 0 || gate.progress < 1 || gate.locked) return false;
   const angle = gate.wallAngle || 0;
   const c = Math.cos(angle);
   const s = Math.sin(angle);

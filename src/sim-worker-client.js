@@ -289,6 +289,24 @@ export class SimWorkerClient {
           send(method,args);
           return true;
         }
+        if(method==='toggleGateLock'){
+          const [gateId,owner=0]=args;
+          const gate=sim.get(gateId);
+          if(!gate||gate.hp<=0||gate.type!=='gate'||gate.owner!==owner)return null;
+          gate.locked=!gate.locked;
+          sim.revision++;
+          send(method,args);
+          return gate.locked;
+        }
+        if(method==='setGateLock'){
+          const [gateId,locked,owner=0]=args;
+          const gate=sim.get(gateId);
+          if(!gate||gate.hp<=0||gate.type!=='gate'||gate.owner!==owner)return false;
+          gate.locked=Boolean(locked);
+          sim.revision++;
+          send(method,args);
+          return gate.locked;
+        }
         if(method==='convertWallToGate'){
           const [id,owner=0]=args;
           const plan=gateConversionPlan(sim,id,owner);

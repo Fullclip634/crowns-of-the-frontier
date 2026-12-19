@@ -3,6 +3,7 @@ import {GATE_ARCH_HALF_WIDTH} from './gate-behavior.js';
 import {GATE_ARCH_RULES_VERSION} from './replay.js';
 import {constructionHalfSize} from './construction-contact.js';
 import {wallConnections,wallSupportConnections,wallTreeConnections} from './walls.js';
+import {wallTier} from './fortified-walls.js';
 
 const wallCache=new WeakMap();
 const workGridCache=new WeakMap();
@@ -69,17 +70,29 @@ function segmentDistance(a,b,c,d){
 
 // Contact is measured against the visible building footprint, including the
 // narrower wall and gate bodies, rather than a generous center-to-center radius.
-export function meleeFootprint(target){
-  if(target.type==='wall')return {x:1.425,z:.725};
-  if(target.type==='gate')return {x:2.76,z:.85};
+export function meleeFootprint(target,sim=null){
+  if(target.type==='wall'){
+    if(sim&&!(sim.simulationRules<11)){
+      const tier=wallTier(sim,target);
+      return {x:1.425,z:tier==='palisade'?.48:tier==='fortified'?.86:.75};
+    }
+    return {x:1.425,z:.725};
+  }
+  if(target.type==='gate'){
+    if(sim&&!(sim.simulationRules<11)){
+      const tier=wallTier(sim,target);
+      return {x:tier==='fortified'?2.90:tier==='palisade'?2.94:2.82,z:tier==='fortified'?.98:tier==='palisade'?.80:.88};
+    }
+    return {x:2.76,z:.85};
+  }
   const half=constructionHalfSize(target);return {x:half,z:half};
 }
 function local(point,target){const angle=target.wallAngle||0,c=Math.cos(angle),s=Math.sin(angle),dx=point.x-target.x,dz=point.z-target.z;return {x:c*dx-s*dz,z:s*dx+c*dz,c,s};}
 export function meleeBuildingAttack(unit,target){const def=UNITS[unit.type];return unit.kind==='unit'&&target.kind==='building'&&!!def?.damage&&!def.naval&&def.range<=5;}
 export function meleeMinClearance(unit){return Math.max(.48,(unit.r||.65)*.78);}
 export function meleeReach(unit){const def=UNITS[unit.type];return Math.max((unit.r||.65)+.15,Math.min(unit.type==='ram'?2.1:1.65,Math.max(1.2,(def?.range||2)*.65)));}
-export function meleeSurfaceDistance(unit,target){
-  const p=local(unit,target),half=meleeFootprint(target),x=Math.abs(p.x)-half.x,z=Math.abs(p.z)-half.z;
+export function meleeSurfaceDistance(unit,target,sim=null){
+  const p=local(unit,target),half=meleeFootprint(target,sim),x=Math.abs(p.x)-half.x,z=Math.abs(p.z)-half.z;
   return Math.hypot(Math.max(0,x),Math.max(0,z))+Math.min(0,Math.max(x,z));
 }
 export function buildingClearanceStep(sim,unit,fromX,fromZ,nx,nz){
@@ -88,14 +101,14 @@ export function buildingClearanceStep(sim,unit,fromX,fromZ,nx,nz){
   const minGap=meleeMinClearance(unit);
   let x=nx,z=nz;
   const check=b=>{
-    if(b.hp<=0||b.kind!=='building'||b.type==='farm'||(b.type==='gate'&&sim.allied(unit.owner,b.owner)))return;
+    if(b.hp<=0||b.kind!=='building'||b.type==='farm'||(b.type==='gate'&&!b.locked&&sim.allied(unit.owner,b.owner)))return;
     const dx=x-b.x,dz=z-b.z,reach=(b.r||3)+minGap+2.2;
     if(dx*dx+dz*dz>reach*reach)return;
-    const nextGap=meleeSurfaceDistance({x,z},b);
+    const nextGap=meleeSurfaceDistance({x,z},b,sim);
     if(nextGap>=minGap)return;
-    const curGap=meleeSurfaceDistance({x:fromX,z:fromZ},b);
+    const curGap=meleeSurfaceDistance({x:fromX,z:fromZ},b,sim);
     if(nextGap>=curGap-1e-4)return;
-    const p=local({x,z},b),half=meleeFootprint(b);
+    const p=local({x,z},b),half=meleeFootprint(b,sim);
     const cx=Math.max(-half.x,Math.min(half.x,p.x)),cz=Math.max(-half.z,Math.min(half.z,p.z));
     let ox=p.x-cx,oz=p.z-cz,len=Math.hypot(ox,oz);
     if(len<1e-5){
@@ -126,12 +139,12 @@ export function buildingClearanceStep(sim,unit,fromX,fromZ,nx,nz){
   }
   return {x,z};
 }
-export function meleeHeading(unit,target){
-  const p=local(unit,target),half=meleeFootprint(target),x=Math.max(-half.x,Math.min(half.x,p.x)),z=Math.max(-half.z,Math.min(half.z,p.z));
+export function meleeHeading(unit,target,sim=null){
+  const p=local(unit,target),half=meleeFootprint(target,sim),x=Math.max(-half.x,Math.min(half.x,p.x)),z=Math.max(-half.z,Math.min(half.z,p.z));
   return Math.atan2(target.x+p.c*x+p.s*z-unit.x,target.z-p.s*x+p.c*z-unit.z);
 }
-export function meleePositions(unit,target){
-  const p=local(unit,target),half=meleeFootprint(target),offset=Math.min(meleeReach(unit)-.08,Math.max(1.08,(unit.r||.65)+.25)),points=[];
+export function meleePositions(unit,target,sim=null){
+  const p=local(unit,target),half=meleeFootprint(target,sim),offset=Math.min(meleeReach(unit)-.08,Math.max(1.08,(unit.r||.65)+.25)),points=[];
   for(let face=0;face<4;face++){
     const horizontal=face<2,limit=Math.max(.1,(horizontal?half.z:half.x)-.2),nearest=Math.max(-limit,Math.min(limit,horizontal?p.z:p.x));
     for(const along of [nearest,0,-limit,limit]){
@@ -141,8 +154,8 @@ export function meleePositions(unit,target){
     }
   }return points;
 }
-export function meleeSegmentClear(from,to,target,margin=0){
-  const half=meleeFootprint(target);
+export function meleeSegmentClear(from,to,target,margin=0,sim=null){
+  const half=meleeFootprint(target,sim);
   return localBoxClear(local(from,target),local(to,target),-half.x-margin,half.x+margin,half.z+margin);
 }
 
@@ -155,9 +168,9 @@ function localBoxClear(a,b,minX,maxX,depth){
   return exit<0||enter>1;
 }
 
-function alliedGateClear(from,to,gate){
-  const half=meleeFootprint(gate),a=local(from,gate),b=local(to,gate);
-  const slabs=gate.progress<1?[[-half.x,half.x]]:[[-half.x,-GATE_ARCH_HALF_WIDTH],[GATE_ARCH_HALF_WIDTH,half.x]];
+function alliedGateClear(from,to,gate,sim=null){
+  const half=meleeFootprint(gate,sim),a=local(from,gate),b=local(to,gate);
+  const slabs=gate.progress<1||gate.locked?[[-half.x,half.x]]:[[-half.x,-GATE_ARCH_HALF_WIDTH],[GATE_ARCH_HALF_WIDTH,half.x]];
   for(const [min,max] of slabs){
     if(localBoxClear(a,b,min,max,half.z))continue;
     // A gate can be built over a unit or loaded with a unit inside its old
@@ -184,7 +197,7 @@ export function alliedGatePathClearance(sim,owner){
       const col=gateBuckets.get(x);if(!col)continue;
       for(let z=minZ;z<=maxZ;z++){
         const bucket=col.get(z);if(!bucket)continue;
-        for(const gate of bucket)if(gate.hp>0&&sim.allied(owner,gate.owner)&&!alliedGateClear(from,to,gate))return false;
+        for(const gate of bucket)if(gate.hp>0&&sim.allied(owner,gate.owner)&&!alliedGateClear(from,to,gate,sim))return false;
       }
     }
     return true;
@@ -197,10 +210,10 @@ export function alliedGatePathClearance(sim,owner){
 // though the attack point is outside the masonry. Check the actual swept body
 // against neighboring walls and joints before opening that one cell.
 export function meleeWorldSegmentClear(from,to,target,margin,sim,unit){
-  if(!meleeSegmentClear(from,to,target,margin))return false;
+  if(!meleeSegmentClear(from,to,target,margin,sim))return false;
   if(target.type!=='wall'&&target.type!=='gate')return true;
   const nearby=wallsNear(sim,target);
-  for(const wall of nearby.walls)if(wall.type==='gate'&&sim.allied(unit.owner,wall.owner)?!(sim.simulationRules<GATE_ARCH_RULES_VERSION)&&!alliedGateClear(from,to,wall):!meleeSegmentClear(from,to,wall,margin))return false;
+  for(const wall of nearby.walls)if(wall.type==='gate'&&!wall.locked&&sim.allied(unit.owner,wall.owner)?!(sim.simulationRules<GATE_ARCH_RULES_VERSION)&&!alliedGateClear(from,to,wall,sim):!meleeSegmentClear(from,to,wall,margin,sim))return false;
   for(const link of nearby.links){
     if(segmentDistance(from,to,link.collisionStart,link.collisionEnd)<.85+margin)return false;
   }
@@ -235,13 +248,13 @@ export function fortificationStepClear(sim,unit,fromX,fromZ,toX,toZ){
       for(let i=0;i<bucket.length;i++){
         const b=bucket[i];
         if(b.hp<=0)continue;
-        if(b.type==='gate'&&sim.allied(unit.owner,b.owner)){
-          if(cache.gateBuckets&&!alliedGateClear(from,to,b))return false;
+        if(b.type==='gate'&&!b.locked&&sim.allied(unit.owner,b.owner)){
+          if(cache.gateBuckets&&!alliedGateClear(from,to,b,sim))return false;
           continue;
         }
-        if(meleeSegmentClear(from,to,b,margin))continue;
-        const curGap=meleeSurfaceDistance(from,b),nextGap=meleeSurfaceDistance(to,b);
-        if(curGap<margin&&nextGap>curGap+1e-4&&meleeSegmentClear(from,to,b,0))continue;
+        if(meleeSegmentClear(from,to,b,margin,sim))continue;
+        const curGap=meleeSurfaceDistance(from,b,sim),nextGap=meleeSurfaceDistance(to,b,sim);
+        if(curGap<margin&&nextGap>curGap+1e-4&&meleeSegmentClear(from,to,b,0,sim))continue;
         return false;
       }
     }
@@ -254,7 +267,7 @@ export function fortificationStepClear(sim,unit,fromX,fromZ,toX,toZ){
         for(let i=0;i<bucket.length;i++){
           const link=bucket[i];
           if(link.a.hp<=0||link.b.hp<=0)continue;
-          const alliedGate=(link.a.type==='gate'&&sim.allied(unit.owner,link.a.owner))||(link.b.type==='gate'&&sim.allied(unit.owner,link.b.owner));
+          const alliedGate=(link.a.type==='gate'&&!link.a.locked&&sim.allied(unit.owner,link.a.owner))||(link.b.type==='gate'&&!link.b.locked&&sim.allied(unit.owner,link.b.owner));
           const radius=alliedGate?.68:.86;
           const segDist=segmentDistance(from,to,link.collisionStart,link.collisionEnd);
           if(segDist>=radius)continue;
@@ -286,14 +299,14 @@ export function clampFortificationStep(sim,unit,fromX,fromZ,nx,nz){
       const bucket=col.get(bz);if(!bucket)continue;
       for(let i=0;i<bucket.length;i++){
         const b=bucket[i];
-        if(b.hp<=0||(b.type==='gate'&&sim.allied(unit.owner,b.owner)))continue;
+        if(b.hp<=0||(b.type==='gate'&&!b.locked&&sim.allied(unit.owner,b.owner)))continue;
         const to={x,z};
-        const crossed=!meleeSegmentClear(from,to,b,0);
-        const nextGap=meleeSurfaceDistance(to,b);
+        const crossed=!meleeSegmentClear(from,to,b,0,sim);
+        const nextGap=meleeSurfaceDistance(to,b,sim);
         if(!crossed&&nextGap>=margin)continue;
-        const curGap=meleeSurfaceDistance(from,b);
+        const curGap=meleeSurfaceDistance(from,b,sim);
         if(!crossed&&nextGap>=curGap-1e-4)continue;
-        const pf=local(from,b),pt=local(to,b),half=meleeFootprint(b);
+        const pf=local(from,b),pt=local(to,b),half=meleeFootprint(b,sim);
         const cx=Math.max(-half.x,Math.min(half.x,pf.x)),cz=Math.max(-half.z,Math.min(half.z,pf.z));
         let ox=pf.x-cx,oz=pf.z-cz,len=Math.hypot(ox,oz);
         if(len<1e-5){

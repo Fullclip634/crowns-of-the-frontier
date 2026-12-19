@@ -4,6 +4,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {UNITS,seededRandom} from './data.js';
 import {workerVisualTask,authoredRubbleProp} from './authored-assets.js';
 import {nearViewport,markInstancePrefix} from './render-batches.js';
+import {wallTier} from './fortified-walls.js';
 
 // Materials whose .color is lifted to near-white once PBR albedo textures load
 // (see surface-assets.js). BattleRemains renders untextured vertex-colored
@@ -76,8 +77,11 @@ function flushInstances(mesh,count){
 const ruinTime=view=>view.ruinClock??view.clock;
 
 const RUBBLE_COLORS=[0x8d8b80,0x6e6a62,0x7b4e3a,0x4e433a];
+const FORTIFIED_RUBBLE_COLORS=[0x7d8490,0x636974,0x8e95a1,0x4f545c];
 const PIER_COLORS=[0x6f6a62,0x5c5750,0x817b72];
+const FORTIFIED_PIER_COLORS=[0x666c75,0x555b63,0x7a818c];
 const TIMBER_COLORS=[0x2e231b,0x3d2f24,0x241b14];
+const PALISADE_TIMBER_COLORS=[0x8b7c65,0x736652,0x5f5343];
 
 // Cosmetic remains never enter the simulation, navigation grid or picking set.
 export class BattleRemains{
@@ -109,37 +113,57 @@ export class BattleRemains{
         const mesh=new THREE.InstancedMesh(geometry,this.material,this.limit);mesh.count=0;mesh.frustumCulled=false;mesh.castShadow=v.settings.quality!=='low';mesh.receiveShadow=true;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);this.group.add(mesh);this.batches.set(item.key,{mesh,last:now});
       }
     }else{
-      // Replace the destroyed structure with collapsed stone piers, charred timbers,
-      // and a shattered masonry mound instead of keeping a squashed intact building mesh.
+      // Replace the destroyed structure with tier-appropriate debris: splintered
+      // driftwood logs for palisades, stone piers/rubble for masonry, steel-grey
+      // ashlar for fortified walls.
       const rng=seededRandom(e.id+517),radius=Math.max(1.4,e.r||2),heading=e.heading||0;
-      const pieces=Math.min(24,12+Math.round(e.r||0));
-      item.chunks=Array.from({length:pieces},(_,i)=>({
-        dx:(rng()-.5)*radius*1.05,dz:(rng()-.5)*radius*1.05,
-        scale:.22+rng()*Math.min(.95,radius*.22),height:.35+rng()*.95,
-        angle:rng()*Math.PI,color:RUBBLE_COLORS[i%RUBBLE_COLORS.length]
-      }));
-      const pierCount=Math.min(7,4+Math.round(radius*.5));
-      item.piers=[{dx:0,dz:0,sx:radius*1.05,sy:.22,sz:radius*1.05,yaw:heading,tiltX:0,tiltZ:0,color:0x49443e}];
-      for(let i=0;i<pierCount;i++){
-        const a=heading+(i/pierCount)*Math.PI*2+(rng()-.5)*.45,dist=radius*(.42+rng()*.3);
-        const w=.45+rng()*Math.min(.75,radius*.2),h=.35+rng()*Math.min(.85,radius*.28);
-        item.piers.push({dx:Math.cos(a)*dist,dz:Math.sin(a)*dist,sx:w,sy:h,sz:w*.85,yaw:a+Math.PI*.5+(rng()-.5)*.5,tiltX:(rng()-.5)*.38,tiltZ:(rng()-.5)*.38,color:PIER_COLORS[i%PIER_COLORS.length]});
-      }
-      const timberCount=Math.min(5,3+Math.round(radius*.35));
-      item.timbers=Array.from({length:timberCount},(_,i)=>{
-        const a=heading+rng()*Math.PI*2,dist=radius*(.1+rng()*.38);
-        return {dx:Math.cos(a)*dist,dz:Math.sin(a)*dist,len:radius*(.7+rng()*.65),yaw:a+(rng()-.5)*1.2,pitch:.16+rng()*.38,roll:(rng()-.5)*.3,drop:.4+rng()*Math.min(1.6,radius*.45),color:TIMBER_COLORS[i%TIMBER_COLORS.length]};
-      });
-      if(['wall','gate','tower','bombard','keep','wonder'].includes(e.type)){
-        const shell=authoredRubbleProp(v);
-        if(shell){
-          const scale=Math.max(.75,Math.min(2.1,radius*.42));
-          shell.position.set(e.x,v.groundHeight(e.x,e.z)-.04,e.z);
-          shell.rotation.y=e.wallAngle??(rng()*Math.PI*2);
-          shell.scale.setScalar(scale);
-          shell.userData.baseScale=scale;
-          this.group.add(shell);
-          item.shell=shell;
+      const isFortPiece=e.type==='wall'||e.type==='gate';
+      const tier=isFortPiece?(v.sim?wallTier(v.sim,e):(e.builtTier||'stone')):'stone';
+      const isPalisade=isFortPiece&&tier==='palisade';
+      const isFortified=isFortPiece&&tier==='fortified';
+      if(isPalisade){
+        item.chunks=Array.from({length:6},(_,i)=>({
+          dx:(rng()-.5)*radius*.95,dz:(rng()-.5)*radius*.65,
+          scale:.18+rng()*.26,height:.28+rng()*.52,
+          angle:rng()*Math.PI,color:PALISADE_TIMBER_COLORS[i%PALISADE_TIMBER_COLORS.length]
+        }));
+        item.piers=[];
+        item.timbers=Array.from({length:9},(_,i)=>{
+          const a=(e.wallAngle??heading)+(rng()-.5)*1.8,dist=radius*(.08+rng()*.46);
+          return {dx:Math.cos(a)*dist,dz:Math.sin(a)*dist,len:1.25+rng()*1.45,yaw:a+(rng()-.5)*1.1,pitch:.14+rng()*.34,roll:(rng()-.5)*.28,drop:.35+rng()*1.1,color:PALISADE_TIMBER_COLORS[i%PALISADE_TIMBER_COLORS.length]};
+        });
+      }else{
+        const rubblePalette=isFortified?FORTIFIED_RUBBLE_COLORS:RUBBLE_COLORS;
+        const pierPalette=isFortified?FORTIFIED_PIER_COLORS:PIER_COLORS;
+        const pieces=Math.min(24,12+Math.round(e.r||0));
+        item.chunks=Array.from({length:pieces},(_,i)=>({
+          dx:(rng()-.5)*radius*1.05,dz:(rng()-.5)*radius*1.05,
+          scale:.22+rng()*Math.min(.95,radius*.22),height:.35+rng()*.95,
+          angle:rng()*Math.PI,color:rubblePalette[i%rubblePalette.length]
+        }));
+        const pierCount=Math.min(7,4+Math.round(radius*.5));
+        item.piers=[{dx:0,dz:0,sx:radius*1.05,sy:.22,sz:radius*1.05,yaw:heading,tiltX:0,tiltZ:0,color:isFortified?0x454a52:0x49443e}];
+        for(let i=0;i<pierCount;i++){
+          const a=heading+(i/pierCount)*Math.PI*2+(rng()-.5)*.45,dist=radius*(.42+rng()*.3);
+          const w=.45+rng()*Math.min(.75,radius*.2),h=.35+rng()*Math.min(.85,radius*.28);
+          item.piers.push({dx:Math.cos(a)*dist,dz:Math.sin(a)*dist,sx:w,sy:h,sz:w*.85,yaw:a+Math.PI*.5+(rng()-.5)*.5,tiltX:(rng()-.5)*.38,tiltZ:(rng()-.5)*.38,color:pierPalette[i%pierPalette.length]});
+        }
+        const timberCount=Math.min(5,3+Math.round(radius*.35));
+        item.timbers=Array.from({length:timberCount},(_,i)=>{
+          const a=heading+rng()*Math.PI*2,dist=radius*(.1+rng()*.38);
+          return {dx:Math.cos(a)*dist,dz:Math.sin(a)*dist,len:radius*(.7+rng()*.65),yaw:a+(rng()-.5)*1.2,pitch:.16+rng()*.38,roll:(rng()-.5)*.3,drop:.4+rng()*Math.min(1.6,radius*.45),color:TIMBER_COLORS[i%TIMBER_COLORS.length]};
+        });
+        if(['wall','gate','tower','bombard','keep','wonder'].includes(e.type)){
+          const shell=authoredRubbleProp(v);
+          if(shell){
+            const scale=Math.max(.75,Math.min(2.1,radius*.42));
+            shell.position.set(e.x,v.groundHeight(e.x,e.z)-.04,e.z);
+            shell.rotation.y=e.wallAngle??(rng()*Math.PI*2);
+            shell.scale.setScalar(scale);
+            shell.userData.baseScale=scale;
+            this.group.add(shell);
+            item.shell=shell;
+          }
         }
       }
     }

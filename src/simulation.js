@@ -14,7 +14,7 @@ import {installCommanderAI} from './commander-ai.js';
 import {installCampaigns} from './campaigns.js';
 import {installCustomBattle,normalizeBattle,BATTLE_SIZES} from './custom-battle.js';
 import {SpatialBuckets,forEachNearbyUnit} from './spatial-buckets.js';
-import {placementCollision,recordPlacementAppend} from './placement-obstacles.js';
+import {placementCollision,recordPlacementAppend,wallBlockedByHostileUnits} from './placement-obstacles.js';
 import {connectWall,restoreWallLinks,blockWallConnections,wallLinePoints,wallEndpointTree} from './walls.js';
 import {wallPlacementPlan} from './wall-placement.js';
 import {gateConversionPlan,gatePlacementPlan} from './gate-conversion.js';
@@ -30,7 +30,8 @@ import {meleeBuildingAttack,meleeReach,meleeSurfaceDistance,meleeHeading,meleeMi
 import {bridgeAt,bridgeFootprint,clearSavedBridgeResources,bridgeRoadHalfWidth} from './bridge-layout.js';
 import {blockBridgeNavigation,bridgeStepClear,bridgeUnitClearance,restoreBridgeOccupants} from './bridge-navigation.js';
 import {WORLD, UNITS, BUILDINGS, TECHS, AGE_COSTS, FACTIONS, DIFFICULTIES, MISSIONS, seededRandom,availableTo,classicOpponentFaction} from './data.js';
-import {wallBaseHP,wallArmorBonus,isFortifiable,FORTIFIED_WALL_TECH,wallBuildCost,wallBuildTime,wallTier} from './fortified-walls.js';
+import {wallBaseHP,wallArmorBonus,isFortifiable,FORTIFIED_WALL_TECH,wallBuildCost,wallBuildCostForTier,wallBuildTime,wallRepairProfile,wallTier} from './fortified-walls.js';
+import {FORTIFICATIONS_RULES_VERSION} from './replay.js';
 import {tacticalHeight,terrainPhase,highGroundMultiplier,elevationVisionBonus,terrainMoveFactor,biomeVisionModifier,tacticalTerrainEnabled} from './terrain-elevation.js';
 import {barrierHash,stampBarriersOnGrid,barrierCollision,applyMapGeography,buildNaturalFortifiedBase} from './terrain-barriers.js';
 import {channelAt,fordAt,dryBankFootprint,drySettlementStart,landBank,waterChannels} from './map-water.js';
@@ -363,7 +364,7 @@ export class Simulation {
   addNaturalResource(type,x,z,baseAmount){return this.addResource(type,x,z,baseAmount*2);}
   addShrine(x,z){const e={id:this.nextId++,kind:'shrine',type:'shrine',x,z,hp:1,maxHp:1,r:3,owner:-1,progress:0,capturer:-1};this.entities.push(e);return e;}
   maxHP(e){const p=this.players[e.owner],f=this.faction(e.owner),d=e.kind==='unit'?UNITS[e.type]:BUILDINGS[e.type];const upgHp=e.kind==='unit'?(unitUpgradeSpec(this,e.owner,e.type)?.hpBonus||0):0;const base=(e.kind==='building'&&isFortifiable(e)?wallBaseHP(this,e):d.hp)+upgHp;const ironWonder=e.kind==='unit'&&(d.role==='siege'||e.type==='ironbreaker')&&wonderPowerFor(this,e.owner)?.faction==='iron'?1.35:1;const heroScale=e.kind==='unit'&&e.heroLevel>1?Math.pow(1.16,e.heroLevel-1):1;const vetScale=e.kind==='unit'&&!d.hero&&e.vetRank?1+e.vetRank*.10:1;const relicScale=e.kind==='unit'&&e.relicHpMult?e.relicHpMult:1;return base*(p.controller==='ai'?(p.aiHealth??100)/100:1)*(e.kind==='building'?f.buildingHP*(1+p.tech.fortification*.3):(1+p.age*.13)*(1+p.tech.armor*.15)*(d.role==='infantry'||d.role==='spear'?f.infantryHP:1)*(d.role==='siege'?(f.siegeHP||1):1)*ironWonder*heroScale*vetScale*relicScale);}
-  addBuilding(type,owner,x,z,complete=false,layout){const d=BUILDINGS[type],previousRevision=this.revision;const e={id:this.nextId++,kind:'building',type,owner,x,z,r:d.r,hp:1,maxHp:1,progress:complete?1:0,queue:[],rally:null,cooldown:0};e.maxHp=this.maxHP(e);e.hp=complete?e.maxHp:e.maxHp*.12;this.entities.push(e);if(layout?.angle!==undefined)e.wallAngle=layout.angle;if(layout?.links)e.wallLinks=layout.links;else connectWall(e,this.entities);this.revision++;recordPlacementAppend(this,e,previousRevision);this.emit('spawn',{entity:e});return e;}
+  addBuilding(type,owner,x,z,complete=false,layout){const d=BUILDINGS[type],previousRevision=this.revision;const e={id:this.nextId++,kind:'building',type,owner,x,z,r:d.r,hp:1,maxHp:1,progress:complete?1:0,queue:[],rally:null,cooldown:0};e.maxHp=this.maxHP(e);e.hp=complete?e.maxHp:e.maxHp*.12;if(type==='wall'||type==='gate'){e.builtTier=wallTier(this,e);e.buildCostPaid=layout?.buildCostPaid?{...layout.buildCostPaid}:this.cost(wallBuildCost(this,owner,type),owner,'building');if(type==='gate')e.locked=!!layout?.locked;}this.entities.push(e);if(layout?.angle!==undefined)e.wallAngle=layout.angle;if(layout?.links)e.wallLinks=layout.links;else if(!layout?.skipAutoLink)connectWall(e,this.entities);this.revision++;recordPlacementAppend(this,e,previousRevision);this.emit('spawn',{entity:e});return e;}
   addUnit(type,owner,x,z){const previousRevision=this.revision,d=UNITS[type],e={id:this.nextId++,kind:'unit',type,owner,x,z,r:d.radius??(type==='ram'||type==='trebuchet'?1.35:type==='catapult'?1.1:d.hero?.85:.65),hp:1,maxHp:1,order:null,orders:[],path:[],cooldown:0,carry:0,carryType:null,repath:0,stance:type==='king'?'hold':'aggressive',work:0};if(d.hero){e.displayName=HERO_DEFS[type]?.title||d.name;e.heroLevel=1;e.heroXp=0;e.autoCast=true;e.skillCooldowns=[0,0];}e.maxHp=this.maxHP(e);e.hp=e.maxHp;this.entities.push(e);recordPlacementAppend(this,e,previousRevision);this.emit('spawn',{entity:e});return e;}
   population(owner){return this.count(owner,'unit');}
   capacity(owner){const limit=this.options.populationLimit||160;let total=0;for(const e of this.candidatesFor('building'))if(e.hp>0&&e.owner===owner&&e.progress>=1)total+=BUILDINGS[e.type].cap||0;return Math.min(limit,total);}
@@ -379,6 +380,7 @@ export class Simulation {
     const edge=d.r;for(const dx of [-edge,0,edge])for(const dz of [-edge,0,edge])if(this.isWater(x+dx,z+dz))return false;
     if(owner===0&&!this.isVisible(x,z))return false;
     if(barrierCollision(this,type,x,z,d.r))return false;
+    if(!(this.simulationRules<FORTIFICATIONS_RULES_VERSION)&&wallBlockedByHostileUnits(this,type,x,z,d.r,owner))return false;
     return !placementCollision(this,type,x,z,d.r,ignored);
   }
   build(type,x,z,workerIds,owner=0,append=false,layout){const d=BUILDINGS[type];if(!d||this.players[owner].age<d.age)return this.fail('Advance to the required age first.',owner);
@@ -387,12 +389,18 @@ export class Simulation {
     if(gatePlan?!gatePlan.valid:!this.buildValid(type,x,z,owner))return this.fail('Choose open, visible land for this building.',owner);
     const buildCost=gatePlan?gatePlan.cost:this.cost(wallBuildCost(this,owner,type),owner,'building');
     if(!this.spend(buildCost,owner))return this.fail('Not enough resources.',owner);
+    const paidCost={...buildCost};
     if(gatePlan?.sections.length){
-      for(const wall of gatePlan.sections){wall.hp=0;wall.demolished=true;}
+      for(const wall of gatePlan.sections){
+        const prior=wall.buildCostPaid||this.cost(wallBuildCostForTier(wall.builtTier||wallTier(this,wall),'wall'),owner,'building');
+        for(const [r,n]of Object.entries(prior))paidCost[r]=(paidCost[r]||0)+n;
+        wall.hp=0;wall.demolished=true;
+      }
       for(const other of this.entities)if(other.hp>0&&other.wallLinks?.length)other.wallLinks=other.wallLinks.filter(id=>!gatePlan.ids.has(id));
     }
     const buildX=gatePlan?gatePlan.x:x,buildZ=gatePlan?gatePlan.z:z;
-    const buildLayout=gatePlan&&gatePlan.angle!==undefined?{...layout,angle:gatePlan.angle}:layout;
+    const outerLinks=gatePlan?.outer.filter(wall=>wall.hp>0).map(wall=>wall.id);
+    const buildLayout={...layout,...(gatePlan&&gatePlan.angle!==undefined?{angle:gatePlan.angle}:{}),...(gatePlan?{skipAutoLink:true,links:outerLinks||[]}:{}),...(type==='wall'||type==='gate'?{buildCostPaid:paidCost}:{})};
     const e=this.addBuilding(type,owner,buildX,buildZ,false,buildLayout);
     if(gatePlan?.outer.length){
       e.wallLinks??=[];
@@ -422,13 +430,13 @@ export class Simulation {
       const wall=this.build('wall',point.x,point.z,workerIds,owner,built.length>0);if(!wall)break;wall.wallRun=existing?.wallRun||built[0]?.id||wall.id;wall.wallIndex=(existing?.wallIndex||0)+built.length+1;built.push(wall);
     }return built;
   }
-  buildWallDraft(start,end,workerIds,owner=0,requireVisibility=false){
-    const plan=wallPlacementPlan(this,{start,end},workerIds,owner,requireVisibility);
+  buildWallDraft(start,end,workerIds,owner=0,requireVisibility=false,options=null){
+    const plan=wallPlacementPlan(this,{start,end,corner:!!options?.corner,axisFirst:options?.axisFirst||'x'},workerIds,owner,requireVisibility);
     if(!plan.canBuild){this.fail(plan.message,owner);return [];}
     const built=[];
     for(const point of plan.segments){
       if(!point.valid||!point.affordable)continue;
-      const wall=this.build('wall',point.x,point.z,workerIds,owner,built.length>0,{angle:plan.angle});
+      const wall=this.build('wall',point.x,point.z,workerIds,owner,built.length>0,{angle:point.angle??plan.angle});
       if(!wall)continue;
       wall.wallRun=built[0]?.id??wall.id;
       wall.wallIndex=built.length;
@@ -439,15 +447,45 @@ export class Simulation {
   }
   convertWallToGate(id,owner=0){
     const plan=gateConversionPlan(this,id,owner);
-    if(!plan)return this.fail('Choose the middle of three completed straight wall sections with space for a gatehouse.',owner);
+    if(!plan)return this.fail('Choose the middle of three uncontested, completed straight wall sections with space for a gatehouse.',owner);
     if(!this.spend(plan.cost,owner))return this.fail('Not enough resources for this gatehouse.',owner);
     const health=Math.min(...plan.sections.map(wall=>wall.hp/wall.maxHp));
-    for(const wall of plan.sections){wall.hp=0;wall.demolished=true;}
+    const paidCost={...plan.cost};
+    for(const wall of plan.sections){
+      const prior=wall.buildCostPaid||this.cost(wallBuildCostForTier(wall.builtTier||wallTier(this,wall),'wall'),owner,'building');
+      for(const [r,n]of Object.entries(prior))paidCost[r]=(paidCost[r]||0)+n;
+      wall.hp=0;wall.demolished=true;
+    }
     const {x,z}=plan.center;
-    const gate=this.addBuilding('gate',owner,x,z,true,{angle:plan.angle,links:plan.outer.map(wall=>wall.id)});
+    const gate=this.addBuilding('gate',owner,x,z,true,{angle:plan.angle,links:plan.outer.map(wall=>wall.id),buildCostPaid:paidCost});
     gate.hp=gate.maxHp*health;
     for(const wall of plan.outer)wall.wallLinks=[...wall.wallLinks.filter(id=>!plan.ids.has(id)),gate.id];
+    // Redirect or clear villager orders referencing the replaced wall sections.
+    for(const u of this.owned(owner,'unit','villager')){
+      if(u.order&&['build','repair'].includes(u.order.type)&&plan.ids.has(u.order.target)){
+        u.order.target=gate.id;
+        if(u.order.type==='build'&&gate.hp<gate.maxHp)u.order.type='repair';
+        else if(u.order.type==='build')this.finishOrder(u);
+      }
+      if(u.orders?.length)u.orders=u.orders.filter(o=>!(o&&['build','repair'].includes(o.type)&&plan.ids.has(o.target)));
+    }
+    this.revision++;
     return gate;
+  }
+  setGateLock(gateId,locked,owner=0){
+    const gate=this.get(gateId);
+    if(!gate||gate.hp<=0||gate.kind!=='building'||gate.type!=='gate'||gate.owner!==owner)return false;
+    const next=Boolean(locked);
+    if(Boolean(gate.locked)===next)return next;
+    gate.locked=next;
+    this.revision++;
+    this.emit('gate-lock',{entity:gate,locked:next,owner});
+    return next;
+  }
+  toggleGateLock(gateId,owner=0){
+    const gate=this.get(gateId);
+    if(!gate||gate.hp<=0||gate.kind!=='building'||gate.type!=='gate'||gate.owner!==owner)return null;
+    return this.setGateLock(gateId,!gate.locked,owner);
   }
   train(buildingId,type){const b=this.get(buildingId),d=UNITS[type];if(!b||b.kind!=='building'||b.progress<1||!d||!d.at.includes(b.type))return false;
     const owner=b.owner,p=this.players[owner];if(p.age<d.age)return this.fail('This troop requires a later age.',owner);
@@ -480,7 +518,7 @@ export class Simulation {
   cancelQueue(buildingId,index,owner=0){const b=this.get(buildingId);if(!b||b.owner!==owner)return;const[q]=b.queue.splice(index,1);if(q){for(const[r,n]of Object.entries(q.cost))this.players[owner].resources[r]+=n;if(q.kind==='age')this.players[owner].agePending=false;}}
   demolish(buildingId,owner=0){const b=this.get(buildingId);if(!b||b.owner!==owner||b.kind!=='building')return false;
     if(b.type==='towncenter'&&this.owned(owner,'building','towncenter').length===1)return this.fail('Your last town center must stand.',owner);
-    while(b.queue.length)this.cancelQueue(b.id,0,owner);const rate=b.progress<1?.7:.2;for(const [r,n]of Object.entries(this.cost(wallBuildCost(this,owner,b.type),owner,'building')))this.players[owner].resources[r]+=Math.floor(n*rate);b.demolished=true;b.hp=0;this.revision++;this.emit('death',{entity:b});return true;
+    while(b.queue.length)this.cancelQueue(b.id,0,owner);const rate=b.progress<1?.7:.2;const refundBase=b.buildCostPaid&&Object.keys(b.buildCostPaid).length?b.buildCostPaid:isFortifiable(b)&&b.builtTier?this.cost(wallBuildCostForTier(b.builtTier,b.type),owner,'building'):this.cost(wallBuildCost(this,owner,b.type),owner,'building');for(const [r,n]of Object.entries(refundBase))this.players[owner].resources[r]+=Math.floor(n*rate);b.demolished=true;b.hp=0;this.revision++;this.emit('death',{entity:b});return true;
   }
   trade(resource,buy,owner=0){if(!['food','wood','stone'].includes(resource))return false;if(!this.owned(owner,'building','market').some(b=>b.progress>=1))return this.fail('Build a market to trade resources.',owner);const p=this.players[owner];const cost=buy?{gold:130}:{[resource]:100};if(!this.spend(cost,owner))return this.fail('Not enough resources for this trade.',owner);p.resources[buy?resource:'gold']+=(buy?100:70)+(p.tech.caravanLedger?(buy?10:20):0);this.emit('sound',{name:'coin',owner});return true;}
   command(ids,order,append=false){const units=ids.map(id=>this.get(id)).filter(e=>e?.kind==='unit');
@@ -531,7 +569,7 @@ export class Simulation {
       }
     }
     const data=this.grids.landBase.data.slice();
-    for(const e of this.candidatesFor('building'))if(e.hp>0&&e.type!=='farm'&&!(e.type==='gate'&&this.allied(e.owner,owner))){
+    for(const e of this.candidatesFor('building'))if(e.hp>0&&e.type!=='farm'&&!(e.type==='gate'&&!e.locked&&this.allied(e.owner,owner))){
       const a=this.cell(e.x-e.r-.3,e.z-e.r-.3),b=this.cell(e.x+e.r+.3,e.z+e.r+.3);
       for(let z=a.z;z<=b.z;z++)for(let x=a.x;x<=b.x;x++)if(Math.hypot(x*CELL-this.halfWorld+1-e.x,z*CELL-this.halfWorld+1-e.z)<e.r+.9)data[z*size+x]=1;
     }
@@ -722,6 +760,18 @@ export class Simulation {
     }
     if(!walls.length)e.pathStatus='idle';
   }
+  finishWallRepairOrder(e,previous){
+    this.finishOrder(e);if(e.order)return;
+    if(this.simulationRules<FORTIFICATIONS_RULES_VERSION)return;
+    // Automatically chain along connected/nearby damaged allied walls & gates so players avoid repetitive micro.
+    const linked=new Set(previous?.wallLinks||[]);
+    const candidates=this.entities.filter(b=>b.hp>0&&b.kind==='building'&&b.progress>=1&&b.hp<b.maxHp&&['wall','gate'].includes(b.type)&&this.allied(e.owner,b.owner)&&(linked.has(b.id)||distance(e,b)<=12)).sort((a,b)=>Number(linked.has(b.id))-Number(linked.has(a.id))||distance(e,a)-distance(e,b)||a.id-b.id);
+    for(const wall of candidates){
+      let route=[];
+      if(distance(e,wall)>wall.r+3){route=this.pathTo(e,wall);if(e.pathStatus==='blocked'||!route.length||distance(route.at(-1),wall)>wall.r+3)continue;}
+      e.order={type:'repair',target:wall.id,wallRepair:true};e.path=route;e.pathStatus='ready';e.stuckTime=0;e.repath=1.5;e.pathRevision=this.revision;e.pathTargetX=wall.x;e.pathTargetZ=wall.z;e.pathTargetId=wall.id;e.pathRange=0;return;
+    }
+  }
   tickUnit(e,dt){e.moving=false;e.cooldown=Math.max(0,e.cooldown-dt);const d=UNITS[e.type],order=e.order;if(order?.type==='attack'&&!d.damage){this.finishOrder(e);return;}
     if(e.hp>0&&e.hp<e.maxHp&&!e.embarked&&!mechanicalUnit(e)&&this.time-(e.lastDamaged??-Infinity)>=FIELD_RECOVERY_DELAY){
       const base=this.nearest(e,t=>t.hp>0&&t.kind==='building'&&t.progress>=1&&['towncenter','keep'].includes(t.type)&&this.allied(e.owner,t.owner),FIELD_RECOVERY_RADIUS);
@@ -741,7 +791,7 @@ export class Simulation {
     }
     e.lastCombatTargetId=combat?combat.id:null;
     if(combat&&meleeBuildingAttack(e,combat)){
-      const gap=meleeSurfaceDistance(e,combat);
+      const gap=meleeSurfaceDistance(e,combat,this);
       if(gap>meleeReach(e)||gap<meleeMinClearance(e)*.65){
         if(e.stance!=='hold'||order?.type==='attack'){
           approachMelee(this,e,combat,dt);
@@ -749,13 +799,13 @@ export class Simulation {
           if(order?.type!=='attack'&&!isWall(combat)&&e.pathStatus==='blocked'){
             const blocker=this.nearest(e,t=>this.hostile(e.owner,t.owner)&&!t.embarked&&isWall(t),14,true,this.combatTargetOwners?.[e.owner]);
             if(blocker){
-              if(meleeSurfaceDistance(e,blocker)<=meleeReach(e)){e.heading=meleeHeading(e,blocker);this.hit(e,blocker);}
+              if(meleeSurfaceDistance(e,blocker,this)<=meleeReach(e)){e.heading=meleeHeading(e,blocker,this);this.hit(e,blocker);}
               else approachMelee(this,e,blocker,dt);
             }
           }
         }
       }
-      else{e.heading=meleeHeading(e,combat);this.hit(e,combat);}return;
+      else{e.heading=meleeHeading(e,combat,this);this.hit(e,combat);}return;
     }
     if(combat){const range=Math.max(unitAttackRange(this,e)+combat.r,combat.kind==='building'?combat.r+3:0);
       if(distance(e,combat)>range){
@@ -765,7 +815,7 @@ export class Simulation {
           if(order?.type!=='attack'&&d.range<=4&&!isWall(combat)&&e.pathStatus==='blocked'){
             const blocker=this.nearest(e,t=>this.hostile(e.owner,t.owner)&&!t.embarked&&isWall(t),14,true,this.combatTargetOwners?.[e.owner]);
             if(blocker){
-              if(meleeSurfaceDistance(e,blocker)<=meleeReach(e)){e.heading=meleeHeading(e,blocker);this.hit(e,blocker);}
+              if(meleeSurfaceDistance(e,blocker,this)<=meleeReach(e)){e.heading=meleeHeading(e,blocker,this);this.hit(e,blocker);}
               else approachMelee(this,e,blocker,dt);
             }
           }
@@ -817,14 +867,14 @@ export class Simulation {
     }
     if(order.type==='build'||order.type==='repair'){
       if(e.type!=='villager'||(order.type==='build'?target.kind!=='building'||target.owner!==e.owner:!repairableTarget(target)||!this.allied(target.owner,e.owner))){this.finishOrder(e);return;}
-      if(target.progress>=1&&target.hp>=target.maxHp){if(order.type==='build'&&target.type==='wall')this.finishWallOrder(e,target);else this.finishOrder(e);if(!e.order&&target.type==='farm')e.order={type:'gather',target:target.id};return;}
+      if(target.progress>=1&&target.hp>=target.maxHp){if(order.type==='build'&&target.type==='wall')this.finishWallOrder(e,target);else if(order.type==='repair'&&(target.type==='wall'||target.type==='gate'))this.finishWallRepairOrder(e,target);else this.finishOrder(e);if(!e.order&&target.type==='farm')e.order={type:'gather',target:target.id};return;}
       const face=target.kind==='building'?constructionFace(e,target):-1;
       if(target.kind==='building'){if(face<0){approachConstruction(this,e,target,dt);return;}e.heading=constructionHeading(target,face);}
       else{if(distance(e,target)>target.r+3){this.move(e,target,dt,target.r+2.7);return;}e.heading=Math.atan2(target.x-e.x,target.z-e.z);}
       if(target.progress<1){const share=recordBuildingWork(this,e,target,'build'),buildRate=this.players[target.owner]?.faction==='jade'?1.15:1;const delta=(dt*buildRate*share)/wallBuildTime(this,target.owner,target.type);target.progress=Math.min(1,target.progress+delta);target.hp=Math.min(target.maxHp,target.hp+target.maxHp*.88*delta);
         if(target.progress>=1){target.hp=target.maxHp;if(target.owner===0){this.stats.built++;this.tutorialFlags[target.type]=true;this.emit('complete',{entity:target});}this.revision++;}}
-      else if(target.hp<target.maxHp){if(mechanicalUnit(target)){if(!repairMechanical(this,e,target,dt))this.finishOrder(e);}else{const resource=['wall','gate'].includes(target.type)?(wallTier(this,target)==='palisade'?'wood':'stone'):['tower','bombard','keep','wonder'].includes(target.type)?'stone':'wood';const share=peekBuildingWorkFactor(this,e,target,'repair'),cost=dt*.6*share;if(this.players[e.owner].resources[resource]>=cost){recordBuildingWork(this,e,target,'repair');this.players[e.owner].resources[resource]-=cost;target.hp=Math.min(target.maxHp,target.hp+dt*23*share);}else this.finishOrder(e);}}
-      else{if(order.type==='build'&&target.type==='wall')this.finishWallOrder(e,target);else this.finishOrder(e);if(!e.order&&target.type==='farm')e.order={type:'gather',target:target.id};
+      else if(target.hp<target.maxHp){if(mechanicalUnit(target)){if(!repairMechanical(this,e,target,dt))this.finishOrder(e);}else if((target.type==='wall'||target.type==='gate')&&!(this.simulationRules<FORTIFICATIONS_RULES_VERSION)){const profile=wallRepairProfile(this,target),share=peekBuildingWorkFactor(this,e,target,'repair'),cost=dt*profile.costPerSec*share;if(this.players[e.owner].resources[profile.resource]>=cost){recordBuildingWork(this,e,target,'repair');this.players[e.owner].resources[profile.resource]-=cost;target.hp=Math.min(target.maxHp,target.hp+dt*profile.hpPerSec*share);}else this.finishOrder(e);}else{const resource=['wall','gate'].includes(target.type)?(wallTier(this,target)==='palisade'?'wood':'stone'):['tower','bombard','keep','wonder'].includes(target.type)?'stone':'wood';const share=peekBuildingWorkFactor(this,e,target,'repair'),cost=dt*.6*share;if(this.players[e.owner].resources[resource]>=cost){recordBuildingWork(this,e,target,'repair');this.players[e.owner].resources[resource]-=cost;target.hp=Math.min(target.maxHp,target.hp+dt*23*share);}else this.finishOrder(e);}}
+      else{if(order.type==='build'&&target.type==='wall')this.finishWallOrder(e,target);else if(order.type==='repair'&&(target.type==='wall'||target.type==='gate'))this.finishWallRepairOrder(e,target);else this.finishOrder(e);if(!e.order&&target.type==='farm')e.order={type:'gather',target:target.id};
       }return;
     }
     if(order.type==='gather'){

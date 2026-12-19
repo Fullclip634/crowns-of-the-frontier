@@ -14,7 +14,8 @@ export const CITADEL_OBJECTIVES_RULES_VERSION=7;
 export const WIDE_CITADEL_RULES_VERSION=8;
 export const GATE_ARCH_RULES_VERSION=9;
 export const STARTING_SETTLEMENT_RULES_VERSION=10;
-export const SIMULATION_RULES_VERSION=STARTING_SETTLEMENT_RULES_VERSION;
+export const FORTIFICATIONS_RULES_VERSION=11;
+export const SIMULATION_RULES_VERSION=FORTIFICATIONS_RULES_VERSION;
 
 // Recordings from the first campaign upgrade carried no rules version.
 const CAMPAIGN_UPGRADE_LIVE_AT=Date.parse('2026-11-28T19:50:23.744Z');
@@ -34,7 +35,7 @@ export function replaySimulationOptions(record){
 const RECORDED_OPS=[
   'smartCommand','build','buildWallDraft','train','research','cancelQueue',
   'trade','stop','patrol','guard','setStance','townBell','returnToWork',
-  'demolish','convertWallToGate','unload','seekShelter','garrisonUnits','donateResources','resign',
+  'demolish','convertWallToGate','toggleGateLock','setGateLock','unload','seekShelter','garrisonUnits','donateResources','resign',
 ];
 
 function cloneArg(sim,arg){
